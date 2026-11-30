@@ -1,77 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 // m (não motion): com LazyMotion no App, o motor de animação carrega à parte, fora do pacote inicial.
 import { m as motion } from "framer-motion";
-import { ArrowDown, Pause, PiggyBank, Play, Users } from "lucide-react";
-import { firebaseConfig, FIRESTORE_REST } from "@legado/firebase-config.js";
+import { ArrowDown, Pause, Play } from "lucide-react";
 import { BotaoPilula } from "@/components/ui/botao-pilula";
-import { cascata, surgirTopo as surgir, EASE_BRAND } from "@/lib/movimento";
-import { TITULO_HERO, TEXTO_CORRIDO } from "@/lib/tipografia";
-import { cn } from "@/lib/utils";
-
-// ---------------------------------------------------------------------------------------------
-// Números do Fundo — lidos de "estatisticas/publico" (documento agregado público, publicado por
-// js/gestao.js) pela API REST do Firestore e relidos a cada minuto enquanto a aba está visível.
-// Sem o documento, ou offline, ficam valores de exemplo para a página não ficar vazia.
-// ---------------------------------------------------------------------------------------------
-const EXEMPLO = { arrecadado: 9867, colaboradores: 358, anteriores: 0 };
-const URL_ESTATISTICAS = `${FIRESTORE_REST}/projects/${firebaseConfig.projectId}/databases/(default)/documents/estatisticas/publico?key=${firebaseConfig.apiKey}`;
-const INTERVALO_ATUALIZACAO_MS = 60_000;
-
-type CampoRest = { integerValue?: string; doubleValue?: number } | undefined;
-type Numeros = { arrecadado: number; colaboradores: number; anteriores: number };
-
-/** Valor numérico de um campo no formato da API REST ({ integerValue: "65" } / { doubleValue: 1.5 }). */
-function numeroDoCampo(campo: CampoRest): number | null {
-  const bruto = campo?.integerValue ?? campo?.doubleValue;
-  const n = Number(bruto);
-  return bruto !== undefined && Number.isFinite(n) ? n : null;
-}
-
-function useNumerosDoFundo() {
-  const [numeros, setNumeros] = useState<Numeros | null>(null);
-  useEffect(() => {
-    let ultima = "";
-    let ativo = true;
-    async function ler() {
-      let campos: Record<string, CampoRest> = {};
-      try {
-        const resposta = await fetch(URL_ESTATISTICAS, { cache: "no-store" });
-        if (resposta.ok) campos = (await resposta.json()).fields || {};
-      } catch { /* offline — mantém o exemplo */ }
-      const novos: Numeros = {
-        arrecadado: numeroDoCampo(campos.arrecadado) ?? EXEMPLO.arrecadado,
-        colaboradores: numeroDoCampo(campos.colaboradores) ?? EXEMPLO.colaboradores,
-        anteriores: numeroDoCampo(campos.colaboradoresAnosAnteriores) ?? EXEMPLO.anteriores
-      };
-      // Só reanima quando algo mudou — a releitura de minuto em minuto não fica "piscando".
-      const assinatura = `${novos.arrecadado}|${novos.colaboradores}|${novos.anteriores}`;
-      if (ativo && assinatura !== ultima) {
-        ultima = assinatura;
-        setNumeros(novos);
-      }
-    }
-    ler();
-    const id = setInterval(() => { if (!document.hidden) ler(); }, INTERVALO_ATUALIZACAO_MS);
-    return () => { ativo = false; clearInterval(id); };
-  }, []);
-  return numeros;
-}
-
-/** Número que cresce de 0 até o valor (animarNumero de ui-utils.js; pula direto com "reduzir movimento"). */
-function NumeroAnimado({ valor, moeda = false, id, className }: { valor: number; moeda?: boolean; id?: string; className?: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    let ativo = true;
-    // Import dinâmico: ui-utils.js importa acessibilidade.js, que precisa da página já montada.
-    import("@legado/ui-utils.js").then(({ animarNumero, formatarMoeda }) => {
-      if (!ativo || !ref.current) return;
-      const formatador = moeda ? formatarMoeda : (v: number) => Math.round(v).toString();
-      animarNumero(ref.current, valor, { formatador });
-    });
-    return () => { ativo = false; };
-  }, [valor, moeda]);
-  return <span ref={ref} id={id} className={className} />;
-}
+import { EASE_BRAND } from "@/lib/movimento";
 
 // ---------------------------------------------------------------------------------------------
 // Vídeo do topo — duas versões leves: vertical (celular em pé) e horizontal (computador). Fica
@@ -116,93 +48,74 @@ function useVideoDeFundo(ref: React.RefObject<HTMLVideoElement>) {
   }, [ref]);
 }
 
-/** Luz que segue o cursor no card do Fundo (só com mouse; uma escrita de estilo por quadro). */
-function useLuzQueSegue(ref: React.RefObject<HTMLDivElement>) {
+/** As palavras do título saem do desfoque e sobem ao lugar, uma depois da outra. */
+const PALAVRAS = ["Bem-vindo", "ao", "Shinatal"];
+
+/** Luz do sol que segue o cursor (só com mouse; uma escrita de estilo por quadro). */
+function useLuzDoSol(ref: React.RefObject<HTMLElement>) {
   useEffect(() => {
-    const card = ref.current;
-    if (!card || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    let x = 0, y = 0, agendado = false;
+    const secao = ref.current;
+    if (!secao || !window.matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)").matches) return;
+    let x = 0, y = 0, quadro = 0;
     const aplicar = () => {
-      agendado = false;
-      const caixa = card.getBoundingClientRect();
-      card.style.setProperty("--mx", `${x - caixa.left}px`);
-      card.style.setProperty("--my", `${y - caixa.top}px`);
+      quadro = 0;
+      const caixa = secao.getBoundingClientRect();
+      secao.style.setProperty("--luz-x", `${x - caixa.left}px`);
+      secao.style.setProperty("--luz-y", `${y - caixa.top}px`);
+      secao.dataset.luz = "";
     };
-    const mover = (e: MouseEvent) => {
+    const mover = (e: PointerEvent) => {
       x = e.clientX;
       y = e.clientY;
-      if (!agendado) { agendado = true; requestAnimationFrame(aplicar); }
+      if (!quadro) quadro = requestAnimationFrame(aplicar);
     };
-    card.addEventListener("mousemove", mover);
-    return () => card.removeEventListener("mousemove", mover);
+    const sair = () => { delete secao.dataset.luz; };
+    secao.addEventListener("pointermove", mover);
+    secao.addEventListener("pointerleave", sair);
+    return () => {
+      cancelAnimationFrame(quadro);
+      secao.removeEventListener("pointermove", mover);
+      secao.removeEventListener("pointerleave", sair);
+    };
   }, [ref]);
 }
 
-/**
- * "Bem-vindo ao Shinatal": cada palavra sobe de dentro de uma máscara (overflow hidden), um
- * brilho dourado passa uma vez pelo texto (.titulo-brilho, CSS) e o logo se revela da esquerda
- * para a direita. O texto continua um h1 comum para leitores de tela.
- */
-function TituloHero() {
-  const palavras = ["Bem-vindo", "ao"];
-  return (
-    <h1 className={cn(TITULO_HERO, "mt-6 text-white")}>
-      {palavras.map((palavra, i) => (
-        <span key={palavra}>
-          <span className="inline-block overflow-hidden pb-[0.08em] -mb-[0.08em] align-bottom">
-            <motion.span
-              className="titulo-brilho inline-block"
-              initial={{ y: "105%" }}
-              animate={{ y: "0%" }}
-              transition={{ duration: 1.1, ease: EASE_BRAND, delay: 0.15 + i * 0.12 }}
-            >
-              {palavra}
-            </motion.span>
-          </span>
-          {i < palavras.length - 1 && " "}
-        </span>
-      ))}
-      <br />
-      <motion.img
-        src="/assets/logoshinatal-cropped.webp"
-        width={320}
-        height={121}
-        alt="Shinatal"
-        className="logo-vermelho h-12 sm:h-14 lg:h-[4.5rem] w-auto inline-block align-middle mt-3"
-        initial={{ clipPath: "inset(0 100% 0 0)", opacity: 0.01 }}
-        animate={{ clipPath: "inset(0 0% 0 0)", opacity: 1 }}
-        transition={{ duration: 1.2, ease: EASE_BRAND, delay: 0.5 }}
-      />
-    </h1>
-  );
-}
+/** Entrada do apoio e das ações, depois da frase. 0.01 (não 0) por causa do LCP. */
+const apoio = (atraso: number) => ({
+  initial: { opacity: 0.01, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.8, ease: EASE_BRAND, delay: atraso }
+});
 
+/** Topo: boas-vindas, apresentação ao centro e as duas ações. Nenhum valor do Fundo aparece aqui, a pedido da direção. */
 export function Hero() {
+  const secaoRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const numeros = useNumerosDoFundo();
   const ano = new Date().getFullYear();
   useVideoDeFundo(videoRef);
-  useLuzQueSegue(cardRef);
+  useLuzDoSol(secaoRef);
 
   return (
-    <section className="secao-hero-video flex items-center">
-      <video
-        ref={videoRef}
-        id="video-hero"
-        data-video-fundo=""
-        data-src-retrato="/assets/hero-retrato-v3.mp4"
-        data-src-paisagem="/assets/hero-paisagem-v3.mp4"
-        muted
-        loop
-        playsInline
-        preload="none"
-        disablePictureInPicture
-        {...{ disableremoteplayback: "" }}
-        aria-hidden="true"
-        tabIndex={-1}
-      />
-      <span aria-hidden="true" className="grade-tecnica grade-tecnica--hero" />
+    <section ref={secaoRef} className="secao-hero-video hero-central">
+      {/* O vídeo nasce numa janela ao centro e se abre até a tela inteira. */}
+      <div className="hero-quadro">
+        <video
+          ref={videoRef}
+          id="video-hero"
+          data-video-fundo=""
+          data-src-retrato="/assets/hero-retrato-v3.mp4"
+          data-src-paisagem="/assets/hero-paisagem-v3.mp4"
+          muted
+          loop
+          playsInline
+          preload="none"
+          disablePictureInPicture
+          {...{ disableremoteplayback: "" }}
+          aria-hidden="true"
+          tabIndex={-1}
+        />
+      </div>
+      <span aria-hidden="true" className="hero-luz" />
       {/* Ícone e texto trocados por js/acessibilidade.js (aria-pressed + .botao-movimento-texto). */}
       <button type="button" data-pausar-movimento="" aria-pressed="false" aria-label="Pausar animações da página" className="botao-movimento">
         <Pause className="icone-pausar h-5 w-5" aria-hidden="true" />
@@ -210,114 +123,44 @@ export function Hero() {
         <span className="botao-movimento-texto">Pausar animações</span>
       </button>
 
-      <div className="hero-video-conteudo w-full max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop py-14 md:py-24 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-        <motion.div variants={cascata(0.1, 0.1)} initial="oculto" animate="visivel" className="flex flex-col items-start">
-          {/* Cor creme inline: se o navegador ainda tiver o styles.css antigo em cache (até 5 min após
-              um deploy), a frase continua legível sobre o vídeo. Com o CSS novo, o brilho cobre esta cor. */}
-          <p className="frase-abertura" style={{ color: "#E8D9AE" }}>
-            <span className="sr-only">{`Programa de premiação voluntária de ${ano}`}</span>
-            <span aria-hidden="true">
-              {`Programa de premiação voluntária de ${ano}`.split(" ").map((palavra, i) => (
-                <span key={i}>
-                  {i > 0 && " "}
-                  <span className="w"><i style={{ "--n": i } as React.CSSProperties}>{palavra}</i></span>
-                </span>
-              ))}
+      <div className="hero-video-conteudo">
+        <motion.p {...apoio(0.5)} className="hero-selo">{`Programa de premiação voluntária de ${ano}`}</motion.p>
+
+        <h1 className="hero-titulo">
+          {PALAVRAS.map((palavra, i) => (
+            <span key={palavra}>
+              <motion.span
+                className="hero-palavra"
+                initial={{ opacity: 0.01, y: "0.4em", filter: "blur(12px)" }}
+                animate={{ opacity: 1, y: "0em", filter: "blur(0px)" }}
+                transition={{ duration: 1, ease: EASE_BRAND, delay: 0.65 + i * 0.1 }}
+              >
+                {palavra}
+              </motion.span>{" "}
             </span>
-          </p>
+          ))}
+        </h1>
 
-          <TituloHero />
-
-          <motion.div variants={surgir} className="texto-hero mt-7 max-w-[33rem]">
-            <p className="texto-hero-lead">Shinatal, o reconhecimento de quem faz a Shine Rio acontecer.</p>
-            <p className={cn(TEXTO_CORRIDO, "texto-hero-apoio")}>
-              Na Shine Rio, o ano termina com reconhecimento, gratidão e uma premiação.
-            </p>
-            <div className="texto-hero-par">
-              <p>Durante todo o ano, construímos juntos.</p>
-              <p>No Natal, compartilhamos juntos.</p>
-            </div>
-          </motion.div>
-
-          <motion.div variants={surgir} className="mt-9 flex w-full flex-col items-start gap-4 sm:w-auto">
-            <div className="flex w-full gap-3 sm:w-auto">
-              <BotaoPilula href="/login" estilo="solido" seta className="flex-1 sm:flex-none sm:min-w-[10.5rem]">Fazer login</BotaoPilula>
-              <BotaoPilula href="/cadastro" estilo="vidro" className="flex-1 sm:flex-none sm:min-w-[10.5rem]">Criar cadastro</BotaoPilula>
-            </div>
-            <a href="#como-funciona" className="link-claro">
-              Como funciona o Shinatal
-              <ArrowDown className="h-4 w-4" aria-hidden="true" />
-            </a>
-          </motion.div>
+        <motion.div {...apoio(1.05)} className="hero-apoio">
+          <p className="hero-lead">O reconhecimento de quem faz a Shine Rio acontecer.</p>
+          <p className="hero-texto">Na Shine Rio, o ano termina com reconhecimento, gratidão e uma premiação.</p>
         </motion.div>
 
-        {/* Card do fundo arrecadado */}
-        <motion.div
-          initial={{ opacity: 0.01, y: 28, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 1, ease: EASE_BRAND, delay: 0.35 }}
-          className="card-fundo-wrap relative w-full max-w-[30rem] lg:mx-auto"
-        >
-          <div ref={cardRef} id="card-fundo" className="glass-card-active rounded-2xl p-8 sm:p-10 relative overflow-hidden w-full min-h-[300px] text-center flex flex-col items-center justify-center">
-            <span aria-hidden="true" className="card-fundo-aro" />
-            <p id="fundo-rotulo" className="font-premium text-on-surface-variant mb-5 relative flex items-center justify-center gap-2 text-base sm:text-lg">
-              <PiggyBank className="h-5 w-5 text-festive-gold" aria-hidden="true" strokeWidth={1.75} />
-              <span id="fundo-rotulo-texto">
-                Fundo Shinatal <span className="font-bold text-festive-gold text-lg sm:text-xl">{ano}</span>
-              </span>
-            </p>
-
-            <div className="relative py-3 w-full flex items-center justify-center">
-              <p className="font-display text-gradiente-valor font-bold text-3xl sm:text-4xl md:text-5xl leading-[1.15] relative px-2 sm:whitespace-nowrap">
-                {numeros ? (
-                  <NumeroAnimado id="valor-arrecadado" valor={numeros.arrecadado} moeda />
-                ) : (
-                  <span id="valor-arrecadado"><span className="skeleton inline-block w-48 h-12 align-middle rounded-lg" /></span>
-                )}
-              </p>
-            </div>
-
-            <div id="qtd-colaboradores" className="mt-6 relative flex flex-col items-center gap-1">
-              <p id="qtd-colaboradores-ano" className="font-body text-body-md text-on-surface-variant flex items-center justify-center gap-2">
-                <Users className="h-5 w-5 text-primary" aria-hidden="true" strokeWidth={1.75} />
-                {numeros ? (
-                  <span>
-                    Somos <strong className="valor-colaboradores-destaque"><NumeroAnimado id="num-colaboradores" valor={numeros.colaboradores} /></strong> colaboradores em {ano}
-                  </span>
-                ) : (
-                  <span className="skeleton inline-block w-56 h-5 align-middle rounded" />
-                )}
-              </p>
-              <p id="qtd-colaboradores-total" className="font-body text-label-sm text-on-surface-variant">
-                {numeros ? (
-                  <>
-                    <strong className="valor-colaboradores-destaque"><NumeroAnimado id="num-colaboradores-total" valor={numeros.colaboradores + numeros.anteriores} /></strong> colaboradores no total
-                  </>
-                ) : (
-                  <span className="skeleton inline-block w-32 h-4 align-middle rounded" />
-                )}
-              </p>
-            </div>
-
-            <p className="font-body text-label-sm text-outline mt-6 relative max-w-sm">
-              Valor atualizado conforme novos contratos são ativados pela Shine Rio.
-            </p>
-          </div>
-
-          {/* Chapéu de natal pendurado na quina do card */}
-          <motion.img
-            initial={{ opacity: 0, y: -10, rotate: 4 }}
-            animate={{ opacity: 1, y: 0, rotate: 12 }}
-            transition={{ duration: 0.9, ease: EASE_BRAND, delay: 1.1 }}
-            src="/assets/chapeu-natal.webp"
-            alt=""
-            aria-hidden="true"
-            width={240}
-            height={240}
-            className="card-gorro absolute -top-4 -right-3 sm:-top-8 sm:-right-6 md:-top-10 md:-right-9 w-14 sm:w-16 md:w-20 h-auto z-20 drop-shadow-lg pointer-events-none select-none"
-          />
+        <motion.div {...apoio(1.15)} className="hero-acoes">
+          <BotaoPilula href="/login" estilo="solido" seta>Fazer login</BotaoPilula>
+          <BotaoPilula href="/cadastro" estilo="vidro">Criar cadastro</BotaoPilula>
         </motion.div>
+
+        <motion.p {...apoio(1.25)} className="hero-par">
+          <span>Durante todo o ano, construímos juntos.</span>{" "}
+          <span>No Natal, compartilhamos juntos.</span>
+        </motion.p>
       </div>
+
+      <a href="#como-funciona" className="link-claro hero-descer">
+        Como funciona o Shinatal
+        <ArrowDown className="h-4 w-4" aria-hidden="true" />
+      </a>
     </section>
   );
 }
