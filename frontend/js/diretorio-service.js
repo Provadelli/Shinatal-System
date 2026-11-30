@@ -1,4 +1,4 @@
-// Shinatal — diretório público de colegas (diretorioPublico/{uid}): primeiro nome, cargo e papel
+// Shinatal — diretório público de colaboradores (diretorioPublico/{uid}): primeiro nome, cargo e papel
 // de cada pessoa, legível por qualquer colaborador. Serve para o colaborador comum escolher quem
 // vai avaliá-lo na Avaliação de desempenho sem precisar ler usuarios/{uid} de terceiros.
 // O Presidente não entra no diretório. Ver backend/firestore.rules para a validação real.

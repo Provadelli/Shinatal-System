@@ -1068,8 +1068,8 @@ describe("configuracoes/avaliadoresFixos", () => {
   });
 });
 
-describe("ciclosAvaliacao: fixo da tabela e escolha do colega", () => {
-  it("colaborador da tabela cria o próprio ciclo com o fixo e um colega", async () => {
+describe("ciclosAvaliacao: fixo da tabela e escolha do colaborador", () => {
+  it("colaborador da tabela cria o próprio ciclo com o fixo e um colaborador", async () => {
     await cenarioAvaliacao();
     await assertSucceeds(setDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), novoCiclo("colabA", "fixoA", "colabB")));
   });
@@ -1091,13 +1091,28 @@ describe("ciclosAvaliacao: fixo da tabela e escolha do colega", () => {
     await assertFails(setDoc(doc(ctx("colabC").firestore(), "ciclosAvaliacao", `${ANO}_colabC`), novoCiclo("colabC", "fixoA", "colabB")));
   });
 
-  it("o colega não pode ser o Presidente, o RH, a própria pessoa nem o próprio fixo", async () => {
+  it("o escolhido não pode ser o Presidente, a própria pessoa nem o próprio fixo", async () => {
     await cenarioAvaliacao();
     const ref = doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`);
-    for (const alvo of ["pres1", "rh1", "colabA", "fixoA"]) await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", alvo)));
+    for (const alvo of ["pres1", "colabA", "fixoA"]) await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", alvo)));
   });
 
-  it("não pode escolher colega desligado nem inexistente", async () => {
+  it("o RH pode ser escolhido e avalia; não na própria avaliação nem quando já é o fixo", async () => {
+    await cenarioAvaliacao();
+    await assertSucceeds(setDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), novoCiclo("colabA", "fixoA", "rh1")));
+    await assertSucceeds(responder(ctx("rh1").firestore(), "escolhido", respostaDe("rh1", "escolhido")));
+    await assertFails(setDoc(doc(ctx("rh1").firestore(), "ciclosAvaliacao", `${ANO}_rh1`), novoCiclo("rh1", "fixoA", "rh1")));
+    await semRegras((db) => setDoc(doc(db, "configuracoes", "avaliadoresFixos"), { pares: { colabB: "rh1" } }));
+    await assertFails(setDoc(doc(ctx("colabB").firestore(), "ciclosAvaliacao", `${ANO}_colabB`), novoCiclo("colabB", "rh1", "rh1")));
+  });
+
+  it("RH desligado não pode ser escolhido", async () => {
+    await cenarioAvaliacao();
+    await seedUsuario("rh1", "rh", { status: "demitido", motivoPerdaIntegral: "demitido" });
+    await assertFails(setDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), novoCiclo("colabA", "fixoA", "rh1")));
+  });
+
+  it("não pode escolher colaborador desligado nem inexistente", async () => {
     await cenarioAvaliacao();
     await seedUsuario("colabD", "colaborador", { status: "demitido", motivoPerdaIntegral: "demitido" });
     const ref = doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`);
@@ -1120,7 +1135,7 @@ describe("ciclosAvaliacao: fixo da tabela e escolha do colega", () => {
     await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "colabB", { rhDispensado: false })));
   });
 
-  it("troca o colega só enquanto ele ainda não avaliou; o fixo não se troca", async () => {
+  it("troca o colaborador só enquanto ele ainda não avaliou; o fixo não se troca", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
     const ref = doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`);
@@ -1133,7 +1148,7 @@ describe("ciclosAvaliacao: fixo da tabela e escolha do colega", () => {
 });
 
 describe("Admin na avaliação: participa como qualquer colaborador", () => {
-  it("o Admin pode ser escolhido como colega e avalia", async () => {
+  it("o Admin pode ser escolhido como colaborador e avalia", async () => {
     await cenarioAvaliacao();
     await seedUsuario("admin1", "admin");
     await assertSucceeds(setDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), novoCiclo("colabA", "fixoA", "admin1")));
@@ -1164,7 +1179,7 @@ describe("Admin na avaliação: participa como qualquer colaborador", () => {
 });
 
 describe("respostasAvaliacao: envio", () => {
-  it("o fixo e o colega escolhido avaliam com parecer", async () => {
+  it("o fixo e o colaborador escolhido avaliam com parecer", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
     await assertSucceeds(responder(ctx("fixoA").firestore(), "fixo", respostaDe("fixoA", "fixo")));

@@ -31,8 +31,8 @@ Privacidade) e `frontend/termos.html` (Termos de Uso).
 | Faltas, atrasos, advertências, avaliações | Regras do Regulamento Interno | Contrato; obrigação legal (art. 7º, V e II) | Titular; gestão | Google Firebase | Vínculo + 5 anos |
 | Cota calculada | Pagamento do Shinatal | Contrato (art. 7º, V) | Titular; gestão | — (calculada no navegador) | Não é guardada; recalculada |
 | Avaliação de desempenho (notas, pareceres dos avaliadores, resposta ao Presidente) | Conceito da Seção 11 do Regulamento | Contrato (art. 7º, V) | Notas e pareceres: Presidente, o avaliado (depois das duas avaliações) e cada avaliador a própria. Resposta ao Presidente: só o titular e o Presidente | Google Firebase | Vínculo + 5 anos |
-| Votos de conduta (histórico, desativado em 11/2026) | Avaliação social entre colegas (não entrava na cota) | Legítimo interesse (art. 7º, IX) | Só o autor vê o próprio voto; contagem ao avaliado e à gestão. Nada novo é gravado | Google Firebase | Vínculo |
-| Diretório (primeiro nome, cargo, papel) | Escolher o colega que vai avaliar na avaliação de desempenho | Legítimo interesse | Colaboradores logados | Google Firebase | Vínculo |
+| Votos de conduta (histórico, desativado em 11/2026) | Avaliação social entre colaboradores (não entrava na cota) | Legítimo interesse (art. 7º, IX) | Só o autor vê o próprio voto; contagem ao avaliado e à gestão. Nada novo é gravado | Google Firebase | Vínculo |
+| Diretório (primeiro nome, cargo, papel) | Escolher quem também vai avaliar na avaliação de desempenho | Legítimo interesse | Colaboradores logados | Google Firebase | Vínculo |
 | Histórico de ações da gestão | Auditoria e prestação de contas | Legítimo interesse; exercício de direitos (art. 7º, IX e VI) | Admin/Presidente | Google Firebase | 5 anos |
 | Aceite dos termos | Prova do aceite | Contrato; obrigação legal | Titular; gestão | Google Firebase | Vínculo + 5 anos |
 | IP, navegador, token antirrobô | Segurança do login e do cadastro | Legítimo interesse | Operadores | Google (Firebase, reCAPTCHA), Cloudflare (Turnstile, Workers) | Conforme cada operador |
@@ -68,5 +68,5 @@ mudam o sentido.
 - [ ] Aceitar ou guardar os **termos de tratamento de dados (DPA)** do Google Cloud/Firebase e da Cloudflare, que dão base à transferência internacional (art. 33).
 - [ ] Confirmar a **região do Firestore** no console do Firebase e, se for no Brasil (`southamerica-east1`), ajustar o item 4 da política.
 - [ ] Nomear formalmente o Encarregado (ato interno) e divulgar o contato no site institucional da empresa.
-- [ ] Orientar DP, RH e Admin sobre sigilo dos dados de colegas e sobre este roteiro.
+- [ ] Orientar DP, RH e Admin sobre sigilo dos dados de colaboradores e sobre este roteiro.
 - [ ] Revisão jurídica dos textos da Política e dos Termos.

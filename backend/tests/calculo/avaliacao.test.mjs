@@ -53,7 +53,7 @@ test("linha do tempo: 5 marcos; o fio só avança na sequência contínua", () =
   assert.equal(passosDoCiclo(null).length, 5);
   assert.equal(progressoDosPassos(passosDoCiclo(null)), 0);
   assert.equal(progressoDosPassos(passosDoCiclo(ciclo())), 0); // só a escolha: fio no 1º marco
-  // O colega avaliou antes do fixo: marco marcado, mas o fio fica na escolha.
+  // O colaborador avaliou antes do fixo: marco marcado, mas o fio fica na escolha.
   const foraDeOrdem = passosDoCiclo(ciclo({ concluidas: { fixo: false, escolhido: true } }));
   assert.equal(foraDeOrdem[2].feito, true);
   assert.equal(progressoDosPassos(foraDeOrdem), 0);

@@ -68,7 +68,7 @@ Todo valor é **recalculado a partir das datas**. Nada em reais fica gravado por
 - Painel com o Fundo Shinatal do ano e a cota estimada
 - Simulador do impacto de faltas, atrasos e advertências
 - Perfil com histórico e download dos próprios dados (LGPD)
-- Avaliação de desempenho: avaliador fixo + colega escolhido, com resposta ao Presidente
+- Avaliação de desempenho: avaliador fixo e colaborador escolhido, com resposta ao Presidente
 - Regulamento sempre à mão
 
 </td>
@@ -79,7 +79,7 @@ Todo valor é **recalculado a partir das datas**. Nada em reais fica gravado por
 - Contratos empresariais com CNPJ validado na Receita
 - Entradas, saídas e pausas por funcionário, com a régua de meses v2
 - Visão global por semestre, igual à planilha de controle
-- Lançamento de faltas, atrasos, advertências e avaliações
+- Lançamento de faltas, atrasos e advertências
 - Fila de aprovação do Presidente e histórico auditável
 
 </td>
@@ -164,10 +164,10 @@ cd backend/tests/a11y && npm install && npm test
 
 | Papel | Acesso |
 |---|---|
-| **Presidente** | Acesso total. Único que grava contratos e avaliações direto e aprova as solicitações dos demais gestores. Não participa da divisão do fundo. |
-| **Admin** | Gestão completa; contratos e avaliações passam pela aprovação do Presidente. |
-| **DP** | Lança falta, atraso, advertência e avaliação (a avaliação vai para aprovação). |
-| **RH** | Ativa e encerra contrato e lança avaliação (ambos vão para aprovação). |
+| **Presidente** | Acesso total. Único que grava contratos direto, aprova as solicitações dos demais gestores e dá o ok final das avaliações. Não participa da divisão do fundo. |
+| **Admin** | Gestão completa; contratos passam pela aprovação do Presidente. Edita as perguntas da avaliação e abre ou fecha o ciclo. |
+| **DP** | Lança falta, atraso e advertência. |
+| **RH** | Ativa e encerra contrato (vai para aprovação). |
 | **Colaborador** | Vê o próprio perfil, a cota estimada, o fundo, os contratos e o simulador. |
 
 ## Segurança

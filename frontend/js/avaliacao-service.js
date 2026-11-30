@@ -2,9 +2,9 @@
 //
 // Fluxo (cada passo é validado de verdade em backend/firestore.rules):
 //   1. O Presidente ou o Admin abre o ciclo do ano (configuracoes/avaliacaoDesempenho).
-//   2. O colaborador escolhe um colega para avaliá-lo (cria ciclosAvaliacao/{ano}_{uid}); o
+//   2. O colaborador escolhe outro para avaliá-lo (cria ciclosAvaliacao/{ano}_{uid}); o
 //      avaliador fixo vem da tabela oficial (configuracoes/avaliadoresFixos).
-//   3. O avaliador fixo e o colega escolhido respondem 5 perguntas, notas de 0 a 5, mais um
+//   3. O avaliador fixo e o colaborador escolhido respondem 5 perguntas, notas de 0 a 5, mais um
 //      parecer (respostasAvaliacao/{ano}_{uid}_{papel}), junto com a marcação em ciclo.concluidas.
 //   4. Com as duas concluídas, o colaborador lê as avaliações e envia uma resposta que só o
 //      Presidente lê (respostasAoPresidente/{ano}_{uid}).
@@ -24,13 +24,13 @@ import {
 const PERGUNTAS_PADRAO = [
   "Qualidade e cuidado na entrega do trabalho",
   "Pontualidade e cumprimento de prazos",
-  "Trabalho em equipe e colaboração com os colegas",
+  "Trabalho em equipe e colaboração com os demais colaboradores",
   "Comunicação e postura profissional",
   "Iniciativa e comprometimento com a Shine Rio"
 ];
 
 const PAPEIS_AVALIADOR = ["fixo", "escolhido"];
-const ROTULOS_PAPEL_AVALIADOR = { fixo: "Avaliador fixo", escolhido: "Colega escolhido" };
+const ROTULOS_PAPEL_AVALIADOR = { fixo: "Avaliador fixo", escolhido: "Colaborador escolhido" };
 const ROTULOS_CONCEITO = { excelente: "Excelente", bom: "Bom", regular: "Regular", insatisfatorio: "Insatisfatório" };
 const PERCENTUAL_CONCEITO = { excelente: "+2%", bom: "0%", regular: "−5%", insatisfatorio: "−15%" };
 const COMENTARIO_MINIMO = 20;
@@ -79,7 +79,7 @@ function assinarMeuCiclo(ano, uid, cb) {
 }
 
 /**
- * Presidente: todos os ciclos do ano. Demais: os ciclos em que são o avaliador fixo ou o colega
+ * Presidente: todos os ciclos do ano. Demais: os ciclos em que são o avaliador fixo ou o colaborador
  * escolhido (duas consultas só de igualdade, sem índice composto, unidas aqui).
  */
 function assinarCiclosVisiveis(ano, papel, uid, cb) {
@@ -102,7 +102,7 @@ function assinarCiclosVisiveis(ano, papel, uid, cb) {
   return () => cancelar.forEach((c) => c());
 }
 
-/** Cria o ciclo (primeira escolha) ou troca o colega enquanto ele ainda não avaliou. */
+/** Cria o ciclo (primeira escolha) ou troca o colaborador enquanto ele ainda não avaliou. */
 async function escolherAvaliador({ ano, uid, avaliadorFixoUid, avaliadorEscolhidoUid, cicloExiste }) {
   if (cicloExiste) {
     await updateDoc(refCiclo(ano, uid), { avaliadorEscolhidoUid, atualizadoEm: serverTimestamp() });

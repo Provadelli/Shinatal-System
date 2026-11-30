@@ -33,7 +33,7 @@ export function formatarNota(valor) {
     : valor.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-/** As duas avaliações (fixo e colega escolhido) foram enviadas. */
+/** As duas avaliações (fixo e colaborador escolhido) foram enviadas. */
 export function avaliacoesConcluidas(ciclo) {
   const c = ciclo?.concluidas || {};
   return !!(c.fixo && c.escolhido);
@@ -46,9 +46,9 @@ export function avaliacoesConcluidas(ciclo) {
 export function passosDoCiclo(ciclo) {
   const c = ciclo?.concluidas || {};
   return [
-    { chave: "escolha", rotulo: "Escolha do colega", feito: !!ciclo },
+    { chave: "escolha", rotulo: "Escolha do colaborador", feito: !!ciclo },
     { chave: "fixo", rotulo: "Avaliador fixo", feito: !!c.fixo },
-    { chave: "escolhido", rotulo: "Colega escolhido", feito: !!c.escolhido },
+    { chave: "escolhido", rotulo: "Colaborador escolhido", feito: !!c.escolhido },
     { chave: "resposta", rotulo: "Sua resposta ao Presidente", feito: !!ciclo?.respostaEnviadaEm },
     { chave: "ok", rotulo: "Ok do Presidente", feito: !!ciclo?.okPresidenteEm }
   ];
@@ -68,7 +68,7 @@ export function progressoDosPassos(passos) {
 
 /**
  * O que cada pessoa precisa fazer agora, a partir dos ciclos que ela enxerga.
- * - Avaliador fixo ou colega escolhido: avaliar quem ainda não avaliou.
+ * - Avaliador fixo ou colaborador escolhido: avaliar quem ainda não avaliou.
  * - Presidente: dar o ok depois que o avaliado enviou a resposta (e avaliar, quando é o fixo).
  * @param {string} papel papel efetivo de quem está logado
  * @param {string} uid

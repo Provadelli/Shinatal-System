@@ -1,7 +1,7 @@
 // Shinatal — página "Avaliação de desempenho" (todos os papéis).
 //
 // Quatro blocos, cada um só para quem precisa dele:
-//   - Avisos: o que a pessoa tem de fazer como avaliadora (avaliador fixo ou colega escolhido) e,
+//   - Avisos: o que a pessoa tem de fazer como avaliadora (avaliador fixo ou colaborador escolhido) e,
 //     para o Presidente, as respostas dos colaboradores esperando o "ok".
 //   - Meu processo: a linha do tempo da própria avaliação (não existe para o Presidente).
 //   - Gestão (Presidente): abrir/fechar o ciclo, situação de cada colaborador e avaliações.
@@ -205,8 +205,8 @@ function renderAvisos() {
     const [titulo, texto, botao, icone] = p.tipo === "ok"
       ? [`${nome} respondeu à avaliação`, "Leia a resposta enviada a você e dê o ok para finalizar.", "Revisar e dar ok", icones.ok]
       : p.papel === "escolhido"
-        ? [`Avalie ${nome}`, `${escaparHTML(nomeDe(p.ciclo.uid, { completo: false }))} escolheu você para avaliá-lo(a) no ciclo ${p.ciclo.ano}. Notas de 0 a ${NOTA_MAXIMA} e um parecer.`, "Avaliar", icones.avaliar]
-        : [`Avalie ${nome}`, `Você é o avaliador fixo de ${escaparHTML(nomeDe(p.ciclo.uid, { completo: false }))} no ciclo ${p.ciclo.ano}. Notas de 0 a ${NOTA_MAXIMA} e um parecer.`, "Avaliar", icones.avaliar];
+        ? [`Avalie ${nome}`, `${escaparHTML(nomeDe(p.ciclo.uid, { completo: false }))} escolheu você para esta avaliação no ciclo ${p.ciclo.ano}. Dê notas de 0 a ${NOTA_MAXIMA} e escreva um parecer.`, "Avaliar", icones.avaliar]
+        : [`Avalie ${nome}`, `Você é o avaliador fixo de ${escaparHTML(nomeDe(p.ciclo.uid, { completo: false }))} no ciclo ${p.ciclo.ano}. Dê notas de 0 a ${NOTA_MAXIMA} e escreva um parecer.`, "Avaliar", icones.avaliar];
     return `<li class="aviso-item" style="--i:${i}">
       <div class="flex items-start gap-3 min-w-0">
         <span class="aviso-icone" aria-hidden="true"><span class="material-symbols-outlined">${icone}</span></span>
@@ -251,25 +251,25 @@ function renderLinhaDoTempo(ciclo) {
   else requestAnimationFrame(() => requestAnimationFrame(aplicar));
 }
 
-/** Colegas que podem ser escolhidos: ninguém que seja Presidente, RH, a própria pessoa ou o fixo dela. */
-function opcoesDeColegas(selecionado = "", fixoUid = null) {
-  const colegas = estado.diretorio
-    .filter((u) => u.uid !== perfil.uid && u.uid !== fixoUid && !["presidente", "rh"].includes(u.role))
+/** Quem pode ser escolhido: qualquer um do diretório, menos o Presidente, a própria pessoa e o fixo dela. */
+function opcoesDeColaboradores(selecionado = "", fixoUid = null) {
+  const colaboradores = estado.diretorio
+    .filter((u) => u.uid !== perfil.uid && u.uid !== fixoUid && u.role !== "presidente")
     .sort((a, b) => (a.primeiroNome || "").localeCompare(b.primeiroNome || "", "pt-BR"));
-  return `<option value="">Selecione um colega</option>` + colegas.map((u) =>
-    `<option value="${escaparHTML(u.uid)}" ${u.uid === selecionado ? "selected" : ""}>${escaparHTML(u.primeiroNome || "Colega")}${u.cargo ? ` · ${escaparHTML(u.cargo)}` : ""}</option>`
+  return `<option value="">Selecione um colaborador</option>` + colaboradores.map((u) =>
+    `<option value="${escaparHTML(u.uid)}" ${u.uid === selecionado ? "selected" : ""}>${escaparHTML(u.primeiroNome || "Colaborador")}${u.cargo ? ` · ${escaparHTML(u.cargo)}` : ""}</option>`
   ).join("");
 }
 
 function formEscolha(ciclo, fixoUid) {
   return `<form id="form-escolha" class="escolha-avaliador" novalidate>
-    ${ciclo ? "" : `<p class="registro-detalhe !mt-0">Seu avaliador fixo: <strong>${escaparHTML(nomeDe(fixoUid, { completo: false }))}</strong>. Agora escolha um colega para também avaliar você.</p>`}
-    <label for="escolha-colega" class="label-shinatal">${ciclo ? "Trocar o colega que vai avaliar você" : "Quem mais vai avaliar você?"}</label>
+    ${ciclo ? "" : `<p class="registro-detalhe !mt-0">Seu avaliador fixo: <strong>${escaparHTML(nomeDe(fixoUid, { completo: false }))}</strong>. Agora escolha mais um colaborador para avaliar você.</p>`}
+    <label for="escolha-colaborador" class="label-shinatal">${ciclo ? "Trocar o colaborador escolhido" : "Colaborador que também vai avaliar você"}</label>
     <div class="flex flex-col sm:flex-row gap-3">
-      <select id="escolha-colega" required class="input-shinatal !pl-3 flex-1">${opcoesDeColegas(ciclo?.avaliadorEscolhidoUid, fixoUid)}</select>
+      <select id="escolha-colaborador" required class="input-shinatal !pl-3 flex-1">${opcoesDeColaboradores(ciclo?.avaliadorEscolhidoUid, fixoUid)}</select>
       <button type="submit" class="btn-pilula btn-pilula--solido shrink-0">${ciclo ? "Salvar troca" : "Confirmar escolha"}</button>
     </div>
-    <p class="registro-detalhe">Qualquer colega ativo pode ser escolhido, menos o Presidente, o RH e o seu avaliador fixo. Dá para trocar enquanto o colega ainda não avaliou.</p>
+    <p class="registro-detalhe">Você pode escolher qualquer colaborador ativo, menos o Presidente e o seu avaliador fixo. Dá para trocar até essa pessoa enviar a avaliação.</p>
   </form>`;
 }
 
@@ -282,8 +282,8 @@ function resumoAvaliadores(ciclo) {
     </li>`;
   return `<ul class="resumo-avaliadores">
     ${linha(`Avaliador fixo: <strong>${escaparHTML(nomeDe(ciclo.avaliadorFixoUid, { completo: false }))}</strong>`, c.fixo)}
-    ${linha(`Colega escolhido: <strong>${escaparHTML(nomeDe(ciclo.avaliadorEscolhidoUid, { completo: false }))}</strong>`, c.escolhido,
-      !c.escolhido && cicloAberto() ? ` <button type="button" id="btn-trocar-colega" class="link-trocar">trocar</button>` : "")}
+    ${linha(`Colaborador escolhido: <strong>${escaparHTML(nomeDe(ciclo.avaliadorEscolhidoUid, { completo: false }))}</strong>`, c.escolhido,
+      !c.escolhido && cicloAberto() ? ` <button type="button" id="btn-trocar-colaborador" class="link-trocar">trocar</button>` : "")}
   </ul>`;
 }
 
@@ -300,20 +300,20 @@ async function renderProcesso() {
   if (!ciclo) {
     const fixo = fixoDe(perfil.uid);
     conteudo.innerHTML = !fixo
-      ? vazio(icones.ninguem, "Você ainda não está na tabela de avaliadores", "A tabela de avaliadores fixos é definida pela direção. Se você acha que deveria participar, fale com o RH.")
+      ? vazio(icones.ninguem, "Você ainda não tem um avaliador fixo", "A direção define o avaliador fixo de cada colaborador. Se você deveria participar, fale com a direção.")
       : cicloAberto()
         ? formEscolha(null, fixo)
-        : vazio(icones.espera, "A avaliação ainda não foi aberta", "Quando o ciclo do ano for aberto, você escolhe aqui o colega que vai avaliar você.");
+        : vazio(icones.espera, "A avaliação ainda não foi aberta", "Quando o ciclo do ano abrir, você escolhe aqui quem também vai avaliar você.");
     ligarFormEscolha(null, fixo);
     return;
   }
 
   if (!avaliacoesConcluidas(ciclo)) {
     conteudo.innerHTML = `<p class="registro-titulo">Suas avaliações estão em andamento</p>
-      <p class="registro-detalhe">As notas e os pareceres aparecem aqui assim que os dois avaliadores terminarem.</p>
+      <p class="registro-detalhe">As notas e os pareceres aparecem aqui quando as duas avaliações forem enviadas.</p>
       ${resumoAvaliadores(ciclo)}
       ${estado.trocandoAvaliador ? formEscolha(ciclo, ciclo.avaliadorFixoUid) : ""}`;
-    el("btn-trocar-colega")?.addEventListener("click", () => { estado.trocandoAvaliador = true; renderProcesso(); el("escolha-colega")?.focus(); });
+    el("btn-trocar-colaborador")?.addEventListener("click", () => { estado.trocandoAvaliador = true; renderProcesso(); el("escolha-colaborador")?.focus(); });
     ligarFormEscolha(ciclo, ciclo.avaliadorFixoUid);
     return;
   }
@@ -344,7 +344,7 @@ async function renderProcesso() {
   if (!ciclo.respostaEnviadaEm) {
     rodape = `<form id="form-resposta-presidente" class="parecer" novalidate>
       <label for="resposta-presidente-texto" class="label-shinatal">Sua resposta ao Presidente</label>
-      <p class="registro-detalhe !mt-0 mb-2">Leia as avaliações acima e escreva o que pensa sobre elas. Só o Presidente lê esta resposta; seus avaliadores não têm acesso. Depois do envio, o Presidente dá o ok e a avaliação é finalizada.</p>
+      <p class="registro-detalhe !mt-0 mb-2">Leia as avaliações e escreva o que pensa sobre elas. Só o Presidente lê esta resposta. Depois do envio, ele dá o ok e a avaliação é finalizada.</p>
       <textarea id="resposta-presidente-texto" required minlength="1" maxlength="2000" rows="4" class="input-shinatal !pl-3"></textarea>
       <div class="flex justify-end mt-3"><button type="submit" class="btn-pilula btn-pilula--solido"><span class="material-symbols-outlined" aria-hidden="true">send</span>Enviar ao Presidente</button></div>
     </form>`;
@@ -388,8 +388,8 @@ function ligarFormEscolha(ciclo, avaliadorFixoUid) {
   if (!form) return;
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const avaliadorEscolhidoUid = el("escolha-colega").value;
-    if (!avaliadorEscolhidoUid) { mostrarToast("Escolha um colega.", "erro"); el("escolha-colega").focus(); return; }
+    const avaliadorEscolhidoUid = el("escolha-colaborador").value;
+    if (!avaliadorEscolhidoUid) { mostrarToast("Escolha um colaborador.", "erro"); el("escolha-colaborador").focus(); return; }
     if (ciclo && avaliadorEscolhidoUid === ciclo.avaliadorEscolhidoUid) { estado.trocandoAvaliador = false; renderProcesso(); return; }
     const botao = form.querySelector("[type=submit]");
     botao.disabled = true;
@@ -399,7 +399,7 @@ function ligarFormEscolha(ciclo, avaliadorFixoUid) {
       mostrarToast(`${nomeDe(avaliadorEscolhidoUid, { completo: false })} vai avaliar você.`, "sucesso");
     } catch (erro) {
       console.error(erro);
-      mostrarToast(traduzirErro(erro, "Não foi possível salvar a escolha. Confira se o colega está ativo."), "erro");
+      mostrarToast(traduzirErro(erro, "Não foi possível salvar a escolha. Confira se o colaborador está ativo."), "erro");
       botao.disabled = false;
     }
   });
@@ -534,7 +534,7 @@ function renderGestao() {
   el("gestao-ciclo").innerHTML = `<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="gestao-numeros">
         <div><p class="stat-rotulo">Na tabela</p><p class="stat-valor">${naTabela}</p></div>
-        <div><p class="stat-rotulo">Escolheram o colega</p><p class="stat-valor">${escolheram}</p></div>
+        <div><p class="stat-rotulo">Já escolheram</p><p class="stat-valor">${escolheram}</p></div>
         <div><p class="stat-rotulo">Finalizadas</p><p class="stat-valor">${finalizadas}</p></div>
       </div>
       ${botaoCiclo("btn-ciclo")}
@@ -552,7 +552,7 @@ function renderGestao() {
     const presidentePendente = ciclo && ciclo.avaliadorFixoUid === perfil.uid && !ciclo.concluidas?.fixo && cicloAberto();
     const avaliadores = fixo
       ? `<p class="registro-detalhe !mt-0 truncate">Fixo: ${escaparHTML(fixo === perfil.uid ? "você" : nomeDe(fixo))}</p>
-         <p class="registro-detalhe !mt-0 truncate">Colega: ${ciclo ? escaparHTML(nomeDe(ciclo.avaliadorEscolhidoUid)) : "ainda não escolhido"}</p>`
+         <p class="registro-detalhe !mt-0 truncate">Escolhido: ${ciclo ? escaparHTML(nomeDe(ciclo.avaliadorEscolhidoUid)) : "a definir"}</p>`
       : `<p class="registro-detalhe !mt-0">—</p>`;
     return `<tr>
       <td class="celula-principal" data-rotulo="Colaborador">
@@ -597,7 +597,7 @@ async function alternarCiclo(e) {
   const abrir = !cicloAberto();
   const ano = abrir ? ANO_CORRENTE : anoDoCiclo();
   const ok = await confirmarAcao(abrir
-    ? { titulo: `Abrir ciclo ${ano}`, mensagem: "Os colaboradores da tabela poderão escolher o colega, e as avaliações ficam liberadas.", textoConfirmar: "Abrir ciclo" }
+    ? { titulo: `Abrir ciclo ${ano}`, mensagem: "Cada colaborador da tabela poderá escolher quem também vai avaliar o seu ano, e as avaliações ficam liberadas.", textoConfirmar: "Abrir ciclo" }
     : { titulo: `Fechar ciclo ${ano}`, mensagem: "Novas escolhas e avaliações ficam bloqueadas. Respostas ao Presidente e oks continuam possíveis.", textoConfirmar: "Fechar ciclo", perigo: true });
   if (!ok) return;
   botao.disabled = true;
