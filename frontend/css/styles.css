@@ -3307,3 +3307,130 @@ input[type="checkbox"]#aceiteTermos { width: 1.5rem; height: 1.5rem; }
 @media (max-width: 539px) {
   .media-avaliacao-conceito { justify-items: start; text-align: left; }
 }
+
+/* ==================================================================
+   Páginas internas, desenho de 12/2026
+   Superfícies leves, um raio só, hierarquia por peso e espaço. Vale para todos os papéis: o
+   escopo é o cabeçalho do sistema, então as páginas públicas não mudam.
+   ================================================================== */
+body:has(.header-sistema) {
+  --raio-painel: 1.125rem;
+  --raio-controle: 0.75rem;
+  --shinatal-borda: #E8E6DE;
+  --sombra-painel: 0 1px 2px rgba(20, 22, 20, 0.04), 0 8px 24px -14px rgba(20, 22, 20, 0.1);
+}
+.titulo-pagina .rotulo-numero, .titulo-pagina .fio-natal { display: none; }
+.titulo-pagina .rotulo { font-family: "Inter", sans-serif; font-size: 0.875rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.titulo-pagina .rotulo span:last-child::first-letter { text-transform: uppercase; }
+.titulo-pagina h1 { margin-top: 0.35rem; font-size: clamp(1.75rem, 3.6vw, 2.375rem); }
+.titulo-pagina-texto { margin-top: 0.4rem; font-size: 1rem; }
+.pagina-interna { padding-top: clamp(1.5rem, 3vw, 2.5rem); }
+.titulo-pagina { margin-bottom: clamp(1.25rem, 2.4vw, 1.75rem); }
+.stat-valor { font-size: 2rem; letter-spacing: -0.03em; margin-top: 0.15rem; }
+.tabela thead th { background: transparent; font-weight: 500; }
+.estado-vazio { padding: 2rem 1rem !important; text-align: center !important; color: var(--shinatal-ink-muted); }
+
+/* Destaque em verde-noite: cota do colaborador e saldo do fundo. */
+.cartao-cota {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+  border-radius: var(--raio-painel);
+  color: #fff;
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgba(201, 160, 72, 0.28), transparent 60%),
+    linear-gradient(150deg, #0E3B2E 0%, #03170D 100%);
+}
+.cartao-cota h2 { font-size: 1rem; font-weight: 500; letter-spacing: -0.005em; color: rgba(255, 255, 255, 0.86); }
+.cartao-cota-valor { font-family: "Space Grotesk", "Inter", sans-serif; font-weight: 600; font-size: clamp(2rem, 4.2vw, 3.25rem); line-height: 1.1; letter-spacing: -0.04em; color: #F3DFAE; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+.cartao-cota-texto { margin-top: 0.5rem; font-size: 0.875rem; line-height: 1.55; color: rgba(255, 255, 255, 0.82); }
+.cartao-cota .btn-icone { color: #fff; }
+.cartao-cota .btn-icone:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, 0.14); }
+.cartao-cota--centro { align-items: center; justify-content: center; gap: 0.75rem; min-height: 18rem; text-align: center; }
+.cartao-cota #badge-status-cota { margin-top: 0.5rem; background: #fff; border-color: transparent; }
+.cartao-cota--centro .cartao-cota-valor { font-size: clamp(2.5rem, 6vw, 4rem); }
+
+.gestao-topo { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
+@media (min-width: 900px) { .gestao-topo { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+/* Ações rápidas ao lado do fundo: cada uma é um cartão inteiro clicável, ícone sobre o nome. */
+.atalhos-secao { display: flex; flex-direction: column; gap: 1rem; padding: clamp(1.1rem, 2vw, 1.5rem); }
+.atalhos { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(8.25rem, 1fr)); gap: 0.6rem; }
+.atalho {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 0.6rem;
+  min-height: 5rem; padding: 0.8rem 0.9rem; border: 1px solid transparent; border-radius: var(--raio-controle);
+  background: #F6F5F0; text-align: left; font-size: 0.9375rem; font-weight: 500; line-height: 1.25; color: var(--shinatal-ink);
+  transition: border-color var(--transicao), background-color var(--transicao), transform 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.atalho.hidden { display: none; }
+.atalho .material-symbols-outlined { font-size: 1.4rem; color: var(--natal-pinheiro); }
+.atalho--perigo .material-symbols-outlined { color: var(--shinatal-red); }
+.atalho.acao-rapida::after { display: none; }
+@media (hover: hover) { .atalho:hover { border-color: var(--shinatal-gold); background: #FDFBF4; } }
+.atalho:active { transform: scale(0.97); }
+.atalho:focus-visible { outline: 2px solid var(--shinatal-primary); outline-offset: 2px; }
+@media (max-width: 639px) { .atalhos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.cartao-cabecalho--livre { flex-wrap: wrap; }
+.cartao-cabecalho--livre .filtro-segmentado { margin-left: auto; }
+.cartao-cabecalho--livre .busca-contratos { flex: 1 1 100%; }
+@media (max-width: 767px) { .cartao-cabecalho--livre .filtro-segmentado { grid-template-columns: 1fr; width: 100%; } }
+.ordenar { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 1.75rem; font: inherit; color: inherit; white-space: nowrap; }
+.ordenar:hover { color: var(--shinatal-ink); }
+.ordenar:focus-visible { outline: 2px solid var(--shinatal-primary); outline-offset: 2px; border-radius: 4px; }
+.ordenar-seta::before { content: "↕"; opacity: 0.45; }
+th[aria-sort] .ordenar { color: var(--shinatal-ink); font-weight: 600; }
+th[aria-sort="ascending"] .ordenar-seta::before { content: "↑"; opacity: 1; }
+th[aria-sort="descending"] .ordenar-seta::before { content: "↓"; opacity: 1; }
+.tabela-diretorio th.num { text-align: right; }
+.tabela-diretorio th.centro { text-align: center; }
+.tabela-diretorio :is(th, td) { padding-inline: 0.65rem; }
+.tabela-diretorio :is(th, td):first-child { padding-left: clamp(1.25rem, 3vw, 1.75rem); }
+.tabela-diretorio .cel-cota { font-weight: 600; white-space: nowrap; }
+.ocorrencia { display: inline-grid; place-items: center; min-width: 2rem; height: 1.75rem; padding-inline: 0.5rem; border-radius: 9999px; color: var(--shinatal-ink-muted); font-variant-numeric: tabular-nums; }
+.ocorrencia--ha { color: #6E2430; background: #F7E6E8; font-weight: 600; }
+.acoes-linha { display: flex; justify-content: flex-end; }
+@media (max-width: 767px) { .tabela-diretorio td.celula-principal { padding-left: 0; } .acoes-linha .btn-icone { min-width: 2.75rem; min-height: 2.75rem; } }
+
+.bloco-indicador { padding: 1rem 1.1rem; border-radius: var(--raio-controle); background: #F6F5F0; }
+.linha-registro { padding: 0.6rem 0.85rem; border-radius: 0.6rem; background: #F6F5F0; }
+/* Janelas: cantos suaves e entrada curta. */
+[role="dialog"].flex > .glass-card-active { border-radius: 1.25rem; background: #fff; animation: secao-entrada 0.24s cubic-bezier(0.16, 0.84, 0.32, 1) both; }
+@media (prefers-reduced-motion: reduce) { [role="dialog"].flex > .glass-card-active { animation: none; } .atalho:active { transform: none; } }
+@media (forced-colors: active) { .cartao-cota, .ocorrencia--ha { border: 1px solid CanvasText; } }
+.tabela td.estado-vazio { display: table-cell; }
+/* Celular: cada pessoa vira um bloco curto, com os três números lado a lado. */
+@media (max-width: 767px) {
+  .tabela-diretorio tbody tr[data-uid] { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6rem 0.5rem; padding: 1rem 1.25rem; }
+  .tabela-diretorio tbody tr[data-uid] > td { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 0.15rem; padding: 0; text-align: left; grid-column: span 2; }
+  .tabela-diretorio tbody tr[data-uid] > td:is(.celula-principal, .celula-acoes) { grid-column: 1 / -1; }
+  .tabela-diretorio tbody tr[data-uid] > td[data-rotulo="Cargo"] { display: none; }
+  .tabela-diretorio tbody tr[data-uid] > td:is(.cel-participacao, .cel-cota) { grid-column: span 3; font-weight: 600; }
+  .tabela-diretorio tbody tr[data-uid] > td::before { font-weight: 500; font-size: 0.75rem; }
+  .tabela-diretorio tbody tr[data-uid] > td.celula-acoes { align-items: flex-end; }
+}
+/* Cartões de contrato no mesmo desenho dos demais. */
+#corpo-contratos-empresariais > * { border-top-width: 1px; border-top-color: var(--shinatal-borda); border-radius: var(--raio-painel); background: var(--shinatal-surface); }
+
+/* Valor do fundo e da cota: cada algarismo gira até o lugar e uma luz dourada cruza o cartão. */
+.mostrador { display: inline-flex; line-height: 1.15; opacity: 0; transition: opacity 0.5s ease; }
+.mostrador--pronto { opacity: 1; }
+.mostrador-casa { display: inline-block; height: 1.15em; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
+.mostrador-fita { display: block; transform: translateY(0); transition: transform 1.5s cubic-bezier(0.16, 0.9, 0.24, 1) calc(var(--ordem, 0) * 70ms); }
+.mostrador-fita > span { display: block; height: 1.15em; text-align: center; }
+.mostrador-sinal { white-space: pre; }
+.cartao-cota::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgba(243, 223, 174, 0.2) 50%, transparent 62%);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+.cartao-cota:has(.mostrador--pronto)::after { animation: cota-luz 1.8s cubic-bezier(0.3, 0, 0.2, 1) 0.5s 1 both; }
+@keyframes cota-luz { to { transform: translateX(100%); } }
+html.movimento-pausado .cartao-cota::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .cartao-cota::after { display: none; } }

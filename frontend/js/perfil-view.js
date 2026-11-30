@@ -24,13 +24,15 @@ function botaoExcluir(tipo, id, tiposExcluiveis) {
  *   dados: {faltas:object[], atrasos:object[], advertencias:object[], avaliacoes:object[]},
  *   resultado: object,    // saída de calcularCotaColaborador
  *   somaPesos: number,
+ *   somaPesosAjustados?: number,   // com ela, a participação já considera faltas, atrasos e redutores
  *   anoExercicio: number,
  *   tiposExcluiveis?: string[],           // ex.: ['falta','atraso','advertencia','avaliacao']
  *   aoExcluir?: (tipo:string, id:string) => void
  * }} params
  */
-function renderizarPerfilDetalhado(container, { usuario, dados, resultado, somaPesos, anoExercicio, tiposExcluiveis = [], aoExcluir = null }) {
-  const participacaoPct = somaPesos > 0 ? (resultado.pesoIndividual / somaPesos) * 100 : 0;
+function renderizarPerfilDetalhado(container, { usuario, dados, resultado, somaPesos, somaPesosAjustados = 0, anoExercicio, tiposExcluiveis = [], aoExcluir = null }) {
+  const participacaoBruta = somaPesos > 0 ? (resultado.pesoIndividual / somaPesos) * 100 : 0;
+  const participacaoPct = somaPesosAjustados > 0 ? (resultado.pesoAjustado / somaPesosAjustados) * 100 : participacaoBruta;
   const { porMes } = contarPontosAtraso(dados.atrasos, anoExercicio);
   const mesesComAtraso = Object.entries(porMes).filter(([, qtd]) => qtd > 0).sort(([a], [b]) => a.localeCompare(b));
 
@@ -48,17 +50,17 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, somaP
       <p class="font-body text-label-sm text-on-surface-variant">Admissão em ${usuario.dataAdmissao ? formatarData(usuario.dataAdmissao) : "—"}</p>
 
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <div class="bg-surface-container rounded-lg p-3">
+        <div class="bloco-indicador">
           <p class="font-body text-label-sm text-on-surface-variant">Faltas injustificadas</p>
           <p class="font-display text-headline-md text-on-surface">${resultado.numeroFaltas}</p>
           <p class="font-body text-label-sm text-christmas-red">${resultado.descontoFaltas ? "-" + formatarMoeda(resultado.descontoFaltas) : "—"}</p>
         </div>
-        <div class="bg-surface-container rounded-lg p-3">
+        <div class="bloco-indicador">
           <p class="font-body text-label-sm text-on-surface-variant">Pontos de atraso</p>
           <p class="font-display text-headline-md text-on-surface">${resultado.pontosAtraso}</p>
           <p class="font-body text-label-sm text-christmas-red">${resultado.pontosAtraso ? "-" + resultado.pontosAtraso + "%" : "—"}</p>
         </div>
-        <div class="bg-surface-container rounded-lg p-3">
+        <div class="bloco-indicador">
           <p class="font-body text-label-sm text-on-surface-variant">Participação no fundo</p>
           <p class="font-display text-headline-md text-on-surface">${participacaoPct.toFixed(1)}%</p>
         </div>
@@ -69,7 +71,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, somaP
         ${faltasOrdenadas.length ? `
         <ul class="space-y-1">
           ${faltasOrdenadas.map((f) => `
-            <li class="flex items-center justify-between gap-2 font-body text-label-sm bg-surface-container rounded-lg px-3 py-1.5">
+            <li class="flex items-center justify-between gap-2 font-body text-label-sm linha-registro">
               <span>${formatarData(f.data)} — ${f.justificada ? "justificada" : "injustificada"}${f.motivo ? ` (${escaparHTML(f.motivo)})` : ""}</span>
               ${botaoExcluir("falta", f.id, tiposExcluiveis)}
             </li>`).join("")}
@@ -81,7 +83,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, somaP
         <p class="font-body font-semibold text-on-surface mb-1">Atrasos por mês</p>
         <ul class="space-y-1">
           ${mesesComAtraso.map(([mes, qtd]) => `
-            <li class="flex justify-between font-body text-label-sm bg-surface-container rounded-lg px-3 py-1.5">
+            <li class="flex justify-between font-body text-label-sm linha-registro">
               <span>${mes}</span><span>${qtd} atraso(s) · ${Math.floor(qtd / 6)} ponto(s)</span>
             </li>`).join("")}
         </ul>
@@ -92,7 +94,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, somaP
         <p class="font-body font-semibold text-on-surface mb-1">Atrasos — detalhado</p>
         <ul class="space-y-1">
           ${atrasosOrdenados.map((a) => `
-            <li class="flex items-center justify-between gap-2 font-body text-label-sm bg-surface-container rounded-lg px-3 py-1.5">
+            <li class="flex items-center justify-between gap-2 font-body text-label-sm linha-registro">
               <span>${escaparHTML(formatarMesAno(a.mesAno))} — ${escaparHTML(a.quantidadeAtrasos ?? "?")} atraso(s)</span>
               ${botaoExcluir("atraso", a.id, tiposExcluiveis)}
             </li>`).join("")}
@@ -104,7 +106,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, somaP
         ${advertenciasOrdenadas.length ? `
         <ul class="space-y-1">
           ${advertenciasOrdenadas.map((a) => `
-            <li class="flex items-center justify-between gap-2 font-body text-label-sm bg-surface-container rounded-lg px-3 py-1.5">
+            <li class="flex items-center justify-between gap-2 font-body text-label-sm linha-registro">
               <span>${escaparHTML(ROTULOS_ADVERTENCIA[a.tipo] || a.tipo)} — ${formatarData(a.data)}${a.motivo ? ` (${escaparHTML(a.motivo)})` : ""}</span>
               ${botaoExcluir("advertencia", a.id, tiposExcluiveis)}
             </li>`).join("")}
@@ -114,7 +116,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, somaP
       <div>
         <p class="font-body font-semibold text-on-surface mb-1">Avaliação de desempenho (${anoExercicio})</p>
         ${avaliacaoDoAno ? `
-        <div class="flex items-center justify-between gap-2 font-body text-label-sm bg-surface-container rounded-lg px-3 py-1.5">
+        <div class="flex items-center justify-between gap-2 font-body text-label-sm linha-registro">
           <span>${escaparHTML(ROTULOS_CONCEITO[avaliacaoDoAno.conceito] || avaliacaoDoAno.conceito)}${avaliacaoDoAno.data ? " em " + formatarData(avaliacaoDoAno.data) : ""}${avaliacaoDoAno.justificativa ? ` · ${escaparHTML(avaliacaoDoAno.justificativa)}` : ""}</span>
           ${botaoExcluir("avaliacao", avaliacaoDoAno.id, tiposExcluiveis)}
         </div>` : `<p class="font-body text-label-sm text-on-surface-variant">Ainda não finalizada este ano. Acompanhe em <a href="/avaliacao" class="underline">Avaliação de desempenho</a>.</p>`}
