@@ -107,16 +107,6 @@ h1, h2, h3, .font-display {
   letter-spacing: -0.01em;
 }
 
-/* Números de colaboradores dentro de #card-fundo — branco no resto da frase, leve
-   destaque dourado em degradê só no número. */
-/* Números de colaboradores — branco como o resto da frase, mas com peso maior e um leve
-   halo dourado (bem sutil) só pra diferenciar do texto ao redor sem virar um destaque forte. */
-.valor-colaboradores-destaque {
-  color: #ffffff;
-  font-weight: 700;
-  text-shadow: 0 1px 3px rgba(3, 23, 13, 0.55);
-}
-
 /* ---------- Painéis: superfície sólida e legível ----------
    Branco com fio creme e sombra baixa. .glass-card-active é o painel principal da página (cota,
    fundo): degradê branco → creme dourado. */
@@ -270,14 +260,6 @@ h1, h2, h3, .font-display {
     linear-gradient(rgba(14, 59, 46, 0.055) 1px, transparent 1px),
     linear-gradient(90deg, rgba(14, 59, 46, 0.055) 1px, transparent 1px);
 }
-/* Sobre o vídeo do topo: acima do escurecimento, abaixo do conteúdo, concentrada no centro. */
-.grade-tecnica.grade-tecnica--hero {
-  z-index: 1;
-  -webkit-mask-image: radial-gradient(70% 70% at 50% 45%, #000 0%, transparent 80%);
-  mask-image: radial-gradient(70% 70% at 50% 45%, #000 0%, transparent 80%);
-}
-
-
 /* Título do topo: um brilho dourado passa uma única vez pelo "Bem-vindo ao", depois que as palavras
    sobem (ver TituloHero em app/src/components/secoes/Hero.tsx). Branco antes e depois; o
    dourado tem mais de 9:1 sobre o vídeo escurecido. */
@@ -442,8 +424,8 @@ h1, h2, h3, .font-display {
 }
 
 /* Celular, tablet (hero numa coluna só até 1024 px) e telas muito baixas: sem o efeito "tela
-   subindo" (hero sticky + seção cobrindo). A página rola normal, e o card com o valor do Fundo
-   Shinatal fica visível em vez de ser coberto. */
+   subindo" (hero sticky + seção cobrindo). A página rola normal, e o hero
+   não é coberto. */
 @media (max-width: 1023px), (max-height: 640px) {
   /* "main" na frente: esta regra vem antes da base (.secao-hero-video, logo abaixo) no arquivo. */
   main .secao-hero-video { position: relative; }
@@ -502,85 +484,6 @@ h1, h2, h3, .font-display {
   pointer-events: none;
 }
 .hero-video-conteudo { position: relative; z-index: 2; }
-
-/* Card "Fundo Shinatal" translúcido sobre o vídeo (id, não .glass-card-active — essa
-   classe é reaproveitada em outros lugares que precisam continuar opacos: card de
-   login, foto de "Quem somos", cards de "Como funciona"/"Valores"). O blur soma com
-   o overlay escurecido do hero (acima) pra manter o texto legível. */
-/* Vidro verde-noite: o card escurece levemente o vídeo num verde da marca (em vez do véu branco),
-   com desfoque curto, borda creme bem fina e um fio dourado discreto no alto (::before), que se
-   desenha do centro para as pontas ao abrir. No celular o desfoque é menor (custo por quadro). */
-#card-fundo {
-  background: linear-gradient(160deg, rgba(14, 59, 46, 0.62) 0%, rgba(3, 23, 13, 0.8) 100%);
-  border: 1px solid rgba(232, 217, 174, 0.16);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 30px 60px -30px rgba(0, 0, 0, 0.6);
-}
-#card-fundo::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 12%;
-  right: 12%;
-  z-index: 1;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, #C9A048 30%, #F0CF7A 50%, #C9A048 70%, transparent);
-  animation: fio-centro 1.4s cubic-bezier(0.16, 0.84, 0.32, 1) 1s both;
-  pointer-events: none;
-}
-@keyframes fio-centro { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (max-width: 767px), (pointer: coarse) {
-  #card-fundo {
-    -webkit-backdrop-filter: blur(8px) saturate(140%);
-    backdrop-filter: blur(8px) saturate(140%);
-  }
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  #card-fundo { background: rgba(10, 36, 25, 0.92); }
-}
-@media (prefers-reduced-transparency: reduce) {
-  #card-fundo { background: #0A2419; -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #card-fundo::before { animation: none; }
-}
-/* Textos do card: branco com sombra escura bem curta, legível em qualquer quadro do vídeo. */
-#card-fundo #fundo-rotulo-texto,
-#card-fundo #qtd-colaboradores-ano,
-#card-fundo #qtd-colaboradores-total {
-  color: #ffffff;
-  text-shadow: 0 1px 4px rgba(3, 23, 13, 0.55), 0 0 14px rgba(3, 23, 13, 0.25);
-}
-#card-fundo p.text-outline {
-  color: rgba(255, 255, 255, 0.78);
-  text-shadow: 0 1px 4px rgba(3, 23, 13, 0.45);
-}
-#card-fundo .text-primary { color: #FFFFFF; filter: drop-shadow(0 1px 2px rgba(3, 23, 13, 0.6)); }
-#card-fundo .text-festive-gold { color: #F0CF7A; text-shadow: 0 1px 3px rgba(3, 23, 13, 0.7); filter: drop-shadow(0 1px 2px rgba(3, 23, 13, 0.6)); }
-/* Número do Fundo: dourado de verdade, em degradê linear (champanhe → ouro → ouro velho →
-   champanhe) recortado no texto, com uma sombra escura curta para destacar do vidro. É texto
-   grande (negrito, ≥ 24px). A cor sólida de reserva serve sem suporte a background-clip. */
-#card-fundo .text-gradiente-valor {
-  color: #E9C77C;
-  letter-spacing: -0.03em;
-  text-shadow: 0 1px 4px rgba(3, 23, 13, 0.55);
-}
-@supports ((-webkit-background-clip: text) or (background-clip: text)) {
-  #card-fundo .text-gradiente-valor {
-    background: linear-gradient(100deg, #FBE7B0 0%, #F0CF7A 28%, #E2B860 52%, #C9A048 72%, #F3D58A 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    text-shadow: none;
-    filter: drop-shadow(0 1px 1px rgba(3, 23, 13, 0.85)) drop-shadow(0 0 10px rgba(3, 23, 13, 0.45));
-  }
-  /* O esqueleto de carregamento continua visível dentro do texto recortado. */
-  #card-fundo .text-gradiente-valor .skeleton { -webkit-text-fill-color: initial; }
-}
-@media (forced-colors: active) {
-  #card-fundo .text-gradiente-valor { -webkit-text-fill-color: CanvasText; background: none; }
-}
 
 /* "Quem somos" — sobe por cima do hero sticky ao rolar (ver .secao-hero-video acima).
    Sem z-index explícito de propósito: hero e as seções seguintes (#sobre-nos,
@@ -1263,90 +1166,102 @@ html.movimento-pausado :is(.rodape-aurora, .rodape-luzes i, .rodape-assinatura p
 .header-flutuante.header-transparente .logo-vermelho {
   filter: brightness(0) invert(1) sepia(0.12) drop-shadow(0 2px 12px rgba(3, 23, 13, 0.45));
 }
-/* Texto do hero em "ritmo em par": frase principal em Fraunces creme, uma linha de apoio em Inter
-   e duas frases curtas em Fraunces itálico, separadas por um fio dourado curto que se desenha. */
-.texto-hero p { text-shadow: 0 1px 10px rgba(3, 23, 13, 0.5); }
-.texto-hero-lead {
-  font-family: "Fraunces", Georgia, serif;
-  font-weight: 400;
-  font-size: clamp(1.5rem, 1.1rem + 1.4vw, 1.95rem);
-  line-height: 1.22;
-  letter-spacing: -0.012em;
-  color: #F3EAD3;
+/* ---------- Hero central (home) ----------
+   Ao abrir, uma janela arredondada ao centro cresce
+   até a tela inteira enquanto o vídeo se assenta; depois entram o título, os textos e as ações. */
+.hero-central { display: grid; place-items: center; background: #03170D; }
+.hero-quadro {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 round 0);
+  animation: hero-janela 1.5s cubic-bezier(0.76, 0, 0.24, 1) 0.35s both;
+}
+@keyframes hero-janela { from { clip-path: inset(30% 34% round 1.75rem); } to { clip-path: inset(0 round 0); } }
+/* Pôster e vídeo assentam juntos. */
+.hero-quadro::before { content: ""; position: absolute; inset: 0; background: url("../assets/hero-poster-paisagem-v3.webp") center / cover no-repeat; }
+@media (max-aspect-ratio: 1/1) { .hero-quadro::before { background-image: url("../assets/hero-poster-retrato-v3.webp"); } }
+.hero-quadro::before, .hero-quadro #video-hero { animation: hero-assenta 2.1s cubic-bezier(0.16, 0.84, 0.32, 1) 0.35s both; }
+@keyframes hero-assenta { from { transform: scale(1.22); } to { transform: none; } }
+.hero-central::after {
+  background:
+    radial-gradient(58% 52% at 50% 50%, rgba(3, 23, 13, 0.55), transparent),
+    linear-gradient(180deg, rgba(3, 23, 13, 0.55) 0%, rgba(3, 23, 13, 0.22) 45%, rgba(3, 23, 13, 0.72) 100%);
+}
+.hero-central .hero-video-conteudo {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: calc(var(--altura-header, 3.5rem) + 1rem) 1.5rem 5rem;
+}
+.hero-selo {
+  padding: 0.5rem 1.1rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  color: #fff;
+  background: rgba(3, 23, 13, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+}
+@media (prefers-reduced-transparency: reduce) { .hero-selo { background: rgba(3, 23, 13, 0.85); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.hero-titulo {
+  margin-top: clamp(1rem, 3vh, 1.75rem);
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-weight: 600;
+  font-size: clamp(2.4rem, min(5.2vw, 9vh), 4.5rem);
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+  color: #fff;
   text-wrap: balance;
 }
-.texto-hero-apoio { margin-top: 1rem; max-width: 38ch; color: rgba(255, 255, 255, 0.85); text-wrap: pretty; }
-.texto-hero-par { position: relative; display: grid; gap: 0.15rem; margin-top: 1.1rem; padding-top: 1.1rem; }
-.texto-hero-par::before {
-  content: "";
+/* Luz de cima para baixo: do branco ao champanhe. O respiro evita cortar as descendentes. */
+.hero-palavra { display: inline-block; padding: 0 0.05em 0.1em; margin: 0 -0.05em -0.1em; }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .hero-palavra { background: linear-gradient(180deg, #fff 35%, #F3DFAE 95%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+}
+@media (forced-colors: active) { .hero-palavra { background: none; -webkit-text-fill-color: CanvasText; } }
+.hero-apoio { margin-top: clamp(0.9rem, 2.6vh, 1.5rem); text-shadow: 0 1px 12px rgba(3, 23, 13, 0.65); text-wrap: balance; }
+.hero-lead { font-size: clamp(1.125rem, min(4.8vw, 3vh), 1.4375rem); font-weight: 500; line-height: 1.4; letter-spacing: -0.015em; color: #fff; }
+.hero-texto { margin-top: 0.5rem; font-size: clamp(1rem, 2.2vh, 1.0625rem); line-height: 1.6; color: rgba(255, 255, 255, 0.86); }
+.hero-par { margin-top: clamp(1.25rem, 3.6vh, 2rem); font-size: 0.9375rem; line-height: 1.6; color: #EBDDB4; text-shadow: 0 1px 10px rgba(3, 23, 13, 0.7); }
+@media (max-width: 639px) { .hero-par span { display: block; } }
+.hero-luz {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 3rem;
-  height: 1px;
-  background: linear-gradient(90deg, var(--shinatal-gold), transparent);
-  transform-origin: left;
-  animation: fio-horizontal 1.2s cubic-bezier(0.16, 0.84, 0.32, 1) 1.2s both;
+  z-index: 2;
+  top: -20rem;
+  left: -20rem;
+  width: 40rem;
+  height: 40rem;
+  background: radial-gradient(closest-side, rgba(255, 214, 140, 0.2), rgba(255, 214, 140, 0.06) 50%, transparent);
+  mix-blend-mode: screen;
+  transform: translate3d(var(--luz-x, 50vw), var(--luz-y, 40vh), 0);
+  opacity: 0;
+  transition: opacity 0.7s ease, transform 0.4s cubic-bezier(0.16, 0.84, 0.32, 1);
+  pointer-events: none;
 }
-.texto-hero-par p {
-  font-family: "Fraunces", Georgia, serif;
-  font-style: italic;
-  font-size: clamp(1.0625rem, 0.95rem + 0.4vw, 1.1875rem);
-  line-height: 1.4;
-  color: #E8D9AE;
-}
-@keyframes fio-horizontal { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-/* Hero no computador (2 colunas, a partir de 1024 px): tamanhos e espaços fluidos, presos à largura
-   E à altura da janela (min(vw, vh)). Assim o hero inteiro, até o link "Como funciona", cabe na
-   primeira tela em qualquer notebook (1280×720, 1366×768 com a barra do navegador, 1440×900...) e
-   cresce até o tamanho cheio em telas grandes, sem saltos entre faixas. A estrutura não muda. */
-/* Celular e tablet (uma coluna): o respiro do alto também parte da altura do cabeçalho fixo. */
-@media (max-width: 1023px) {
-  .secao-hero-video .hero-video-conteudo { padding-top: calc(var(--altura-header, 3.5rem) + 1.75rem); padding-bottom: 3rem; }
-}
-@media (min-width: 1024px) {
-  /* O cabeçalho é fixo por cima do hero: o respiro do alto parte da altura dele. */
-  .secao-hero-video .hero-video-conteudo {
-    padding-top: calc(var(--altura-header, 3.5rem) + clamp(1rem, 5vh, 3.5rem));
-    padding-bottom: clamp(1.5rem, 6vh, 4.5rem);
+.hero-central[data-luz] .hero-luz { opacity: 1; }
+html.movimento-pausado .hero-luz { opacity: 0; }
+.hero-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: clamp(1.5rem, 4.6vh, 2.75rem); }
+.hero-central .hero-descer { position: absolute; z-index: 2; bottom: 2rem; left: 50%; translate: -50% 0; white-space: nowrap; }
+
+/* Ao rolar, o conteúdo se afasta e some antes de ser coberto. */
+@supports (animation-timeline: scroll()) {
+  @media (min-width: 1024px) and (min-height: 641px) and (prefers-reduced-motion: no-preference) {
+    html:not(.movimento-pausado) .hero-central .hero-video-conteudo { animation: hero-afasta linear both; animation-timeline: scroll(root); animation-range: 0 70vh; }
   }
-  .secao-hero-video h1 { margin-top: clamp(0.6rem, 2.2vh, 1.5rem); font-size: clamp(2.5rem, min(4.6vw, 7vh), 4rem); }
-  .secao-hero-video h1 img { height: clamp(2.75rem, min(5vw, 8vh), 4.5rem); margin-top: clamp(0.3rem, 1.2vh, 0.75rem); }
-  .texto-hero { margin-top: clamp(0.9rem, 3.2vh, 2rem); }
-  .texto-hero-lead { font-size: clamp(1.35rem, min(2.2vw, 3.6vh), 1.95rem); }
-  .texto-hero-apoio { margin-top: clamp(0.5rem, 1.6vh, 1rem); font-size: clamp(0.975rem, 2.4vh, 1.125rem); }
-  .texto-hero-par { margin-top: clamp(0.6rem, 1.8vh, 1.1rem); padding-top: clamp(0.6rem, 1.8vh, 1.1rem); }
-  .texto-hero-par p { font-size: clamp(0.975rem, 2.4vh, 1.1875rem); }
-  .texto-hero + div { margin-top: clamp(1.1rem, 4vh, 2.25rem); }
-  #card-fundo { min-height: clamp(250px, 44vh, 320px); padding: clamp(1.75rem, 4.5vh, 2.5rem); }
-  #card-fundo .text-gradiente-valor { font-size: clamp(2.25rem, min(3.6vw, 7vh), 3rem); }
 }
-/* Frase acima do título: cada palavra sobe de uma máscara e um brilho creme passa uma única vez. */
-.frase-abertura {
-  font-size: 0.95rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  color: transparent;
-  background: linear-gradient(100deg, rgba(232, 217, 174, 0.88) 0%, rgba(232, 217, 174, 0.88) 42%, #fff 50%, rgba(232, 217, 174, 0.88) 58%, rgba(232, 217, 174, 0.88) 100%);
-  background-size: 260% 100%;
-  background-position: 100% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 1px 8px rgba(3, 23, 13, 0.6));
-  animation: varre-frase 1.8s cubic-bezier(0.45, 0, 0.25, 1) 1.3s 1 both;
-}
-.frase-abertura .w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.18em; margin-bottom: -0.18em; }
-.frase-abertura .w > i { display: block; font-style: normal; animation: palavra-sobe 1s cubic-bezier(0.16, 0.84, 0.32, 1) calc(0.2s + var(--n, 0) * 0.09s) backwards; }
-@keyframes palavra-sobe { from { transform: translateY(115%); opacity: 0.01; } to { transform: none; opacity: 1; } }
-@keyframes varre-frase { 0% { background-position: 100% 0; } 45%, 100% { background-position: 0% 0; } }
+@keyframes hero-afasta { to { transform: translateY(-3rem) scale(0.96); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .texto-hero-par::before { animation: none; }
-  .frase-abertura, .frase-abertura .w > i { animation: none; }
+  .hero-quadro, .hero-quadro::before, .hero-quadro #video-hero { animation: none; }
 }
-@media (forced-colors: active) {
-  .frase-abertura { background: none; -webkit-text-fill-color: CanvasText; color: CanvasText; filter: none; }
-}
+/* Carregamento da home: mesmo verde-noite do hero, então a tela se dissolve na janela que se abre. */
+.tela-carregamento.tela-carregamento--hero { background: #03170D; transition: opacity 0.5s ease; }
+.tela-carregamento.tela-carregamento--hero::before { display: none; }
+.tela-carregamento.tela-carregamento--hero.tela-carregamento-oculta { clip-path: none; opacity: 0; pointer-events: none; }
+.tela-carregamento.tela-carregamento--hero .tela-carregamento-logo { filter: brightness(0) invert(1) sepia(0.12); }
+.tela-carregamento.tela-carregamento--hero .tela-carregamento-rotulo { color: #E8D9AE; }
 /* ---------- Formulários ---------- */
 .input-shinatal {
   width: 100%;
@@ -1837,63 +1752,6 @@ html.aparelho-fraco :is(.secao-hero-video, .header-flutuante.header-transparente
 /* Ícone do botão "Pausar animações": acessibilidade.js troca o aria-pressed. */
 .botao-movimento[aria-pressed="true"] .icone-pausar,
 .botao-movimento:not([aria-pressed="true"]) .icone-retomar { display: none; }
-/* Hover do card do Fundo (só com mouse; tudo em transform, opacity e background-position):
-   - o card sobe 4 px e ganha um halo dourado macio; a borda creme aquece para o dourado;
-   - uma luz dourada segue o cursor (--mx/--my, postos pelo Hero.tsx) e um aro de luz acompanha
-     o cursor pela borda (máscara no ::after);
-   - o fio dourado do alto se estende até as pontas;
-   - um brilho passa pelo valor e o gorro balança de leve.
-   As propriedades scale/rotate/translate somam com o transform das animações de entrada. */
-#card-fundo { --mx: 50%; --my: 30%; transition: border-color 0.7s ease, box-shadow 0.7s ease; }
-#card-fundo::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background:
-    radial-gradient(380px circle at var(--mx) var(--my), rgba(240, 207, 122, 0.14), transparent 62%),
-    radial-gradient(160px circle at var(--mx) var(--my), rgba(255, 241, 201, 0.1), transparent 70%);
-  opacity: 0;
-  transition: opacity 0.6s ease;
-  pointer-events: none;
-}
-.card-fundo-wrap { transition: translate 0.7s cubic-bezier(0.16, 0.84, 0.32, 1); }
-.card-fundo-wrap .card-fundo-aro {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  border-radius: 1rem;
-  padding: 1px;
-  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), rgba(240, 207, 122, 0.85), transparent 70%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  opacity: 0;
-  transition: opacity 0.6s ease;
-  pointer-events: none;
-}
-#card-fundo::before { transition: scale 0.9s cubic-bezier(0.16, 0.84, 0.32, 1); }
-#card-fundo .text-gradiente-valor { background-size: 220% 100%; background-position: 100% 0; transition: background-position 1.4s cubic-bezier(0.45, 0, 0.25, 1), scale 0.7s cubic-bezier(0.16, 0.84, 0.32, 1); }
-#fundo-rotulo svg { transition: rotate 0.7s cubic-bezier(0.16, 0.84, 0.32, 1); }
-.card-gorro { transform-origin: 30% 80%; transition: rotate 0.8s cubic-bezier(0.16, 0.84, 0.32, 1), translate 0.8s cubic-bezier(0.16, 0.84, 0.32, 1); }
-@media (hover: hover) and (pointer: fine) {
-  .card-fundo-wrap:hover { translate: 0 -4px; }
-  .card-fundo-wrap:hover #card-fundo {
-    border-color: rgba(201, 160, 72, 0.42);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 40px 70px -32px rgba(0, 0, 0, 0.7), 0 0 50px -18px rgba(201, 160, 72, 0.45);
-  }
-  .card-fundo-wrap:hover #card-fundo::after,
-  .card-fundo-wrap:hover .card-fundo-aro { opacity: 1; }
-  .card-fundo-wrap:hover #card-fundo::before { scale: 1.32 1; }
-  .card-fundo-wrap:hover #card-fundo .text-gradiente-valor { background-position: 0 0; scale: 1.03; }
-  .card-fundo-wrap:hover #fundo-rotulo svg { rotate: -12deg; }
-  .card-fundo-wrap:hover .card-gorro { rotate: -6deg; translate: 0 -3px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #card-fundo::after, .card-fundo-wrap .card-fundo-aro { display: none; }
-  .card-fundo-wrap, .card-fundo-wrap * { transition: none !important; }
-  .card-fundo-wrap:hover, .card-fundo-wrap:hover * { translate: none !important; rotate: none !important; scale: none !important; }
-}
 /* Link discreto sobre fundo escuro: dourado claro com sublinhado que se desenha no hover. */
 .link-claro {
   display: inline-flex;
@@ -2074,7 +1932,7 @@ body {
 }
 h1, h2, h3 { text-wrap: balance; letter-spacing: -0.012em; }
 p, li { text-wrap: pretty; }
-.text-gradiente-valor, .valor-colaboradores-destaque, table, input[type="number"],
+.text-gradiente-valor, table, input[type="number"],
 #sim-atual, #sim-simulada, #valor-fundo-total, [id^="qtd-"], [id^="ce-preview-"] {
   font-variant-numeric: lining-nums tabular-nums;
 }
