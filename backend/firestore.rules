@@ -290,7 +290,7 @@ service cloud.firestore {
       //    chave com qualquer valor em qualquer perfil (o hasOnly contra mass assignment só
       //    havia sido aplicado ao create).
       //  - a branch do RH ganhou `request.auth.uid != uid`: sem isso, um RH gravava o PRÓPRIO
-      //    status/motivoPerdaIntegral — podia limpar o próprio impedimento — e, tornando colegas
+      //    status/motivoPerdaIntegral — podia limpar o próprio impedimento — e, tornando colaboradores
       //    inelegíveis, reduzia somaPesos e AUMENTAVA a própria fatia do fundo.
       allow update: if emailVerificado() && estaAtivo()
         && request.resource.data.keys().hasOnly(camposPerfil())
@@ -706,7 +706,7 @@ service cloud.firestore {
       allow delete: if operadorValido() && ehAdminOuPresidente();
     }
 
-    // Diretório mínimo usado só para montar a lista de colegas no lado do colaborador comum (hoje:
+    // Diretório mínimo usado só para montar a lista de colaboradores no lado do colaborador comum (hoje:
     // a escolha do avaliador na Avaliação de desempenho) — existe para NÃO precisar expandir a
     // leitura de usuarios/{uid} (que tem e-mail, carga horária, motivo de desligamento etc.) para
     // todo mundo. Cada um sincroniza o próprio doc ao logar; Admin/Presidente também sincronizam em
@@ -716,7 +716,7 @@ service cloud.firestore {
     //
     // MINIMIZAÇÃO: guarda `primeiroNome`, não o nome completo. Esta coleção é legível por
     // QUALQUER usuário verificado, então o nome completo de toda a empresa ficaria exposto a todo
-    // colaborador. Para escolher um colega, primeiro nome + cargo bastam. A regra confere que o
+    // colaborador. Para escolher um colaborador, primeiro nome + cargo bastam. A regra confere que o
     // valor é derivado do nome real (split no primeiro espaço), então o cliente não pode inventar
     // um apelido.
     //
@@ -736,7 +736,7 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------
-    // Legado da antiga "Avaliação de conduta" (votos anônimos entre colegas), substituída em
+    // Legado da antiga "Avaliação de conduta" (votos anônimos entre colaboradores), substituída em
     // 11/2026 pela Avaliação de desempenho abaixo. Nada mais grava aqui. A leitura continua no
     // mesmo escopo de antes, porque a exportação LGPD (perfil.js) ainda entrega ao titular os
     // votos que ele deu e a contagem que recebeu.
@@ -756,8 +756,8 @@ service cloud.firestore {
     //   1. O Presidente ou o Admin abre o ciclo do ano (configuracoes/avaliacaoDesempenho).
     //   2. Cada colaborador da tabela de avaliadores fixos (configuracoes/avaliadoresFixos,
     //      gravada só pelo script backend/scripts/avaliadores-fixos.mjs) cria o PRÓPRIO ciclo
-    //      (ciclosAvaliacao/{ano}_{uid}) com o fixo da tabela e um colega que ele escolhe —
-    //      pessoa ativa que não é Presidente, RH, ele mesmo nem o próprio avaliador fixo.
+    //      (ciclosAvaliacao/{ano}_{uid}) com o fixo da tabela e outro colaborador que ele escolhe —
+    //      pessoa ativa que não é o Presidente, ele mesmo nem o próprio avaliador fixo.
     //   3. O fixo e o escolhido respondem 5 perguntas com notas inteiras de 0 a 5 e um parecer
     //      (respostasAvaliacao/{ano}_{avaliado}_{papel}, papel fixo|escolhido, id determinístico,
     //      imutável). A resposta e a marcação em `ciclo.concluidas` andam juntas na mesma escrita
@@ -827,7 +827,7 @@ service cloud.firestore {
       return c.concluidas.fixo == true && c.concluidas.escolhido == true;
     }
 
-    // O papel com que quem está logado avalia o ciclo `c` (ou null). Sem ambiguidade: o colega
+    // O papel com que quem está logado avalia o ciclo `c` (ou null). Sem ambiguidade: o colaborador
     // escolhido nunca é o avaliador fixo (escolhidoPermitido).
     function papelDoAvaliador(c) {
       return request.auth.uid == c.avaliadorFixoUid ? 'fixo'
@@ -835,12 +835,12 @@ service cloud.firestore {
         : null;
     }
 
-    // Colega escolhido: pessoa ativa, que não é Presidente, nem RH, nem o próprio avaliado,
-    // nem o avaliador fixo dele.
+    // Colaborador escolhido: pessoa ativa (o RH inclusive) que não é o Presidente, nem o próprio
+    // avaliado, nem o avaliador fixo dele.
     function escolhidoPermitido(escolhidoUid, avaliadoUid, fixoUid) {
       let p = perfilDe(escolhidoUid);
       return escolhidoUid is string && escolhidoUid != avaliadoUid && escolhidoUid != fixoUid
-        && !(p.get('role', 'colaborador') in ['presidente', 'rh'])
+        && p.get('role', 'colaborador') != 'presidente'
         && p.get('status', 'ativo') == 'ativo'
         && p.get('motivoPerdaIntegral', null) == null;
     }
@@ -918,7 +918,7 @@ service cloud.firestore {
       allow update: if operadorValido()
         && request.resource.data.atualizadoEm == request.time
         && (
-          // 1. O avaliado troca o colega escolhido enquanto ele ainda não avaliou.
+          // 1. O avaliado troca o colaborador escolhido enquanto ele ainda não avaliou.
           (request.auth.uid == resource.data.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avaliadorEscolhidoUid', 'atualizadoEm'])
             && resource.data.concluidas.escolhido == false
@@ -985,7 +985,7 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Resposta do avaliado, endereçada só ao Presidente. Nem o avaliador fixo nem o colega
+    // Resposta do avaliado, endereçada só ao Presidente. Nem o avaliador fixo nem o colaborador
     // escolhido leem (quando o fixo é o Presidente, ele lê por ser o Presidente).
     match /respostasAoPresidente/{respostaId} {
       allow read: if emailVerificado() && (

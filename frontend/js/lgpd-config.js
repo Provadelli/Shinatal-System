@@ -4,7 +4,7 @@
 // qualquer um dos dois de forma relevante, atualize as páginas (termos.html, privacidade.html) e
 // troque esta versão — todo mundo verá o pedido de aceite de novo no próximo login.
 // Ver docs/conformidade/LGPD.md.
-export const VERSAO_TERMOS = "2026-10-27";
+export const VERSAO_TERMOS = "2026-11-30";
 
 /** Controladora dos dados (art. 5º, VI). */
 export const CONTROLADORA = "Shine Rio Serviços Ltda.";

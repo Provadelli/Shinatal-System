@@ -1,5 +1,5 @@
 // Tabela oficial da Avaliação de desempenho: cada avaliado tem um avaliador FIXO. Além dele, o
-// próprio avaliado escolhe um colega pela página /avaliacao.
+// próprio avaliado escolhe outro colaborador pela página /avaliacao.
 //
 // A tabela é por nome, como foi definida pela direção. backend/scripts/avaliadores-fixos.mjs
 // resolve cada nome para o uid do cadastro (usuarios/{uid}) e grava o resultado em
@@ -9,7 +9,7 @@
 // `emailAvaliado` e `emailAvaliador` são opcionais: preencha só se um nome for ambíguo (duas
 // pessoas com o mesmo nome), por exemplo { avaliado: "Ana Julia", emailAvaliado: "...", ... }.
 export const TABELA_AVALIADORES_FIXOS = [
-  { avaliado: "Natalia", avaliador: "Eduardo" },
+  { avaliado: "Nathalia", avaliador: "Eduardo" },
   { avaliado: "Guido", avaliador: "Marcelo" },
   { avaliado: "Danilo", avaliador: "Dayane" },
   { avaliado: "Pedro Lucas", avaliador: "Eduardo" },

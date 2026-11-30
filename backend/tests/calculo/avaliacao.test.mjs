@@ -53,7 +53,7 @@ test("linha do tempo: 5 marcos; o fio só avança na sequência contínua", () =
   assert.equal(passosDoCiclo(null).length, 5);
   assert.equal(progressoDosPassos(passosDoCiclo(null)), 0);
   assert.equal(progressoDosPassos(passosDoCiclo(ciclo())), 0); // só a escolha: fio no 1º marco
-  // O colega avaliou antes do fixo: marco marcado, mas o fio fica na escolha.
+  // O colaborador avaliou antes do fixo: marco marcado, mas o fio fica na escolha.
   const foraDeOrdem = passosDoCiclo(ciclo({ concluidas: { fixo: false, escolhido: true } }));
   assert.equal(foraDeOrdem[2].feito, true);
   assert.equal(progressoDosPassos(foraDeOrdem), 0);
@@ -91,7 +91,7 @@ test("pendências: fixo e escolhido avaliam; o Presidente dá o ok depois da res
 
 const u = (uid, nome, extra = {}) => ({ uid, nome, role: "colaborador", status: "ativo", ...extra });
 const CADASTROS = [
-  u("edu", "Eduardo Lima", { role: "presidente" }), u("nat", "Natália Rocha"), u("gui", "Guido Alves"),
+  u("edu", "Eduardo Lima", { role: "presidente" }), u("nat", "Nathália Rocha"), u("gui", "Guido Alves"),
   u("dan", "Danilo Reis"), u("ped", "Pedro Lucas Mota"), u("mar", "Marcelo Dias"), u("dav", "David Melo"),
   u("day", "Dayane Costa"), u("eri", "Erickson Paz"), u("jul", "Juliana Freitas"), u("kle", "Kleber Nunes"),
   u("anj", "Ana Júlia Prado"), u("ana2", "Ana Souza"), u("pedro2", "Pedro Henrique")

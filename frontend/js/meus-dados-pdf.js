@@ -25,8 +25,8 @@ const ROTULOS = {
   notas: "Notas (0 a 5)", comentario: "Parecer do avaliador", media: "Média", conceito: "Conceito",
   papel: "Papel do avaliador", perguntas: "Perguntas", okPresidenteEm: "Ok do Presidente em",
   respostasAoPresidente: "Sua resposta ao Presidente", texto: "Texto", respostaEnviadaEm: "Resposta enviada em",
-  avaliadorFixoUid: "Avaliador fixo", avaliadorEscolhidoUid: "Colega escolhido", concluidas: "Etapas concluídas",
-  fixo: "Avaliador fixo", escolhido: "Colega escolhido"
+  avaliadorFixoUid: "Avaliador fixo", avaliadorEscolhidoUid: "Colaborador escolhido", concluidas: "Etapas concluídas",
+  fixo: "Avaliador fixo", escolhido: "Colaborador escolhido"
 };
 
 const SECOES = [
