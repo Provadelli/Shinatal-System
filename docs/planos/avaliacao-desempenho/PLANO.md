@@ -32,7 +32,7 @@ A média final vira o conceito que o motor de cálculo já usa.
 
 | Avaliado | Avaliador fixo |
 |---|---|
-| Natalia | Eduardo (Presidente) |
+| Nathalia | Eduardo (Presidente) |
 | Guido | Marcelo |
 | Danilo | Dayane |
 | Pedro Lucas | Eduardo (Presidente) |
@@ -156,9 +156,9 @@ A média final vira o conceito que o motor de cálculo já usa.
 4. `node backend/scripts/avaliadores-fixos.mjs --simular`, conferindo que os 11 nomes foram resolvidos para um uid.
 5. Fluxo completo no emulador, em 360 px, 768 px e desktop:
    - o Presidente abre o ciclo;
-   - a Natalia escolhe um colaborador;
+   - a Nathalia escolhe um colaborador;
    - o Eduardo (fixo) e o colaborador avaliam;
-   - a Natalia envia o parecer;
+   - a Nathalia envia o parecer;
    - o Presidente dá o ok.
    - Repetir com o Kleber, cujo fixo é o Erickson, que não é gestor.
 6. `backend/tests/a11y/auditar.mjs`, trocando `/conduta` por `/avaliacao`.

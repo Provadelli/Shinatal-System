@@ -9,7 +9,7 @@
 // `emailAvaliado` e `emailAvaliador` são opcionais: preencha só se um nome for ambíguo (duas
 // pessoas com o mesmo nome), por exemplo { avaliado: "Ana Julia", emailAvaliado: "...", ... }.
 export const TABELA_AVALIADORES_FIXOS = [
-  { avaliado: "Natalia", avaliador: "Eduardo" },
+  { avaliado: "Nathalia", avaliador: "Eduardo" },
   { avaliado: "Guido", avaliador: "Marcelo" },
   { avaliado: "Danilo", avaliador: "Dayane" },
   { avaliado: "Pedro Lucas", avaliador: "Eduardo" },

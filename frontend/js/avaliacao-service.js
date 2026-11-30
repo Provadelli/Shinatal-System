@@ -24,7 +24,7 @@ import {
 const PERGUNTAS_PADRAO = [
   "Qualidade e cuidado na entrega do trabalho",
   "Pontualidade e cumprimento de prazos",
-  "Trabalho em equipe e colaboração com os demais colaboradores",
+  "Trabalho em equipe e colaboração com os colegas",
   "Comunicação e postura profissional",
   "Iniciativa e comprometimento com a Shine Rio"
 ];
