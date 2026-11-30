@@ -3229,7 +3229,7 @@ input[type="checkbox"]#aceiteTermos { width: 1.5rem; height: 1.5rem; }
 .notas-lista { margin-top: 0.6rem; }
 .nota-item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(3.5rem, 18%, 6rem) 1.75rem;
+  grid-template-columns: minmax(0, 1fr) clamp(3.5rem, 18%, 6rem) 3rem;
   align-items: center;
   gap: 0.75rem;
   padding: 0.45rem 0;
@@ -3249,7 +3249,7 @@ input[type="checkbox"]#aceiteTermos { width: 1.5rem; height: 1.5rem; }
   animation: nota-entrada 0.9s cubic-bezier(0.16, 0.84, 0.32, 1) both;
 }
 @keyframes nota-entrada { from { transform: scaleX(0); } }
-.nota-valor { text-align: right; font-family: "Space Grotesk", "Inter", sans-serif; font-weight: 700; color: var(--shinatal-ink); font-variant-numeric: tabular-nums; }
+.nota-valor { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.4rem; font-family: "Space Grotesk", "Inter", sans-serif; font-weight: 700; color: var(--shinatal-ink); font-variant-numeric: tabular-nums; }
 .resposta-comentario {
   margin-top: 0.85rem;
   padding: 0.75rem 1rem;
@@ -3300,6 +3300,25 @@ input[type="checkbox"]#aceiteTermos { width: 1.5rem; height: 1.5rem; }
   transform: translateY(-1px);
 }
 .escala-opcao input:focus-visible + span { outline: 2px solid var(--shinatal-ink); outline-offset: 2px; }
+/* Rostinhos das notas 1 a 5: a boca muda junto com a cor, então a cor nunca informa sozinha. */
+.rostinho { width: 1.4rem; height: 1.4rem; flex-shrink: 0; color: #2B2A26; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rostinho .rosto-fundo { fill: var(--rosto, transparent); stroke-width: 1.2; }
+.rostinho .rosto-cheio { fill: currentColor; stroke: none; }
+.rostinho--0 { color: #8A877E; }
+.rostinho--0 .rosto-fundo { stroke-dasharray: 2.5 3; }
+.rostinho--1 { --rosto: #E9A3A3; }
+.rostinho--2 { --rosto: #F2C49B; }
+.rostinho--3 { --rosto: #F3DF9B; }
+.rostinho--4 { --rosto: #CBE0A6; }
+.rostinho--5 { --rosto: #9BD0AC; }
+.escala-opcao > span { align-content: center; gap: 0.3rem; padding: 0.55rem 0; }
+.escala-opcao b { font-weight: inherit; line-height: 1; }
+.escala-opcao .rostinho { width: clamp(1.75rem, 7vw, 2.4rem); height: auto; transition: transform 240ms cubic-bezier(0.2, 0, 0, 1); }
+@media (hover: hover) { .escala-opcao:hover .rostinho { transform: scale(1.08); } }
+.escala-opcao input:checked + span .rostinho { transform: scale(1.14); }
+.escala-opcao input:checked + span .rostinho--0 { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .escala-opcao .rostinho { transition: none; transform: none !important; } }
+html.movimento-pausado .escala-opcao .rostinho { transition: none; transform: none !important; }
 .escala-legenda { display: flex; justify-content: space-between; margin-top: 0.4rem; font-size: 0.75rem; color: var(--shinatal-ink-muted); }
 .pergunta-avaliacao[data-invalida] legend { color: var(--shinatal-red); }
 .pergunta-avaliacao[data-invalida] .escala-opcao > span { border-color: rgba(110, 36, 48, 0.55); }

@@ -117,6 +117,23 @@ function avatar(uid) {
 
 const uidDoPapel = (ciclo, papelAvaliador) => papelAvaliador === "fixo" ? ciclo.avaliadorFixoUid : ciclo.avaliadorEscolhidoUid;
 
+/** Boca de cada rostinho (notas 1 a 5). A nota 0 não tem rosto: aparece um círculo vazio. */
+const BOCAS = {
+  1: '<path d="M7.8 17.2Q12 12.2 16.2 17.2"/>',
+  2: '<path d="M8.3 16.4Q12 13.9 15.7 16.4"/>',
+  3: '<path d="M8.3 15.6H15.7"/>',
+  4: '<path d="M8 14.4Q12 18 16 14.4"/>',
+  5: '<path class="rosto-cheio" d="M7.3 13.6H16.7Q16.2 18.6 12 18.6T7.3 13.6Z"/>'
+};
+/** Rostinho decorativo de uma nota: o número ao lado é o que o leitor de tela lê. */
+function rostinho(nota) {
+  const n = Number(nota);
+  const traco = BOCAS[n]
+    ? `<circle class="rosto-cheio" cx="8.8" cy="9.8" r="1.15"/><circle class="rosto-cheio" cx="15.2" cy="9.8" r="1.15"/>${BOCAS[n]}`
+    : "";
+  return `<svg class="rostinho rostinho--${BOCAS[n] ? n : 0}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="rosto-fundo" cx="12" cy="12" r="10"/>${traco}</svg>`;
+}
+
 /** Bloco com as notas de um avaliador: barra por pergunta (só transform) e o parecer dele. */
 function blocoResposta(papelAvaliador, resposta, ciclo) {
   const quem = `${ROTULOS_PAPEL_AVALIADOR[papelAvaliador]} · ${escaparHTML(nomeDe(uidDoPapel(ciclo, papelAvaliador), { completo: false }))}`;
@@ -136,7 +153,7 @@ function blocoResposta(papelAvaliador, resposta, ciclo) {
         <li class="nota-item">
           <span class="nota-pergunta">${escaparHTML(pergunta)}</span>
           <span class="nota-barra" aria-hidden="true"><span style="--nota:${resposta.notas[i] / NOTA_MAXIMA}"></span></span>
-          <span class="nota-valor"><span class="sr-only">Nota </span>${resposta.notas[i]}</span>
+          <span class="nota-valor"><span class="sr-only">Nota </span>${rostinho(resposta.notas[i])}${resposta.notas[i]}</span>
         </li>`).join("")}
     </ol>
     ${resposta.comentario ? `<blockquote class="resposta-comentario">${escaparHTML(resposta.comentario)}</blockquote>` : ""}
@@ -432,7 +449,7 @@ function abrirAvaliacao(ciclo, papelAvaliador) {
         ${Array.from({ length: NOTA_MAXIMA + 1 }, (_, n) => `
           <label class="escala-opcao">
             <input type="radio" name="nota-${i}" value="${n}" class="sr-only" />
-            <span>${n}</span>
+            <span>${rostinho(n)}<b>${n}</b></span>
           </label>`).join("")}
       </div>
       <div class="escala-legenda" aria-hidden="true"><span>Muito abaixo</span><span>Excelente</span></div>
