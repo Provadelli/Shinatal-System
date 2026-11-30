@@ -84,7 +84,7 @@ export async function republicarAgregados(db, FieldValue, autor, contratos, usua
     publicados[ano] = fundo;
   }
   const { publico } = motor.montarAgregadosFundo(contratos, usuarios, anoAtual, hojeISO);
-  await db.collection("estatisticas").doc("publico").set({ ...publico, atualizadoEm: FieldValue.serverTimestamp() }, { merge: true });
+  await db.collection("estatisticas").doc("publico").set({ ...publico, arrecadado: FieldValue.delete(), atualizadoEm: FieldValue.serverTimestamp() }, { merge: true });
   return { anos, publicados, publico };
 }
 

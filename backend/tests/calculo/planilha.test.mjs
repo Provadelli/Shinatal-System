@@ -98,10 +98,10 @@ test("totais 2026 sem o CPRM: 59 ativos, créditos 9.750, descontos 950, saldo R
   perto(f.saldoDisponivel, ESPERADO.saldo, "saldo (arquivo)");
   const ativos = contratos.reduce((s, c) => s + resumo(c, HOJE).qtdAtual, 0);
   assert.equal(ativos, ESPERADO.funcionariosAtivos);
-  // O que é publicado no banco (painel e página pública) é o mesmo número.
+  // O que é publicado no banco é o mesmo número.
   const { fundo, publico } = montarAgregadosFundo(contratos, [], ANO, HOJE);
   perto(fundo.saldoDisponivel, 8800, "fundo publicado");
-  perto(publico.arrecadado, 8800, "página pública");
+  assert.ok(!("arrecadado" in publico), "valor do Fundo é privado");
   assert.equal(publico.colaboradores, 59);
 });
 

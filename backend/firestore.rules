@@ -649,22 +649,21 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------
-    // estatisticas/publico — agregado público (só os números da landing page, lidos sem login:
-    // valor arrecadado e quantidade de colaboradores). Nunca contém PII — e agora é a REGRA que
-    // garante isso, não só a convenção: hasOnly() recusa qualquer campo fora destes quatro.
+    // estatisticas/publico — quantidade de colaboradores, lida só por quem está logado. O
+    // valor do Fundo é privado e não entra aqui (fica em fundo/{ano}). Nunca contém PII — e agora é a REGRA que
+    // garante isso, não só a convenção: hasOnly() recusa qualquer campo fora destes três.
     // Para dado de pessoa, use sempre a coleção `usuarios`, protegida acima.
     // -------------------------------------------------------------
     function estatisticaPublicaValida() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['arrecadado', 'colaboradores', 'colaboradoresAnosAnteriores', 'atualizadoEm'])
-        && d.get('arrecadado', 0) is number && d.get('arrecadado', 0) >= 0
+      return d.keys().hasOnly(['colaboradores', 'colaboradoresAnosAnteriores', 'atualizadoEm'])
         && d.get('colaboradores', 0) is int && d.get('colaboradores', 0) >= 0
         && d.get('colaboradoresAnosAnteriores', 0) is int && d.get('colaboradoresAnosAnteriores', 0) >= 0
         && d.get('atualizadoEm', null) == request.time;
     }
 
     match /estatisticas/publico {
-      allow read: if true;
+      allow read: if emailVerificado();
       allow create, update: if operadorValido() && ehDpRhAdmin() && estatisticaPublicaValida();
       allow delete: if false;
     }

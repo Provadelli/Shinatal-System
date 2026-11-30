@@ -210,7 +210,7 @@ async function semear() {
   await gravar("contratosEmpresariais/e2", contratoEmp("Edifício Guanabara", "44555666000172", "encerrado"));
 
   await gravar(`fundo/${ano}`, { arrecadado: 3000, estornos: 500, saldoDisponivel: 2500, somaPesos: 4, totalContratosAtivos: 1, totalContratosEncerrados: 1, atualizadoEm: agora, atualizadoPor: uid.pres });
-  await gravar("estatisticas/publico", { arrecadado: 3000, colaboradores: 22, colaboradoresAnosAnteriores: 120, atualizadoEm: agora });
+  await gravar("estatisticas/publico", { colaboradores: 22, colaboradoresAnosAnteriores: 120, atualizadoEm: agora });
   // Avaliação de desempenho: a Ana (fixo: Presidente, colaborador: Bruno) já tem as duas avaliações e
   // respondeu ao Presidente — a página mostra média, notas e a resposta; o Bruno (fixo: Ana) está
   // no começo — a Ana vê o aviso "Avalie Bruno".
