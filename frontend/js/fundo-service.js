@@ -45,7 +45,7 @@ const difereValor = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) >= 0
 /**
  * Recalcula o Fundo Shinatal e publica os agregados em `fundo/{ano}` (dashboards: saldo, soma dos
  * pesos e soma dos pesos ajustados, que é o que faz as cotas de todos somarem o saldo) e em
- * `estatisticas/publico` (landing page, sem login).
+ * `estatisticas/publico` (só quantidade de colaboradores).
  *
  * `usuarios` e `mapaDados` são opcionais: quem já tem os dados em memória passa; os demais deixam
  * o serviço buscar. Com `soSeMudou`, compara com o que está gravado e só regrava se houver
@@ -61,7 +61,7 @@ async function recalcularEPublicarFundo({ usuarios, mapaDados, anoExercicio, atu
 
   // Mesmo montador usado pelo script de migração (backend/scripts/recalcular-regra-v2.mjs).
   // "Colaboradores" públicos = headcount atual dos contratos empresariais (sem PII, sem contrato
-  // individual); `arrecadado` público = saldo líquido, o mesmo exibido na gestão.
+  // individual). O valor do Fundo fica só em `fundo/{ano}`, por ser privado.
   const { fundo, publico } = montarAgregadosFundo(contratosEmpresariais, listaUsuarios, anoExercicio, undefined, dados);
   const resultado = {
     saldoDisponivel: fundo.saldoDisponivel, somaPesos: fundo.somaPesos,
@@ -79,7 +79,6 @@ async function recalcularEPublicarFundo({ usuarios, mapaDados, anoExercicio, atu
       || ["arrecadado", "estornos", "saldoDisponivel"].some((k) => difereValor(atual[k], fundo[k]))
       || ["somaPesos", "somaPesosAjustados"].some((k) => difere(atual[k], fundo[k]))
       || ["totalContratosAtivos", "totalContratosEncerrados"].some((k) => atual[k] !== fundo[k])
-      || difereValor(atualPublico?.arrecadado, publico.arrecadado)
       || atualPublico?.colaboradores !== publico.colaboradores;
     if (!mudou) return resultado;
   }

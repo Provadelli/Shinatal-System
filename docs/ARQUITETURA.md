@@ -49,7 +49,6 @@ flowchart LR
   colab --> portal
   gestao --> portal
   pres --> portal
-  home -- "lê estatisticas/publico" --> fs
   portal --> auth
   portal --> fs
   portal -. "token" .-> ac
@@ -202,7 +201,6 @@ erDiagram
     number somaPesosAjustados
   }
   ESTATISTICAS_PUBLICO {
-    number arrecadado
     int colaboradores
   }
 ```
@@ -292,7 +290,7 @@ sequenceDiagram
 
 ### 6.3 Página pública
 
-A home lê `estatisticas/publico` pela API REST do Firestore, sem login e sem cache (`no-store`), e atualiza a cada 60 segundos. Ela nunca calcula: mostra o que o motor publicou.
+A home não consulta o banco. O valor do Fundo é privado: fica só em `fundo/{ano}`, e `estatisticas/publico` (quantidade de colaboradores) exige login.
 
 ## 7. Segurança
 

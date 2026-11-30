@@ -173,7 +173,7 @@ test("19. consistência banco × interface: agregados publicados = cálculo das 
   assert.equal(fundo.saldoDisponivel, tela.saldoDisponivel);
   assert.equal(fundo.arrecadado, tela.arrecadado);
   assert.equal(fundo.estornos, tela.estornos);
-  assert.equal(publico.arrecadado, tela.saldoDisponivel);
+  assert.ok(!("arrecadado" in publico), "valor do Fundo é privado");
   assert.equal(publico.colaboradores, 5 + 6);
   assert.equal(fundo.somaPesos, 1);
   const somaContratos = contratos.reduce((s, c) => s + calcularContribuicaoNoAno(c, 2026, HOJE).liquido, 0);

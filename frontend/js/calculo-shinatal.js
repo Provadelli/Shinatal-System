@@ -664,8 +664,8 @@ function montarAgregadosFundo(contratosEmpresariais = [], usuarios = [], anoExer
       totalContratosAtivos: contratosEmpresariais.filter((c) => c.status === "ativo").length,
       totalContratosEncerrados: contratosEmpresariais.filter((c) => c.status === "encerrado").length
     },
-    // `arrecadado` público = saldo líquido (o mesmo valor mostrado na gestão).
-    publico: { arrecadado: saldoDisponivel, colaboradores }
+    // Sem valor do Fundo: a direção o considera privado.
+    publico: { colaboradores }
   };
 }
 

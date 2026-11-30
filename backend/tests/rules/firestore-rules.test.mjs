@@ -714,15 +714,16 @@ describe("fundo/{ano} e estatisticas/publico", () => {
     await assertFails(setDoc(doc(db, "fundo", "2026"), novoFundo("colabA")));
   });
 
-  it("estatisticas/publico é lido sem autenticação (landing page)", async () => {
-    await semRegras((db) => setDoc(doc(db, "estatisticas", "publico"), { arrecadado: 1000, colaboradores: 50 }));
+  it("estatisticas/publico NÃO é lido sem autenticação", async () => {
+    await semRegras((db) => setDoc(doc(db, "estatisticas", "publico"), { colaboradores: 50 }));
     const db = anon().firestore();
-    await assertSucceeds(getDoc(doc(db, "estatisticas", "publico")));
+    await assertFails(getDoc(doc(db, "estatisticas", "publico")));
+    await assertSucceeds(getDoc(doc(ctx("colab1").firestore(), "estatisticas", "publico")));
   });
 
   it("visitante anônimo NÃO escreve em estatisticas/publico", async () => {
     const db = anon().firestore();
-    await assertFails(setDoc(doc(db, "estatisticas", "publico"), { arrecadado: 999999, colaboradores: 1, atualizadoEm: serverTimestamp() }));
+    await assertFails(setDoc(doc(db, "estatisticas", "publico"), { colaboradores: 1, atualizadoEm: serverTimestamp() }));
   });
 });
 
@@ -1959,32 +1960,38 @@ describe("fundo/{ano}: validação", () => {
 });
 
 describe("estatisticas/publico: validação", () => {
-  it("gestor publica os números da landing page (merge, como fundo-service.js e gestao.js)", async () => {
+  it("gestor publica os números (merge, como fundo-service.js e gestao.js)", async () => {
     await seedUsuario("admin1", "admin");
     const db = ctx("admin1").firestore();
     await assertSucceeds(setDoc(doc(db, "estatisticas", "publico"),
-      { arrecadado: 18000, colaboradores: 42, atualizadoEm: serverTimestamp() }, { merge: true }));
+      { colaboradores: 42, atualizadoEm: serverTimestamp() }, { merge: true }));
     await assertSucceeds(setDoc(doc(db, "estatisticas", "publico"),
       { colaboradoresAnosAnteriores: 120, atualizadoEm: serverTimestamp() }, { merge: true }));
   });
 
-  it("PII não entra no documento público: campo fora dos quatro permitidos falha", async () => {
+  it("PII não entra no documento público: campo fora dos três permitidos falha", async () => {
     await seedUsuario("admin1", "admin");
     const db = ctx("admin1").firestore();
     await assertFails(setDoc(doc(db, "estatisticas", "publico"),
-      { arrecadado: 1, colaboradores: 1, nomes: ["Ana Souza"], atualizadoEm: serverTimestamp() }));
+      { colaboradores: 1, nomes: ["Ana Souza"], atualizadoEm: serverTimestamp() }));
+  });
+
+  it("o valor do Fundo é privado: não entra em estatisticas/publico", async () => {
+    await seedUsuario("admin1", "admin");
+    const db = ctx("admin1").firestore();
+    await assertFails(setDoc(doc(db, "estatisticas", "publico"), { arrecadado: 1, colaboradores: 1, atualizadoEm: serverTimestamp() }));
   });
 
   it("valores negativos ou não numéricos falham", async () => {
     await seedUsuario("admin1", "admin");
     const db = ctx("admin1").firestore();
-    await assertFails(setDoc(doc(db, "estatisticas", "publico"), { arrecadado: -5, atualizadoEm: serverTimestamp() }));
+    await assertFails(setDoc(doc(db, "estatisticas", "publico"), { colaboradores: -5, atualizadoEm: serverTimestamp() }));
     await assertFails(setDoc(doc(db, "estatisticas", "publico"), { colaboradores: "muitos", atualizadoEm: serverTimestamp() }));
   });
 
   it("ninguém apaga o documento público", async () => {
     await seedUsuario("pres1", "presidente");
-    await semRegras((db) => setDoc(doc(db, "estatisticas", "publico"), { arrecadado: 1 }));
+    await semRegras((db) => setDoc(doc(db, "estatisticas", "publico"), { colaboradores: 1 }));
     const db = ctx("pres1").firestore();
     await assertFails(deleteDoc(doc(db, "estatisticas", "publico")));
   });
