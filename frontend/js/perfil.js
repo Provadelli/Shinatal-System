@@ -42,7 +42,7 @@ function atualizarPerfilDetalhado() {
   if (!resultadoAtual) return;
   renderizarPerfilDetalhado(document.getElementById("perfil-detalhado"), {
     usuario: perfil, dados, resultado: resultadoAtual, somaPesos: fundoAtual.somaPesos || 0,
-    anoExercicio: ANO_EXERCICIO
+    somaPesosAjustados: fundoAtual.somaPesosAjustados || 0, anoExercicio: ANO_EXERCICIO
     // Sem tiposExcluiveis/aoExcluir: página de autoatendimento não expõe exclusão de lançamentos,
     // nem para admin/dp/rh/presidente vendo o próprio perfil.
   });

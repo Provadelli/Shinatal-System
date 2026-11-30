@@ -317,6 +317,67 @@ function animarNumero(elemento, valorFinal, { duracaoMs = 1200, formatador = (v)
 }
 
 /**
+ * Mostra um valor em que cada algarismo gira até o lugar, da direita para a esquerda, como um
+ * mostrador. Só a primeira exibição parte do zero; depois, gira apenas o que mudou. O leitor de
+ * tela recebe o texto inteiro. Com movimento reduzido ou pausado, o texto aparece pronto.
+ * @param {HTMLElement} elemento
+ * @param {string} texto valor já formatado (ex.: "R$ 2.700,00")
+ */
+function rolarValor(elemento, texto) {
+  if (!elemento || elemento.dataset.valor === texto) return;
+  elemento.dataset.valor = texto;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("movimento-pausado")) {
+    elemento.textContent = texto;
+    return;
+  }
+  const ehAlgarismo = (c) => c >= "0" && c <= "9";
+  const molde = texto.replace(/d/g, "0");
+  let mostrador = elemento.querySelector(".mostrador");
+  if (!mostrador || mostrador.dataset.molde !== molde) {
+    elemento.textContent = "";
+    const lido = document.createElement("span");
+    lido.className = "sr-only";
+    mostrador = document.createElement("span");
+    mostrador.className = "mostrador";
+    mostrador.dataset.molde = molde;
+    mostrador.setAttribute("aria-hidden", "true");
+    [...texto].forEach((c, i) => {
+      const casa = document.createElement("span");
+      casa.style.setProperty("--ordem", texto.length - 1 - i);
+      if (ehAlgarismo(c)) {
+        casa.className = "mostrador-casa";
+        const fita = document.createElement("span");
+        fita.className = "mostrador-fita";
+        for (let n = 0; n < 10; n++) fita.appendChild(document.createElement("span")).textContent = n;
+        casa.appendChild(fita);
+      } else {
+        casa.className = "mostrador-sinal";
+        casa.textContent = c === " " || c === " " ? " " : c;
+      }
+      mostrador.appendChild(casa);
+    });
+    elemento.append(lido, mostrador);
+  }
+  elemento.querySelector(".sr-only").textContent = texto;
+  const girar = (tentativa = 0) => {
+    // Espera a tela de carregamento sair: senão o giro acontece escondido.
+    const tela = document.getElementById("tela-carregamento");
+    if (tela && !tela.classList.contains("tela-carregamento-oculta") && tentativa < 80) {
+      setTimeout(() => girar(tentativa + 1), 100);
+      return;
+    }
+    mostrador.getBoundingClientRect(); // fixa o zero na tela antes de girar
+    mostrador.classList.add("mostrador--pronto");
+    const atual = elemento.dataset.valor;
+    [...atual].forEach((c, i) => {
+      const fita = mostrador.children[i]?.querySelector(".mostrador-fita");
+      if (fita && ehAlgarismo(c)) fita.style.transform = `translateY(${c * -10}%)`;
+    });
+  };
+  girar();
+}
+
+/**
  * Revela com fade + leve subida os elementos que casam com `seletor` conforme entram na tela
  * (usa IntersectionObserver, uma única vez por elemento). Se o usuário preferir menos movimento,
  * mostra tudo de uma vez, sem observar nada.
@@ -408,6 +469,7 @@ function debounce(fn, ms) {
 }
 
 export {
+  rolarValor,
   escaparHTML,
   debounce,
   construirAvatarHTML,

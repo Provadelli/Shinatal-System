@@ -178,6 +178,9 @@ async function semear() {
     dp: perfil("Dora Pessoal", "dp@shinerio.com", "Departamento Pessoal", "dp"),
     ana: perfil("Ana Souza", "ana@shinerio.com", "Operações", "colaborador"),
     bruno: perfil("Bruno Lima", "bruno@shinerio.com", "Financeiro", "colaborador"),
+    inel: { ...perfil("Igor Inativo", "igor@shinerio.com", "Operações", "colaborador"), status: "demitido" },
+    adm: perfil("Aline Admin", "admin@shinerio.com", "TI", "admin"),
+    rh: perfil("Rita Humanos", "rh@shinerio.com", "Recursos Humanos", "rh"),
     carla: perfil("Carla Nunes", "carla@shinerio.com", "Operações", "colaborador", false)
   };
   const uid = {};
@@ -192,6 +195,8 @@ async function semear() {
   await gravar("faltas/f1", { uid: uid.ana, data: `${ano}-03-10`, justificada: false, tipoJustificativa: null, motivo: "Não compareceu", registradoPor: uid.dp, criadoEm: agora });
   await gravar("faltas/f2", { uid: uid.ana, data: `${ano}-05-02`, justificada: true, tipoJustificativa: "atestado", motivo: "Atestado médico", registradoPor: uid.dp, criadoEm: agora });
   await gravar("atrasos/a1", { uid: uid.ana, mesAno: `${ano}-04`, quantidadeAtrasos: 7, registradoPor: uid.dp, criadoEm: agora });
+  await gravar("atrasos/a2", { uid: uid.ana, mesAno: `${ano - 1}-04`, quantidadeAtrasos: 12, registradoPor: uid.dp, criadoEm: agora });
+  await gravar("atrasos/a3", { uid: uid.inel, mesAno: `${ano}-02`, quantidadeAtrasos: 18, registradoPor: uid.dp, criadoEm: agora });
   await gravar("advertencias/v1", { uid: uid.ana, data: `${ano}-06-15`, tipo: "verbal", motivo: "Uso indevido de equipamento", registradoPor: uid.dp, criadoEm: agora });
   await gravar("avaliacoes/av1", { uid: uid.ana, data: `${ano}-07-01`, ano, conceito: "bom", justificativa: "Bom semestre", validadoRH: true, avaliadoPor: uid.pres, criadoEm: agora });
   await gravar("contratos/c1", { uid: uid.ana, dataAtivacao: `${ano}-02-01`, dataEncerramento: null, valorCredito: 150, status: "ativo", registradoPor: uid.pres, criadoEm: agora });
@@ -318,6 +323,28 @@ async function axe(pagina, rotulo) {
 function conferir(rotulo, ok, detalhe = "") {
   relatorio.teclado.push({ verificacao: rotulo, ok, detalhe });
   console.log(`  tecl ${ok ? "ok " : "FALHA"}  ${rotulo}${ok ? "" : `  — ${detalhe}`}`);
+}
+
+/** Diretório da gestão: coluna de pontos de atraso, filtro, busca e ordenação. */
+async function conferirDiretorio(pagina) {
+  await pagina.waitForSelector("#corpo-diretorio tr[data-uid]", { timeout: 15000 });
+  const ler = () => pagina.evaluate(() => [...document.querySelectorAll("#corpo-diretorio tr[data-uid]")].map((tr) => ({
+    nome: tr.querySelector(".registro-titulo").textContent,
+    pontos: tr.querySelector('[data-rotulo="Pontos de atraso"] .ocorrencia').textContent
+  })));
+  const pontos = Object.fromEntries((await ler()).map((l) => [l.nome, l.pontos]));
+  conferir("diretório: pontos de atraso (ano atual e inelegível)", pontos["Ana Souza"] === "1" && pontos["Igor Inativo"] === "3" && pontos["Bruno Lima"] === "0", JSON.stringify(pontos));
+  await pagina.click('[data-ordenar="atrasos"]');
+  const ordem = await ler();
+  const sort = await pagina.$eval('th[data-coluna="atrasos"]', (th) => th.getAttribute("aria-sort"));
+  conferir("diretório: ordena por pontos, maior primeiro", ordem[0].nome === "Igor Inativo" && sort === "descending", sort);
+  await pagina.click('#filtro-diretorio input[value="com"]');
+  conferir("diretório: filtro com ocorrências", (await ler()).length === 2);
+  await pagina.type("#busca-diretorio", "ana");
+  await pausa(400);
+  conferir("diretório: busca soma com o filtro", (await ler()).map((l) => l.nome).join() === "Ana Souza");
+  await pagina.reload({ waitUntil: "networkidle2" });
+  await assentar(pagina);
 }
 
 async function entrar(pagina, email) {
@@ -491,6 +518,10 @@ async function principal() {
   prepararSite();
   const servidor = servir();
   await semear();
+  if (process.env.DEMO) {
+    console.log(`Demonstração com dados fictícios: ${BASE}/login (senha ${SENHA}). Ctrl+C encerra.`);
+    return new Promise(() => {});
+  }
   const navegador = await puppeteer.launch({ executablePath: caminhoDoChrome(), headless: true, args: ["--autoplay-policy=no-user-gesture-required"] });
   const pagina = await navegador.newPage();
   // Sem isto, o resultado depende do Windows/macOS da máquina: com as animações do sistema
@@ -662,6 +693,7 @@ async function principal() {
     await pagina.setViewport(DESKTOP);
     await entrar(pagina, "presidente@shinerio.com");
     await visitar(pagina, "/gestao", "painel de gestão (desktop)");
+    await conferirDiretorio(pagina);
     // Hovers do painel (fio dourado no cartão de ação e na linha da tabela) — só captura.
     await pagina.hover('[data-nova-acao="advertencia"]');
     await pausa(500);
@@ -711,6 +743,12 @@ async function principal() {
     await axe(pagina, "contratos · modal, aba histórico");
     await pagina.keyboard.press("Escape");
     await visitar(pagina, "/contratos", "contratos (celular)", CELULAR);
+    for (const papel of ["admin", "dp", "rh"]) {
+      await pagina.setViewport(DESKTOP);
+      await entrar(pagina, `${papel}@shinerio.com`);
+      await visitar(pagina, "/gestao", `gestão · ${papel}`);
+    }
+    await entrar(pagina, "presidente@shinerio.com");
     await rodarLighthouse(navegador, "/gestao", "painel de gestão");
     await rodarLighthouse(navegador, "/contratos", "contratos");
   } finally {

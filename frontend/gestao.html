@@ -105,77 +105,75 @@
     </button>
   </header>
 
-  <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter mb-gutter">
+  <div class="gestao-topo">
     <!-- Fundo total -->
-    <div class="glass-card-active glow-gold col-span-1 md:col-span-4 rounded-xl p-7 relative overflow-hidden flex flex-col justify-between min-h-[220px]">
-      <span class="material-symbols-outlined absolute top-3 right-3 text-6xl text-festive-gold opacity-20 pointer-events-none" aria-hidden="true">redeem</span>
+    <section class="cartao-cota cartao-cota--fundo" aria-labelledby="fundo-titulo">
       <div class="flex items-start justify-between gap-2">
-        <h2 id="fundo-titulo" class="font-display text-headline-md text-on-surface mb-1">Fundo do Shinatal</h2>
-        <button id="btn-editar-colab-anteriores" data-abrir-modal="modal-colaboradores-anteriores" title="Colaboradores de anos anteriores" aria-label="Colaboradores de anos anteriores" class="hidden text-on-surface-variant hover:text-primary transition-colors p-1 shrink-0">
-          <span class="material-symbols-outlined text-lg" aria-hidden="true">edit_calendar</span>
+        <h2 id="fundo-titulo">Fundo do Shinatal</h2>
+        <button type="button" id="btn-editar-colab-anteriores" data-abrir-modal="modal-colaboradores-anteriores" title="Colaboradores de anos anteriores" aria-label="Colaboradores de anos anteriores" class="hidden btn-icone">
+          <span class="material-symbols-outlined" aria-hidden="true">edit_calendar</span>
         </button>
       </div>
-      <div class="relative text-center">
-        <div id="fundo-saldo" class="font-display text-gradiente-valor font-extrabold text-4xl md:text-5xl skeleton w-40 h-9 relative whitespace-nowrap">&nbsp;</div>
-        <p id="fundo-detalhe" class="font-body text-label-sm text-on-surface-variant mt-2 relative">—</p>
+      <div>
+        <div id="fundo-saldo" class="cartao-cota-valor skeleton w-40 h-9">&nbsp;</div>
+        <p id="fundo-detalhe" class="cartao-cota-texto">—</p>
       </div>
-    </div>
+    </section>
 
     <!-- Ações rápidas -->
-    <div class="glass-panel col-span-1 md:col-span-8 rounded-xl p-6">
-      <h2 class="font-display text-headline-md text-on-surface mb-4">Ações rápidas</h2>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <button data-nova-acao="falta" data-roles="dp,admin,presidente" class="acao-rapida bg-surface-container-highest hover:bg-primary-container hover:text-on-primary-container transition-colors p-4 rounded-lg flex flex-col items-center gap-2 border border-outline-variant hover:border-primary">
-          <span class="material-symbols-outlined text-2xl" aria-hidden="true">event_busy</span><span class="font-body text-label-sm text-center">Lançar falta</span>
-        </button>
-        <button data-nova-acao="atraso" data-roles="dp,admin,presidente" class="acao-rapida bg-surface-container-highest hover:bg-primary-container hover:text-on-primary-container transition-colors p-4 rounded-lg flex flex-col items-center gap-2 border border-outline-variant hover:border-primary">
-          <span class="material-symbols-outlined text-2xl" aria-hidden="true">schedule</span><span class="font-body text-label-sm text-center">Lançar atraso</span>
-        </button>
-        <button data-nova-acao="advertencia" data-roles="dp,admin,presidente" class="acao-rapida bg-surface-container-highest hover:bg-error-container hover:text-on-error-container transition-colors p-4 rounded-lg flex flex-col items-center gap-2 border border-outline-variant hover:border-error">
-          <span class="material-symbols-outlined text-2xl" aria-hidden="true">warning</span><span class="font-body text-label-sm text-center">Advertência</span>
-        </button>
-        <button data-nova-acao="ativar_contrato" data-roles="rh,admin,presidente" class="acao-rapida bg-surface-container-highest hover:bg-primary-container hover:text-on-primary-container transition-colors p-4 rounded-lg flex flex-col items-center gap-2 border border-outline-variant hover:border-primary">
-          <span class="material-symbols-outlined text-2xl" aria-hidden="true">contract</span><span class="font-body text-label-sm text-center">Ativar contrato</span>
-        </button>
-        <button data-nova-acao="encerrar_contrato" data-roles="rh,admin,presidente" class="acao-rapida bg-surface-container-highest hover:bg-error-container hover:text-on-error-container transition-colors p-4 rounded-lg flex flex-col items-center gap-2 border border-outline-variant hover:border-error">
-          <span class="material-symbols-outlined text-2xl" aria-hidden="true">contract_delete</span><span class="font-body text-label-sm text-center">Encerrar contrato</span>
-        </button>
-        <button data-nova-acao="role" data-roles="admin,presidente" class="acao-rapida bg-surface-container-highest hover:bg-tertiary-container hover:text-on-tertiary-container transition-colors p-4 rounded-lg flex flex-col items-center gap-2 border border-outline-variant hover:border-tertiary">
-          <span class="material-symbols-outlined text-2xl" aria-hidden="true">admin_panel_settings</span><span class="font-body text-label-sm text-center">Alterar papel</span>
-        </button>
+    <section class="cartao atalhos-secao" aria-labelledby="atalhos-titulo">
+      <h2 id="atalhos-titulo" class="cartao-titulo">Ações rápidas</h2>
+      <div class="atalhos">
+        <button type="button" data-nova-acao="falta" data-roles="dp,admin,presidente" class="acao-rapida atalho"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><span>Lançar falta</span></button>
+        <button type="button" data-nova-acao="atraso" data-roles="dp,admin,presidente" class="acao-rapida atalho"><span class="material-symbols-outlined" aria-hidden="true">schedule</span><span>Lançar atraso</span></button>
+        <button type="button" data-nova-acao="advertencia" data-roles="dp,admin,presidente" class="acao-rapida atalho atalho--perigo"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>Advertência</span></button>
+        <button type="button" data-nova-acao="ativar_contrato" data-roles="rh,admin,presidente" class="acao-rapida atalho"><span class="material-symbols-outlined" aria-hidden="true">contract</span><span>Ativar contrato</span></button>
+        <button type="button" data-nova-acao="encerrar_contrato" data-roles="rh,admin,presidente" class="acao-rapida atalho atalho--perigo"><span class="material-symbols-outlined" aria-hidden="true">contract_delete</span><span>Encerrar contrato</span></button>
+        <button type="button" data-nova-acao="cargo" data-roles="admin,presidente" class="acao-rapida atalho"><span class="material-symbols-outlined" aria-hidden="true">edit</span><span>Alterar cargo</span></button>
+        <button type="button" data-nova-acao="role" data-roles="admin,presidente" class="acao-rapida atalho"><span class="material-symbols-outlined" aria-hidden="true">admin_panel_settings</span><span>Alterar papel</span></button>
       </div>
-    </div>
+    </section>
   </div>
 
   <!-- Diretório -->
-  <div class="glass-panel rounded-xl p-6 mb-gutter">
-    <div data-reveal class="flex flex-col md:flex-row justify-between items-start md:items-center mb-5 gap-3">
-      <h2 class="font-display text-headline-md text-on-surface">Diretório de colaboradores</h2>
-      <div class="relative w-full md:w-72">
-        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-xl" aria-hidden="true">search</span>
-        <input id="busca-diretorio" aria-label="Buscar colaborador por nome ou cargo" class="input-shinatal !pl-10" type="search" placeholder="Buscar por nome ou cargo..." />
+  <section class="cartao mb-gutter" aria-labelledby="diretorio-titulo">
+    <div class="cartao-cabecalho cartao-cabecalho--livre">
+      <div>
+        <h2 id="diretorio-titulo" class="cartao-titulo">Diretório de colaboradores</h2>
+        <p id="diretorio-contagem" role="status" class="registro-detalhe"></p>
+      </div>
+      <fieldset id="filtro-diretorio" class="filtro-segmentado">
+        <legend class="sr-only">Filtrar colaboradores por ocorrências</legend>
+        <label class="filtro-segmento"><input type="radio" name="filtro-diretorio" value="" checked /><span>Todos</span><span class="filtro-contagem" data-contagem-diretorio="todos" aria-hidden="true"></span></label>
+        <label class="filtro-segmento"><input type="radio" name="filtro-diretorio" value="com" /><span>Com ocorrências</span><span class="filtro-contagem" data-contagem-diretorio="com" aria-hidden="true"></span></label>
+        <label class="filtro-segmento"><input type="radio" name="filtro-diretorio" value="sem" /><span>Sem ocorrências</span><span class="filtro-contagem" data-contagem-diretorio="sem" aria-hidden="true"></span></label>
+      </fieldset>
+      <div class="busca-contratos">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input id="busca-diretorio" aria-label="Buscar colaborador por nome ou cargo" class="input-shinatal" type="search" placeholder="Buscar por nome ou cargo" autocomplete="off" />
       </div>
     </div>
-    <div data-reveal class="overflow-x-auto" tabindex="0" role="region" aria-label="Tabela do diretório de colaboradores (role para os lados)">
-      <table class="w-full text-left border-collapse min-w-[640px]">
-        <caption class="sr-only">Diretório de colaboradores: faltas, advertências, participação no fundo e cota estimada de cada um</caption>
+    <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Tabela do diretório de colaboradores (role para os lados)">
+      <table class="tabela tabela-empilhada tabela-diretorio">
+        <caption class="sr-only">Diretório de colaboradores: faltas, pontos de atraso, advertências, participação no fundo e cota estimada de cada um</caption>
         <thead>
-          <tr class="border-b border-outline-variant">
-            <th scope="col" class="py-3 px-3 font-body text-label-md text-on-surface-variant">Colaborador</th>
-            <th scope="col" class="py-3 px-3 font-body text-label-md text-on-surface-variant">Cargo</th>
-            <th scope="col" class="py-3 px-3 font-body text-label-md text-on-surface-variant text-center">Faltas</th>
-            <th scope="col" class="py-3 px-3 font-body text-label-md text-on-surface-variant text-center">Advertências</th>
-            <th scope="col" class="py-3 px-3 font-body text-label-md text-on-surface-variant text-center">Participação no fundo</th>
-            <th scope="col" class="py-3 px-3 font-body text-label-md text-on-surface-variant">Cota estimada</th>
-            <th scope="col" class="py-3 px-3 font-body text-label-md text-on-surface-variant text-right">Ações</th>
+          <tr>
+            <th scope="col" aria-sort="ascending" data-coluna="nome"><button type="button" class="ordenar" data-ordenar="nome">Colaborador<span class="ordenar-seta" aria-hidden="true"></span></button></th>
+            <th scope="col">Cargo</th>
+            <th scope="col" class="centro" data-coluna="faltas"><button type="button" class="ordenar" data-ordenar="faltas">Faltas<span class="ordenar-seta" aria-hidden="true"></span></button></th>
+            <th scope="col" class="centro" data-coluna="atrasos"><button type="button" class="ordenar" data-ordenar="atrasos">Pontos de atraso<span class="ordenar-seta" aria-hidden="true"></span></button></th>
+            <th scope="col" class="centro" data-coluna="advertencias"><button type="button" class="ordenar" data-ordenar="advertencias">Advertências<span class="ordenar-seta" aria-hidden="true"></span></button></th>
+            <th scope="col" class="centro" data-coluna="participacao"><button type="button" class="ordenar" data-ordenar="participacao">Participação<span class="ordenar-seta" aria-hidden="true"></span></button></th>
+            <th scope="col" class="num" data-coluna="cota"><button type="button" class="ordenar" data-ordenar="cota">Cota estimada<span class="ordenar-seta" aria-hidden="true"></span></button></th>
+            <th scope="col" class="num">Ações</th>
           </tr>
         </thead>
         <tbody id="corpo-diretorio">
-          <tr><td colspan="7" class="py-8 text-center font-body text-on-surface-variant">Carregando colaboradores...</td></tr>
+          <tr><td colspan="8" class="estado-vazio">Carregando colaboradores...</td></tr>
         </tbody>
       </table>
     </div>
-  </div>
+  </section>
 
   <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter">
     <!-- Simulador -->
@@ -285,7 +283,7 @@
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label for="ec-cargo" class="label-shinatal">Cargo</label>
-          <input id="ec-cargo" required class="input-shinatal !pl-3" type="text" />
+          <input id="ec-cargo" required class="input-shinatal !pl-3" type="text" maxlength="80" list="lista-cargos" autocomplete="off" />
         </div>
         <div>
           <label for="ec-carga" class="label-shinatal">Jornada</label>
@@ -343,6 +341,7 @@
           <option value="ativar_contrato" data-roles="rh,admin,presidente">Ativar contrato</option>
           <option value="encerrar_contrato" data-roles="rh,admin,presidente">Encerrar contrato</option>
           <option value="alterar_status_colaborador" data-roles="rh,admin,presidente">Alterar status do colaborador</option>
+          <option value="cargo" data-roles="admin,presidente">Alterar cargo</option>
           <option value="role" data-roles="admin,presidente">Alterar papel (role)</option>
         </select>
       </div>
@@ -404,6 +403,12 @@
           <option value="suspensao2">2ª suspensão (50%)</option>
           <option value="suspensao3">3ª suspensão (perda integral)</option>
         </select>
+      </div>
+      <div data-campo="cargo" class="hidden">
+        <label for="acao-cargo" class="label-shinatal">Novo cargo</label>
+        <input id="acao-cargo" class="input-shinatal !pl-3" type="text" maxlength="80" list="lista-cargos" autocomplete="off" aria-describedby="acao-cargo-ajuda" />
+        <p id="acao-cargo-ajuda" class="font-body text-label-sm text-on-surface-variant mt-1.5">Escolha um cargo já usado ou digite um novo. Não muda a jornada nem o papel no sistema.</p>
+        <datalist id="lista-cargos"></datalist>
       </div>
       <div data-campo="role" class="hidden">
         <label for="acao-role" class="label-shinatal">Novo papel</label>

@@ -122,3 +122,17 @@ test("arredondarCentavos não erra em valores como 1,005", () => {
   assert.equal(arredondarCentavos(1.005), 1.01);
   assert.equal(arredondarCentavos(2.675), 2.68);
 });
+
+test("mais pontos de atraso: participação e cota caem até o teto, e a soma continua o saldo", () => {
+  const usuarios = [pessoa("a"), pessoa("b"), pessoa("c")];
+  const medir = (qtd) => {
+    const d = calcularDistribuicaoFundo(usuarios, { a: { ...vazio(), atrasos: [{ mesAno: "2026-03", quantidadeAtrasos: qtd }] } }, 9000, ANO);
+    assert.equal(somaCotas(d.porUid), 9000);
+    return { cota: d.porUid.a.cotaFinal, parte: d.porUid.a.pesoAjustado / d.somaPesosAjustados };
+  };
+  const [zero, um, tres, teto, alem] = [5, 6, 18, 72, 90].map(medir);
+  for (const [antes, depois] of [[zero, um], [um, tres], [tres, teto]]) {
+    assert.ok(depois.cota < antes.cota && depois.parte < antes.parte);
+  }
+  assert.equal(alem.cota, teto.cota);
+});

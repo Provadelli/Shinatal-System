@@ -109,23 +109,22 @@
     <div class="lg:col-span-8 flex flex-col gap-gutter">
 
       <!-- Card centerpiece -->
-      <div id="card-cota" class="glass-card-active glow-gold rounded-xl p-10 sm:p-12 relative overflow-hidden flex flex-col items-center justify-center min-h-[340px] text-center anim-entrada anim-entrada-2">
-        <span class="material-symbols-outlined absolute top-5 right-5 text-ouro-legivel text-3xl rotate-12" aria-hidden="true">star</span>
-        <h2 class="font-display text-label-md text-on-surface-variant uppercase tracking-widest mb-5">Sua cota estimada hoje</h2>
+      <div id="card-cota" class="cartao-cota cartao-cota--centro anim-entrada anim-entrada-2">
+        <h2>Sua cota estimada hoje</h2>
         <div class="relative py-3 w-full flex items-center justify-center">
-          <p id="valor-cota" class="font-display text-gradiente-valor font-extrabold text-3xl sm:text-4xl md:text-5xl leading-[1.15] skeleton w-48 h-12 relative px-2 whitespace-nowrap">&nbsp;</p>
+          <p id="valor-cota" class="cartao-cota-valor skeleton w-48 h-12">&nbsp;</p>
         </div>
         <div id="badge-status-cota" role="status" class="mt-6 flex items-center gap-2 bg-surface-glass px-4 py-2 rounded-full border border-outline-variant">
           <span class="material-symbols-outlined text-secondary text-base" aria-hidden="true">trending_up</span>
           <span class="font-body text-label-sm text-secondary font-semibold">Calculando...</span>
         </div>
-        <p class="font-body text-label-sm text-on-surface-variant mt-4 max-w-sm">
+        <p class="cartao-cota-texto max-w-sm">
           Este valor é recalculado automaticamente conforme novos contratos entram para o fundo Shinatal e conforme sua conduta ao longo do ano.
         </p>
       </div>
 
       <!-- Card motivacional -->
-      <div id="card-motivacional" class="glass-panel rounded-xl p-6 flex flex-col sm:flex-row items-center gap-6 border-l-4 border-l-primary">
+      <div id="card-motivacional" class="glass-panel rounded-xl p-6 flex flex-col sm:flex-row items-center gap-6">
         <div data-reveal class="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
           <span class="material-symbols-outlined text-primary text-3xl" aria-hidden="true">emoji_events</span>
         </div>
@@ -164,7 +163,7 @@
       <div class="glass-card-active rounded-xl p-6 flex flex-col gap-4">
         <h3 class="font-display text-headline-md text-on-surface border-b border-white/30 pb-3">Seu desempenho</h3>
 
-        <div class="bg-surface-glass rounded-lg p-4 border border-white/50 flex justify-between items-center">
+        <div class="bloco-indicador flex justify-between items-center">
           <div>
             <span class="font-body text-label-sm text-on-surface-variant block">Faltas injustificadas</span>
             <span id="qtd-faltas" class="font-display text-headline-lg-mobile text-on-surface font-bold">—</span>
@@ -175,7 +174,7 @@
           </div>
         </div>
 
-        <div class="bg-surface-glass rounded-lg p-4 border border-white/50 flex justify-between items-center">
+        <div class="bloco-indicador flex justify-between items-center">
           <div>
             <span class="font-body text-label-sm text-on-surface-variant block">Pontos de atraso</span>
             <span id="qtd-atrasos" class="font-display text-headline-lg-mobile text-on-surface font-bold">—</span>
@@ -186,7 +185,7 @@
           </div>
         </div>
 
-        <div class="bg-surface-glass rounded-lg p-4 border border-white/50 flex justify-between items-center">
+        <div class="bloco-indicador flex justify-between items-center">
           <div>
             <span class="font-body text-label-sm text-on-surface-variant block">Medidas disciplinares</span>
             <span id="qtd-disciplinar" class="font-display text-headline-lg-mobile text-on-surface font-bold">—</span>
@@ -203,7 +202,7 @@
         <h3 class="font-display text-headline-md text-on-surface mb-3 flex items-center gap-2">
           <span class="material-symbols-outlined text-primary" aria-hidden="true">savings</span> Valor do fundo
         </h3>
-        <div class="bg-surface-glass rounded-lg p-4 border border-white/50 text-center">
+        <div class="bloco-indicador text-center">
           <span id="valor-fundo-total" class="font-display text-headline-lg-mobile text-on-surface font-bold block">—</span>
           <span class="font-body text-label-sm text-on-surface-variant">Saldo disponível do fundo Shinatal</span>
         </div>
@@ -215,11 +214,11 @@
           <span class="material-symbols-outlined text-primary" aria-hidden="true">handshake</span> Status de contratos
         </h3>
         <div class="grid grid-cols-2 gap-3">
-          <div class="bg-surface-glass rounded-lg p-4 border border-white/50 text-center">
+          <div class="bloco-indicador text-center">
             <span id="qtd-contratos-ativos" class="font-display text-headline-lg-mobile text-on-surface font-bold block">—</span>
             <span class="font-body text-label-sm text-on-surface-variant">Ativos</span>
           </div>
-          <div class="bg-surface-glass rounded-lg p-4 border border-white/50 text-center">
+          <div class="bloco-indicador text-center">
             <span id="qtd-contratos-encerrados" class="font-display text-headline-lg-mobile text-on-surface font-bold block">—</span>
             <span class="font-body text-label-sm text-on-surface-variant">Encerrados</span>
           </div>

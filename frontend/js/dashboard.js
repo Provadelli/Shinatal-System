@@ -6,7 +6,7 @@ import {
 import { exigirAutenticacao } from "./auth.js";
 import {
   formatarMoeda, formatarData, mostrarToast,
-  alternarAccordion, animarNumero, ativarRevelacaoAoRolar, escaparHTML, sincronizarAlturaHeader,
+  alternarAccordion, rolarValor, ativarRevelacaoAoRolar, escaparHTML, sincronizarAlturaHeader,
 
 } from "./ui-utils.js";
 import { calcularCotaColaborador, simularCotaColaborador } from "./calculo-shinatal.js?v=v2-2026-11c";
@@ -87,7 +87,7 @@ function aplicarBadge(idValor, idBadge, qtd, limiteAtencao) {
 function renderizarCota(resultado) {
   const valorEl = document.getElementById("valor-cota");
   valorEl.classList.remove("skeleton", "w-48", "h-12");
-  animarNumero(valorEl, resultado.cotaFinal, { formatador: formatarMoeda });
+  rolarValor(valorEl, formatarMoeda(resultado.cotaFinal));
 
   const statusEl = document.getElementById("badge-status-cota");
   if (!resultado.elegivel) {

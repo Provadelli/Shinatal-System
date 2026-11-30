@@ -7,11 +7,11 @@ import {
   onSnapshot, query, orderBy, limit, where, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import { exigirAutenticacao, fazerLogout, traduzirErroAuth, gravarCadastroPendente } from "./auth.js";
-import { formatarMoeda, formatarData, formatarMesAno, formatarDataHora, mostrarToast, animarNumero, confirmarAcao, ativarRevelacaoAoRolar, escaparHTML, sincronizarAlturaHeader, formatarJornadaSemanal, construirAvatarHTML, preencherAvatarLink, debounce } from "./ui-utils.js";
+import { formatarMoeda, formatarData, formatarMesAno, formatarDataHora, mostrarToast, rolarValor, confirmarAcao, ativarRevelacaoAoRolar, escaparHTML, sincronizarAlturaHeader, formatarJornadaSemanal, construirAvatarHTML, preencherAvatarLink, debounce } from "./ui-utils.js";
 import {
   calcularCotaColaborador, calcularFundo, calcularResumoContratoEmpresarial,
   calcularDistribuicaoFundo, simularCotaColaborador,
-  calcularContribuicaoNoAno, hojeISOLocal
+  calcularContribuicaoNoAno, contarPontosAtraso, hojeISOLocal
 } from "./calculo-shinatal.js?v=v2-2026-11c";
 import { recalcularEPublicarFundo as publicarFundo } from "./fundo-service.js";
 import { renderizarPerfilDetalhado, ROTULOS_CONCEITO } from "./perfil-view.js";
@@ -30,6 +30,9 @@ sincronizarAlturaHeader();
 document.getElementById("fundo-titulo").textContent = `Fundo do Shinatal ${ANO_EXERCICIO}`;
 sincronizarDiretorio(perfil); // não faz nada para o Presidente (fica fora do diretório)
 
+
+/* Busca, filtro e ordem do diretório ficam aqui para sobreviver a cada lançamento. */
+const visaoDiretorio = { termo: "", filtro: "", coluna: "nome", decrescente: false };
 
 const state = {
   usuarios: [], contratos: [], contratosEmpresariais: [], mapaDados: {}, estatisticasPublico: {},
@@ -137,10 +140,10 @@ function renderTudo() {
 function renderFundoCard() {
   const el = document.getElementById("fundo-saldo");
   el.classList.remove("skeleton", "w-40", "h-9");
-  animarNumero(el, state.fundo.saldoDisponivel, { formatador: formatarMoeda });
+  rolarValor(el, formatarMoeda(state.fundo.saldoDisponivel));
   const ativos = state.contratosEmpresariais.filter((c) => c.status === "ativo").length;
   const distribuido = formatarMoeda(state.distribuicao.totalDistribuido);
-  document.getElementById("fundo-detalhe").textContent = `${ativos} contratos ativos · Exercício ${ANO_EXERCICIO} · Soma das cotas: ${distribuido}`;
+  document.getElementById("fundo-detalhe").textContent = `${ativos} ${ativos === 1 ? "contrato ativo" : "contratos ativos"} · Exercício ${ANO_EXERCICIO} · Soma das cotas: ${distribuido}`;
 }
 
 function computarResultado(usuario) {
@@ -150,63 +153,93 @@ function computarResultado(usuario) {
   return calcularCotaColaborador(usuario, dados, state.fundo.saldoDisponivel, state.fundo.somaPesos, ANO_EXERCICIO, state.distribuicao.somaPesosAjustados);
 }
 
-function renderDiretorio(filtro = "") {
-  const corpo = document.getElementById("corpo-diretorio");
-  const termo = filtro.trim().toLowerCase();
-  const usuarios = state.usuarios
-    .filter((u) => !termo || (u.nome || "").toLowerCase().includes(termo) || (u.cargo || "").toLowerCase().includes(termo))
-    .sort((a, b) => (a.nome || "").localeCompare(b.nome || ""));
+/** Números que aparecem na linha de cada colaborador. Os pontos vêm direto dos lançamentos (e não
+    do resultado da cota) para aparecerem também em quem está inelegível. */
+function ocorrencias(uid) {
+  const dados = state.mapaDados[uid] || {};
+  const { pontos, porMes } = contarPontosAtraso(dados.atrasos || [], ANO_EXERCICIO);
+  return {
+    faltas: (dados.faltas || []).length,
+    atrasos: pontos,
+    totalAtrasos: Object.values(porMes).reduce((soma, qtd) => soma + qtd, 0),
+    advertencias: (dados.advertencias || []).length
+  };
+}
 
-  if (!usuarios.length) {
-    corpo.innerHTML = `<tr><td colspan="7" class="py-8 text-center font-body text-on-surface-variant">Nenhum colaborador encontrado.</td></tr>`;
+function temOcorrencia(o) {
+  return o.faltas + o.atrasos + o.advertencias > 0;
+}
+
+function celulaOcorrencia(rotulo, qtd, dica = "") {
+  return `<td data-rotulo="${rotulo}" class="centro"${dica ? ` title="${dica}"` : ""}><span class="ocorrencia${qtd ? " ocorrencia--ha" : ""}">${qtd}</span>${dica ? `<span class="sr-only"> (${dica})</span>` : ""}</td>`;
+}
+
+function renderDiretorio() {
+  const corpo = document.getElementById("corpo-diretorio");
+  const { filtro, coluna, decrescente } = visaoDiretorio;
+  const termo = visaoDiretorio.termo.trim().toLowerCase();
+  const linhas = state.usuarios.map((u) => ({ u, resultado: computarResultado(u), oc: ocorrencias(u.uid) }));
+
+  const contar = (chave, qtd) => { document.querySelector(`[data-contagem-diretorio="${chave}"]`).textContent = qtd; };
+  const comOcorrencia = linhas.filter((l) => temOcorrencia(l.oc)).length;
+  contar("todos", linhas.length);
+  contar("com", comOcorrencia);
+  contar("sem", linhas.length - comOcorrencia);
+
+  const valorDaColuna = (l) => ({ participacao: participacaoNoFundo(l.resultado), cota: l.resultado.cotaFinal })[coluna] ?? l.oc[coluna] ?? 0;
+  const porNome = (a, b) => (a.u.nome || "").localeCompare(b.u.nome || "");
+  const sentido = decrescente ? -1 : 1;
+  const visiveis = linhas
+    .filter(({ u }) => !termo || (u.nome || "").toLowerCase().includes(termo) || (u.cargo || "").toLowerCase().includes(termo))
+    .filter(({ oc }) => !filtro || temOcorrencia(oc) === (filtro === "com"))
+    .sort((a, b) => (coluna === "nome" ? sentido * porNome(a, b) : sentido * (valorDaColuna(a) - valorDaColuna(b)) || porNome(a, b)));
+
+  document.getElementById("diretorio-contagem").textContent =
+    `${visiveis.length} de ${linhas.length} ${linhas.length === 1 ? "colaborador" : "colaboradores"}`;
+  document.querySelectorAll("th[data-coluna]").forEach((th) => {
+    if (th.dataset.coluna === coluna) th.setAttribute("aria-sort", decrescente ? "descending" : "ascending");
+    else th.removeAttribute("aria-sort");
+  });
+
+  if (!visiveis.length) {
+    corpo.innerHTML = `<tr><td colspan="8" class="estado-vazio">Nenhum colaborador encontrado.</td></tr>`;
     return;
   }
 
-  corpo.innerHTML = usuarios.map((u) => {
-    const resultado = computarResultado(u);
-    const iniciais = (u.nome || "?").trim().split(/\s+/).slice(0, 2).map((s) => s[0]).join("").toUpperCase();
+  corpo.innerHTML = visiveis.map(({ u, resultado, oc }) => {
+    const iniciais = escaparHTML((u.nome || "?").trim().split(/\s+/).slice(0, 2).map((s) => s[0]).join("").toUpperCase());
     const avatar = u.fotoBase64
       ? `<img src="${escaparHTML(u.fotoBase64)}" class="w-full h-full object-cover" alt="" />`
       : iniciais;
+    const nome = escaparHTML(u.nome) || "colaborador";
     const cotaLabel = resultado.elegivel ? formatarMoeda(resultado.cotaFinal) : "Inelegível";
-    const totalFaltas = (state.mapaDados[u.uid]?.faltas || []).length;
-    const totalAdvertencias = (state.mapaDados[u.uid]?.advertencias || []).length;
     // Participação = fatia real do fundo: peso ajustado (avos × jornada × redutores, faltas e
     // adicionais) ÷ soma dos pesos ajustados de todos. As participações somam 100%.
-    const participacaoPct = participacaoNoFundo(resultado);
+    const botao = (atributo, icone, rotulo, classe = "") =>
+      `<button type="button" ${atributo}="${escaparHTML(u.uid)}" title="${rotulo}" aria-label="${rotulo}: ${nome}" class="btn-icone ${classe}"><span class="material-symbols-outlined" aria-hidden="true">${icone}</span></button>`;
     return `
-      <tr data-uid="${u.uid}" class="border-b border-outline-variant/50 hover:bg-surface-container-lowest/60 transition-colors">
-        <td class="py-3 px-3">
+      <tr data-uid="${escaparHTML(u.uid)}">
+        <td class="celula-principal" data-rotulo="Colaborador">
           <div class="flex items-center gap-3">
-            <div class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-display font-bold text-xs overflow-hidden shrink-0">${avatar}</div>
+            <div class="avatar w-9 h-9 text-xs shrink-0 overflow-hidden" aria-hidden="true">${avatar}</div>
             <div>
-              <p class="font-body font-medium text-on-surface leading-tight">${escaparHTML(u.nome) || "—"}</p>
-              <p class="font-body text-label-sm text-on-surface-variant leading-tight">${ROTULOS_ROLE[u.role] || "Colaborador"}</p>
+              <p class="registro-titulo leading-tight">${escaparHTML(u.nome) || "—"}</p>
+              <p class="registro-detalhe">${ROTULOS_ROLE[u.role] || "Colaborador"}</p>
             </div>
           </div>
         </td>
-        <td class="py-3 px-3 font-body text-body-md text-on-surface-variant">${escaparHTML(u.cargo) || "—"} <span class="text-label-sm">(${formatarJornadaSemanal(u.cargaHoraria)})</span></td>
-        <td class="py-3 px-3 text-center font-body text-body-md ${totalFaltas ? "text-christmas-red font-semibold" : "text-on-surface-variant"}">${totalFaltas}</td>
-        <td class="py-3 px-3 text-center font-body text-body-md ${totalAdvertencias ? "text-christmas-red font-semibold" : "text-on-surface-variant"}">${totalAdvertencias}</td>
-        <td class="cel-participacao py-3 px-3 text-center font-body text-body-md text-on-surface-variant" title="Peso bruto: ${resultado.pesoIndividual.toFixed(3)} de ${state.fundo.somaPesos.toFixed(3)} no total">${participacaoPct.toFixed(1)}%</td>
-        <td class="cel-cota py-3 px-3 font-body text-body-md ${resultado.elegivel ? "text-on-surface" : "text-christmas-red"}">${cotaLabel}</td>
-        <td class="py-3 px-3 text-right whitespace-nowrap">
-          ${PODE_VER_PERFIL() ? `
-          <button data-ver-perfil-uid="${u.uid}" title="Ver perfil" aria-label="Ver perfil" class="text-on-surface-variant hover:text-primary transition-colors p-1">
-            <span class="material-symbols-outlined" aria-hidden="true">person</span>
-          </button>` : ""}
-          ${EH_ADMIN_OU_PRESIDENTE() ? `
-          <button data-editar-uid="${u.uid}" title="Editar colaborador" aria-label="Editar colaborador" class="text-on-surface-variant hover:text-primary transition-colors p-1">
-            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-          </button>` : ""}
-          <button data-acao-uid="${u.uid}" title="Registrar ação" aria-label="Registrar ação" class="text-primary hover:text-on-primary-container transition-colors p-1">
-            <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
-          </button>
-          ${EH_ADMIN_OU_PRESIDENTE() ? `
-          <button data-excluir-uid="${u.uid}" title="Excluir colaborador" aria-label="Excluir colaborador" class="text-christmas-red hover:opacity-70 transition-opacity p-1">
-            <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-          </button>` : ""}
-        </td>
+        <td data-rotulo="Cargo"><span>${escaparHTML(u.cargo) || "—"}<span class="registro-detalhe block">${formatarJornadaSemanal(u.cargaHoraria)}</span></span></td>
+        ${celulaOcorrencia("Faltas", oc.faltas)}
+        ${celulaOcorrencia("Pontos de atraso", oc.atrasos, `${oc.totalAtrasos} atraso(s) em ${ANO_EXERCICIO}; 6 no mesmo mês = 1 ponto`)}
+        ${celulaOcorrencia("Advertências", oc.advertencias)}
+        <td data-rotulo="Participação" class="cel-participacao centro" title="${tituloParticipacao(resultado)}">${participacaoNoFundo(resultado).toFixed(1)}%</td>
+        <td data-rotulo="Cota estimada" class="cel-cota num ${resultado.elegivel ? "text-on-surface" : "text-christmas-red"}">${cotaLabel}</td>
+        <td class="celula-acoes"><div class="acoes-linha">
+          ${PODE_VER_PERFIL() ? botao("data-ver-perfil-uid", "person", "Ver perfil") : ""}
+          ${EH_ADMIN_OU_PRESIDENTE() ? botao("data-editar-uid", "edit", "Editar colaborador") : ""}
+          ${botao("data-acao-uid", "edit_note", "Registrar ação")}
+          ${EH_ADMIN_OU_PRESIDENTE() ? botao("data-excluir-uid", "delete", "Excluir colaborador", "perigo") : ""}
+        </div></td>
       </tr>`;
   }).join("");
 }
@@ -284,6 +317,8 @@ function popularSelects() {
     // escaparHTML: `nome` é editável pelo próprio colaborador (perfil) — sem escape aqui, um nome
     // com HTML virava XSS armazenado executando na sessão de todo gestor que abrisse o painel.
     .map((u) => `<option value="${escaparHTML(u.uid)}">${escaparHTML(u.nome)} — ${escaparHTML(u.cargo || "")}</option>`).join("");
+  const cargos = [...new Set(state.usuarios.map((u) => (u.cargo || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  document.getElementById("lista-cargos").innerHTML = cargos.map((c) => `<option value="${escaparHTML(c)}"></option>`).join("");
   document.getElementById("acao-uid").innerHTML = `<option value="">Selecione...</option>${opcoes}`;
   document.getElementById("sim-colaborador").innerHTML = `<option value="">Selecione um colaborador...</option>${opcoes}`;
 }
@@ -323,11 +358,12 @@ const CAMPOS_POR_TIPO = {
   ativar_contrato: ["data-generica"],
   encerrar_contrato: ["contrato-ativo", "data-generica"],
   alterar_status_colaborador: ["data-generica", "status-colaborador", "motivo"],
+  cargo: ["cargo"],
   role: ["role"]
 };
 
 function alternarCamposAcao(tipo) {
-  const todosOsCampos = ["data-generica", "justificada", "tipo-justificativa", "motivo", "atraso-mes-ano", "atraso-quantidade", "tipo-advertencia", "role", "contrato-ativo", "status-colaborador"];
+  const todosOsCampos = ["data-generica", "justificada", "tipo-justificativa", "motivo", "atraso-mes-ano", "atraso-quantidade", "tipo-advertencia", "cargo", "role", "contrato-ativo", "status-colaborador"];
   todosOsCampos.forEach((campo) => {
     document.querySelectorAll(`[data-campo="${campo}"]`).forEach((el) => el.classList.add("hidden"));
   });
@@ -381,7 +417,7 @@ const TITULOS_ACAO = {
   falta: "Lançar falta", atraso: "Lançar atraso", advertencia: "Registrar advertência",
   ativar_contrato: "Ativar contrato",
   encerrar_contrato: "Encerrar contrato", alterar_status_colaborador: "Alterar status do colaborador",
-  role: "Alterar papel (role)"
+  cargo: "Alterar cargo", role: "Alterar papel (role)"
 };
 
 document.querySelectorAll("[data-nova-acao]").forEach((btn) => {
@@ -414,7 +450,21 @@ document.getElementById("lista-lancamentos-existentes").addEventListener("click"
   excluirRegistro(btn.dataset.tipo, btn.dataset.id, btn.dataset.uid);
 });
 
-document.getElementById("busca-diretorio").addEventListener("input", debounce((e) => renderDiretorio(e.target.value), 200));
+document.getElementById("busca-diretorio").addEventListener("input", debounce((e) => {
+  visaoDiretorio.termo = e.target.value;
+  renderDiretorio();
+}, 200));
+document.getElementById("filtro-diretorio").addEventListener("change", (e) => {
+  visaoDiretorio.filtro = e.target.value;
+  renderDiretorio();
+});
+// Números começam do maior para o menor (quem mais perdeu primeiro); clicar de novo inverte.
+document.querySelectorAll("[data-ordenar]").forEach((botao) => botao.addEventListener("click", () => {
+  const coluna = botao.dataset.ordenar;
+  visaoDiretorio.decrescente = visaoDiretorio.coluna === coluna ? !visaoDiretorio.decrescente : coluna !== "nome";
+  visaoDiretorio.coluna = coluna;
+  renderDiretorio();
+}));
 
 /* ------------------------------------------------------------------ */
 /* Perfil (próprio ou de outro colaborador) — mesma vitrine do dashboard */
@@ -510,7 +560,7 @@ async function abrirPerfil(uidAlvo) {
   const dados = state.mapaDados[uidAlvo] || { faltas: [], atrasos: [], advertencias: [], avaliacoes: [] };
   const resultado = computarResultado(usuario);
   renderizarPerfilDetalhado(document.getElementById("perfil-detalhado"), {
-    usuario, dados, resultado, somaPesos: state.fundo.somaPesos, anoExercicio: ANO_EXERCICIO,
+    usuario, dados, resultado, somaPesos: state.fundo.somaPesos, somaPesosAjustados: state.distribuicao.somaPesosAjustados, anoExercicio: ANO_EXERCICIO,
     tiposExcluiveis: TIPOS_EXCLUIVEIS_POR_ROLE[perfil.role] || [],
     aoExcluir: excluirRegistro
   });
@@ -724,6 +774,14 @@ document.getElementById("form-nova-acao").addEventListener("submit", async (e) =
       const descricao = `Status de ${alvoNome || uid} alterado para "${ROTULOS_STATUS_COLABORADOR_ACAO[novoStatus]}"${novoStatus !== "ativo" ? ` em ${data}` : ""}${motivo ? ` — ${motivo}` : ""}`;
       await updateDoc(doc(db, "usuarios", uid), campos);
       await registrarLog("alterar_status_colaborador", descricao, uid, alvoNome);
+    } else if (tipo === "cargo") {
+      const novoCargo = document.getElementById("acao-cargo").value.trim();
+      const alvo = state.usuarios.find((u) => u.uid === uid);
+      if (!novoCargo) return mostrarToast("Informe o novo cargo.", "erro");
+      if (novoCargo === alvo?.cargo) return mostrarToast("Este já é o cargo atual.", "erro");
+      await updateDoc(doc(db, "usuarios", uid), { cargo: novoCargo });
+      await registrarLog("edicao_colaborador", `Cargo alterado de "${alvo?.cargo || "—"}" para "${novoCargo}"`, uid, alvoNome);
+      await sincronizarDiretorio({ uid, nome: alvo?.nome, cargo: novoCargo, role: alvo?.role });
     } else if (tipo === "role") {
       const novoRole = document.getElementById("acao-role").value;
       await updateDoc(doc(db, "usuarios", uid), { role: novoRole });
