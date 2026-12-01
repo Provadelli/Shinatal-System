@@ -137,6 +137,12 @@ function renderTudo() {
 
 }
 
+function textoDestino(perdido, redistribuido) {
+  if (redistribuido <= 0) return "fica no fundo: não há quem receba";
+  const retido = Math.round((perdido - redistribuido) * 100) / 100;
+  return retido > 0 ? `${formatarMoeda(redistribuido)} redistribuído e ${formatarMoeda(retido)} fica no fundo` : "redistribuído";
+}
+
 function renderFundoCard() {
   const el = document.getElementById("fundo-saldo");
   el.classList.remove("skeleton", "w-40", "h-9");
@@ -145,13 +151,13 @@ function renderFundoCard() {
   const distribuido = formatarMoeda(state.distribuicao.totalDistribuido);
   const { totalPerdido, totalRedistribuido } = state.distribuicao;
   const perdido = totalPerdido > 0
-    ? ` · Perdido por punições: ${formatarMoeda(totalPerdido)} (${totalRedistribuido > 0 ? "redistribuído" : "fica no fundo: não há quem receba"})`
+    ? ` · Perdido por punições: ${formatarMoeda(totalPerdido)} (${textoDestino(totalPerdido, totalRedistribuido)})`
     : "";
   document.getElementById("fundo-detalhe").textContent = `${ativos} ${ativos === 1 ? "contrato ativo" : "contratos ativos"} · Exercício ${ANO_EXERCICIO} · Soma das cotas: ${distribuido}${perdido}`;
   renderEventosPunicao();
 }
 
-/** Linha do tempo das punições: cada perda vai para todos, menos para quem a causou. */
+/** Linha do tempo das punições: cada perda vai para quem ainda não tinha punição na data. */
 function renderEventosPunicao() {
   const { eventos } = state.distribuicao;
   document.getElementById("fundo-eventos").classList.toggle("hidden", !eventos.length);
@@ -269,7 +275,7 @@ function participacaoNoFundo(resultado) {
 }
 
 function tituloParticipacao(resultado) {
-  return `Peso bruto: ${resultado.pesoIndividual.toFixed(3)} de ${state.fundo.somaPesos.toFixed(3)} · ${!resultado.elegivel ? "inelegível" : resultado.punido ? "com punição: sem bônus a partir da data da primeira" : "com bônus de 3% no peso da redistribuição"}`;
+  return `Peso bruto: ${resultado.pesoIndividual.toFixed(3)} de ${state.fundo.somaPesos.toFixed(3)} · ${!resultado.elegivel ? "inelegível" : resultado.punido ? "com punição: não recebe redistribuição a partir da data da primeira" : "com bônus de 3% no peso da redistribuição"}`;
 }
 
 function patchDiretorio() {

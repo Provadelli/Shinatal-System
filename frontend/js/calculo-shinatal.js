@@ -1039,10 +1039,10 @@ const DADOS_VAZIOS = Object.freeze({ faltas: [], atrasos: [], advertencias: [], 
  * Distribuição completa do fundo entre os colaboradores (Seções 2, 6 e 16).
  *  1. Rateio normal pelo peso (avos × jornada), sem punição nem bônus.
  *  2. Cada punição aplicada é um evento datado, do mais antigo para o mais recente. A perda vai para
- *     todos, menos para quem a causou, por peso × (1 + adicionais) NA DATA do evento: o bônus de 3%
- *     conta para quem ainda não tinha punição (a do próprio dia já conta como punição); os +2% da
- *     avaliação Excelente contam sempre. Quem perde toda a cota não recebe de nenhum evento.
- * A soma das cotas é EXATAMENTE o saldo; só o evento sem ninguém para receber fica no fundo.
+ *     quem ainda não tinha punição NA DATA do evento (a do próprio dia já conta), por peso ×
+ *     (1 + 3% + 2% se Excelente). O recebido antes da primeira punição é mantido. Quem perde toda a
+ *     cota não recebe de nenhum evento.
+ * A soma das cotas é o saldo menos os eventos sem ninguém para receber, que ficam no fundo.
  * @param {object[]} usuarios docs de `usuarios` (com `uid`)
  * @param {Record<string, object>} mapaDados { [uid]: { faltas, atrasos, advertencias, avaliacoes } }
  * @returns {{porUid: Record<string, object>, somaPesos:number, eventos:object[], totalDistribuido:number, totalPerdido:number, totalRedistribuido:number}}
@@ -1070,11 +1070,10 @@ function calcularDistribuicaoFundo(usuarios = [], mapaDados = {}, saldoFundo = 0
   for (const evento of eventos) {
     const centavos = Math.round(evento.valor * 100);
     perdidoCentavos += centavos;
-    const quotas = recebedores.filter((u) => u.uid !== evento.uid).map((u) => {
-      const r = porUid[u.uid];
-      const bonus = !r.primeiraPunicao || r.primeiraPunicao > evento.data ? 0.03 : 0;
-      return { uid: u.uid, peso: pesos[u.uid] * (1 + bonus + r.percentualAvaliacaoPositiva) };
-    });
+    // O causador sai junto: a primeira punição dele nunca é posterior ao próprio evento.
+    const quotas = recebedores
+      .filter((u) => !porUid[u.uid].primeiraPunicao || porUid[u.uid].primeiraPunicao > evento.data)
+      .map((u) => ({ uid: u.uid, peso: pesos[u.uid] * (1 + 0.03 + porUid[u.uid].percentualAvaliacaoPositiva) }));
     const soma = quotas.reduce((s, q) => s + q.peso, 0);
     evento.redistribuido = soma > 0;
     if (!evento.redistribuido) continue;

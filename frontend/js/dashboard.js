@@ -107,7 +107,7 @@ function renderizarCota(resultado) {
   if (!resultado.elegivel) {
     statusEl.className = "mt-5 flex items-center gap-2 bg-error-container px-4 py-2 rounded-full border border-white/50";
     statusEl.innerHTML = `<span class="material-symbols-outlined text-on-error-container text-base" aria-hidden="true">block</span><span class="font-body text-label-sm text-on-error-container font-semibold">Inelegível: ${resultado.motivoInelegibilidade}</span>`;
-  } else if (resultado.percentualAdicionais > 0) {
+  } else if (resultado.percentualAdicionais > 0 && !resultado.punido) {
     statusEl.className = "mt-5 flex items-center gap-2 bg-festive-gold/20 px-4 py-2 rounded-full border border-white/50";
     statusEl.innerHTML = `<span class="material-symbols-outlined text-tertiary text-base" aria-hidden="true">military_tech</span><span class="font-body text-label-sm text-tertiary font-semibold">Bônus/avaliação no peso da redistribuição (+${(resultado.percentualAdicionais * 100).toFixed(0)}%)</span>`;
   } else {
@@ -123,13 +123,13 @@ function renderizarCota(resultado) {
   const texto = document.getElementById("motivacional-texto");
   if (resultado.bonusExcelencia > 0) {
     titulo.textContent = "Conduta exemplar! 🎄";
-    texto.textContent = "Você tem os +3% de bônus por excelência no peso da redistribuição. Continue assim até o fechamento do ano!";
+    texto.textContent = "Sem punições, você participa da redistribuição, com +3% de bônus por excelência no peso. Continue assim até o fechamento do ano!";
   } else if (resultado.numeroFaltas > 0 || resultado.pontosAtraso > 0 || resultado.disciplinar.ocorrencias.length > 0) {
     titulo.textContent = "Ainda dá tempo de melhorar";
     texto.textContent = "Reduza faltas, atrasos e ocorrências disciplinares até o fim do ano para maximizar sua cota estimada.";
   } else {
     titulo.textContent = "Quase lá!";
-    texto.textContent = "Mantenha zero faltas, zero atrasos e zero advertências até dezembro para manter o bônus de excelência de +3% no peso da redistribuição.";
+    texto.textContent = "Mantenha zero faltas, zero atrasos e zero advertências até dezembro: quem é punido deixa de receber da redistribuição a partir da data da punição.";
   }
 }
 
