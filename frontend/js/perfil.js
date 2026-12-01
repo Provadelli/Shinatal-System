@@ -8,7 +8,7 @@ import {
   formatarData, formatarJornadaSemanal, mostrarToast, iniciarContagemReenvio,
   ativarRevelacaoAoRolar, sincronizarAlturaHeader, construirAvatarHTML, redimensionarImagemParaBase64
 } from "./ui-utils.js";
-import { calcularCotaColaborador } from "./calculo-shinatal.js?v=v2-2026-11c";
+import { calcularCotaColaborador } from "./calculo-shinatal.js?v=v2-2026-12b";
 import { renderizarPerfilDetalhado } from "./perfil-view.js";
 import { ENCARREGADO, CONTROLADORA, linkEncarregado } from "./lgpd-config.js";
 import { gerarPdfMeusDados } from "./meus-dados-pdf.js";
@@ -36,25 +36,33 @@ const dados = await carregarRegistrosDoColaborador(perfil.uid);
 
 // Mesmo padrão do dashboard.js: fundo/{ano} atualiza o bloco "Perfil detalhado" ao vivo.
 let fundoAtual = { saldoDisponivel: 0, somaPesos: 0 };
+let cotaPublicada = null;
 let resultadoAtual = null;
 
 function atualizarPerfilDetalhado() {
   if (!resultadoAtual) return;
   renderizarPerfilDetalhado(document.getElementById("perfil-detalhado"), {
-    usuario: perfil, dados, resultado: resultadoAtual, somaPesos: fundoAtual.somaPesos || 0,
-    somaPesosAjustados: fundoAtual.somaPesosAjustados || 0, anoExercicio: ANO_EXERCICIO
+    usuario: perfil, dados, resultado: resultadoAtual,
+    saldoFundo: fundoAtual.saldoDisponivel || 0, anoExercicio: ANO_EXERCICIO
     // Sem tiposExcluiveis/aoExcluir: página de autoatendimento não expõe exclusão de lançamentos,
     // nem para admin/dp/rh/presidente vendo o próprio perfil.
   });
 }
 
-onSnapshot(doc(db, "fundo", String(ANO_EXERCICIO)), (snap) => {
-  fundoAtual = snap.exists() ? snap.data() : { saldoDisponivel: 0, somaPesos: 0 };
+function recalcular() {
   resultadoAtual = calcularCotaColaborador(
-    perfil, dados, fundoAtual.saldoDisponivel || 0, fundoAtual.somaPesos || 0, ANO_EXERCICIO, fundoAtual.somaPesosAjustados || 0
+    perfil, dados, fundoAtual.saldoDisponivel || 0, fundoAtual.somaPesos || 0, ANO_EXERCICIO, cotaPublicada
   );
   atualizarPerfilDetalhado();
+}
+onSnapshot(doc(db, "fundo", String(ANO_EXERCICIO)), (snap) => {
+  fundoAtual = snap.exists() ? snap.data() : { saldoDisponivel: 0, somaPesos: 0 };
+  recalcular();
 });
+onSnapshot(doc(db, "cotas", `${ANO_EXERCICIO}_${perfil.uid}`), (snap) => {
+  cotaPublicada = snap.exists() ? snap.data() : null;
+  recalcular();
+}, (erro) => console.error("[Shinatal] Falha ao ler a própria cota:", erro));
 
 /* ------------------------------------------------------------------ */
 
@@ -175,6 +183,7 @@ document.getElementById("btn-baixar-dados").addEventListener("click", async (e) 
       faltas: dados.faltas,
       atrasos: dados.atrasos,
       advertencias: dados.advertencias,
+      cotaDoExercicio: cotaPublicada,
       avaliacoesDeDesempenho: dados.avaliacoes,
       contratosIndividuais: contratos,
       processoDeAvaliacao: {

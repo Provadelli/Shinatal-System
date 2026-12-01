@@ -1,138 +1,178 @@
-// Rateio do Fundo Shinatal: a soma das cotas de todos é exatamente o saldo do fundo, em
-// centavos, com os redutores, faltas e adicionais mudando só a fatia de cada um (Seções 2, 6, 16).
+// Rateio do Fundo Shinatal: base sem punições, punição integral e redistribuição cronológica. A soma
+// das cotas é exatamente o saldo, em centavos (Seções 2, 6 e 16).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  calcularDistribuicaoFundo, calcularCotaColaborador, simularCotaColaborador, montarAgregadosFundo, arredondarCentavos
+  calcularDistribuicaoFundo, calcularCotaColaborador, montarAgregadosFundo, montarCotasPublicadas, arredondarCentavos,
+  contarPontosAtraso, adicionarPontosSimulados, montarDemonstrativo
 } from "../../../frontend/js/calculo-shinatal.js";
 
 const ANO = 2026;
 const pessoa = (uid, extra = {}) => ({ uid, role: "colaborador", status: "ativo", dataAdmissao: "2020-01-01", cargaHoraria: 8, ...extra });
-const vazio = () => ({ faltas: [], atrasos: [], advertencias: [], avaliacoes: [] });
-const centavos = (v) => Math.round(v * 100);
-const somaCotas = (porUid) => Object.values(porUid).reduce((s, r) => s + centavos(r.cotaFinal), 0) / 100;
+const com = (extra = {}) => ({ faltas: [], atrasos: [], advertencias: [], avaliacoes: [], ...extra });
+const c = (v) => Math.round(v * 100);
+const adv = (tipo, data = "2026-05-01") => ({ tipo, data });
+const meses = (n) => Array.from({ length: n }, (_, i) => ({ mesAno: `2026-${String(i + 1).padStart(2, "0")}`, quantidadeAtrasos: 6 }));
+const atraso = (m, q = 6) => ({ mesAno: `2026-${m}`, quantidadeAtrasos: q });
+const faltas = (n) => Array.from({ length: n }, (_, i) => ({ data: `2026-${String(1 + Math.floor(i / 28)).padStart(2, "0")}-${String(1 + i % 28).padStart(2, "0")}`, justificada: false }));
+const aval = (conceito, data = "2026-12-01") => [{ ano: ANO, conceito, validadoRH: true, data }];
+const soma = (d) => Object.values(d.porUid).reduce((s, r) => s + c(r.cotaFinal), 0);
+const confere = (r, rotulo) => {
+  const d = montarDemonstrativo(r);
+  const perdas = d.punicoes.reduce((s, p) => s + c(p.valor), 0);
+  assert.equal(c(d.base) - perdas + c(d.recebido), c(r.cotaFinal), rotulo);
+  assert.equal(perdas, d.punicoes.flatMap((p) => p.eventos).reduce((s, e) => s + e.centavos, 0), rotulo);
+  assert.ok(d.punicoes.every((p) => p.valor >= 0) && r.cotaFinal >= 0, rotulo);
+};
 
-test("sem redutores nem bônus: divisão pelo peso (avos × jornada)", () => {
-  const usuarios = [pessoa("a"), pessoa("b"), pessoa("c", { cargaHoraria: 4 })];
-  const { porUid, totalDistribuido } = calcularDistribuicaoFundo(usuarios, {}, 1000, ANO);
-  // Todos sem ocorrência ganham +3% de excelência: o bônus é igual para todos e se anula.
-  assert.equal(porUid.a.cotaFinal, 400);
-  assert.equal(porUid.b.cotaFinal, 400);
-  assert.equal(porUid.c.cotaFinal, 200);
-  assert.equal(totalDistribuido, 1000);
-});
-
-test("bônus e redutores mudam a fatia, e a soma continua igual ao fundo", () => {
-  const usuarios = [pessoa("a"), pessoa("b"), pessoa("c")];
+test("quadro de 01/12/2026: cada perda para todos menos quem a causou, com o bônus da data", () => {
+  const us = [
+    ["dayane"], ["erickson"], ["juliana"], ["marcelo"], ["guido"], ["david"],
+    ["nathalia", { dataAdmissao: "2026-02-19" }], ["danilo", { cargaHoraria: 6 }],
+    ["pedro", { dataAdmissao: "2026-07-01", cargaHoraria: 4 }], ["kleber", { dataAdmissao: "2026-08-03", cargaHoraria: 4 }],
+    ["ana", { dataAdmissao: "2026-10-26", cargaHoraria: 6 }], ["pres", { role: "presidente" }]
+  ].map(([u, x]) => pessoa(u, x));
   const mapa = {
-    a: vazio(), // +3% excelência
-    b: { ...vazio(), atrasos: [{ mesAno: "2026-03", quantidadeAtrasos: 6 }] }, // −1%, sem bônus
-    c: { ...vazio(), avaliacoes: [{ ano: ANO, conceito: "excelente", validadoRH: true }] } // +3% +2%
+    david: com({ advertencias: [adv("verbal", "2026-09-16")] }),
+    guido: com({ atrasos: [atraso("10", 11)] }), nathalia: com({ atrasos: [atraso("10")] })
   };
-  const { porUid, totalDistribuido, somaPesosAjustados } = calcularDistribuicaoFundo(usuarios, mapa, 11650, ANO);
-  assert.equal(totalDistribuido, 11650);
-  assert.equal(somaCotas(porUid), 11650);
-  assert.ok(porUid.c.cotaFinal > porUid.a.cotaFinal && porUid.a.cotaFinal > porUid.b.cotaFinal);
-  // Proporção exata dos pesos ajustados: 1,03 : 0,99 : 1,05.
-  assert.ok(Math.abs(somaPesosAjustados - (1.03 + 0.99 + 1.05)) < 1e-12);
-  assert.ok(Math.abs(porUid.a.cotaFinal - (1.03 / 3.07) * 11650) < 0.01);
+  const d = calcularDistribuicaoFundo(us, mapa, 11650, ANO);
+  const esperado = { dayane: 1440.12, guido: 1423.8, david: 1358.74, nathalia: 1186.81, danilo: 1080.1, pedro: 360.03, kleber: 300.02, ana: 180.02, pres: 0 };
+  for (const [u, v] of Object.entries(esperado)) assert.ok(Math.abs(d.porUid[u].cotaFinal - v) <= 0.011, `${u}: ${d.porUid[u].cotaFinal}`);
+  assert.equal(d.totalDistribuido, 11650);
+  assert.ok(Math.abs(d.totalPerdido - 97.49) <= 0.011);
+  assert.deepEqual(d.eventos.map((e) => [e.uid, e.data]), [["david", "2026-09-16"], ["guido", "2026-10-31"], ["nathalia", "2026-10-31"]]);
 });
 
-test("faltas reduzem o peso como na Seção 7 (cota ÷ 30 × faltas)", () => {
-  const usuarios = [pessoa("a"), pessoa("b")];
-  const falta = (d) => ({ data: `2026-02-${d}`, justificada: false });
-  const mapa = { a: { ...vazio(), faltas: [falta("10"), falta("11"), falta("12")] }, b: vazio() };
-  const { porUid } = calcularDistribuicaoFundo(usuarios, mapa, 2000, ANO);
-  // a: 1 × (1 − 3/30) = 0,9 (perde o bônus); b: 1 × 1,03.
-  assert.ok(Math.abs(porUid.a.pesoAjustado - 0.9) < 1e-12);
-  assert.ok(Math.abs(porUid.b.pesoAjustado - 1.03) < 1e-12);
-  assert.equal(somaCotas(porUid), 2000);
+test("a data decide o bônus: punido antes recebe sem 3%; depois ou na véspera, com 3%", () => {
+  const us = ["a", "b", "x"].map((u) => pessoa(u));
+  const recebidoDeA = (dataB) => {
+    const d = calcularDistribuicaoFundo(us, { a: com({ advertencias: [adv("suspensao3", "2026-06-10")] }), b: com({ advertencias: [adv("verbal", dataB)] }) }, 30000, ANO);
+    assert.equal(d.porUid.a.cotaFinal, 0);
+    return d.porUid.b.recebido; // da perda de A apenas (a própria nunca volta)
+  };
+  assert.equal(recebidoDeA("2026-06-11"), 5000); // 1,03 / 2,06
+  assert.equal(recebidoDeA("2026-06-09"), arredondarCentavos(10000 / 2.03));
+  assert.equal(recebidoDeA("2026-06-10"), arredondarCentavos(10000 / 2.03)); // empate
 });
 
-test("inelegível, Presidente e 3ª suspensão ficam com zero e não entram na divisão", () => {
-  const usuarios = [
-    pessoa("a"), pessoa("pres", { role: "presidente" }), pessoa("dem", { status: "demitido" }), pessoa("susp")
+test("sem punições: divisão simples pelo peso", () => {
+  const d = calcularDistribuicaoFundo([pessoa("a"), pessoa("b"), pessoa("c", { cargaHoraria: 4 })], {}, 1000, ANO);
+  assert.deepEqual(["a", "b", "c"].map((u) => d.porUid[u].cotaFinal), [400, 400, 200]);
+});
+
+test("cada punição desconta o percentual exato da base, e o outro recebe", () => {
+  const casos = [
+    [{ advertencias: [adv("verbal")] }, 950], [{ advertencias: [adv("escrita")] }, 900],
+    [{ advertencias: [adv("suspensao1")] }, 750], [{ advertencias: [adv("suspensao2")] }, 500],
+    [{ advertencias: [adv("suspensao3")] }, 0], [{ atrasos: meses(1) }, 990], [{ atrasos: meses(12) }, 880],
+    [{ faltas: faltas(1) }, 966.67], [{ faltas: faltas(30) }, 0], [{ faltas: faltas(40) }, 0],
+    [{ avaliacoes: aval("regular") }, 950], [{ avaliacoes: aval("insatisfatorio") }, 850],
+    [{ atrasos: meses(1), avaliacoes: aval("excelente") }, 990]
   ];
-  const mapa = { susp: { ...vazio(), advertencias: [{ data: "2026-05-01", tipo: "suspensao3" }] } };
-  const { porUid } = calcularDistribuicaoFundo(usuarios, mapa, 500, ANO);
-  assert.equal(porUid.pres.cotaFinal, 0);
-  assert.equal(porUid.dem.cotaFinal, 0);
-  assert.equal(porUid.susp.cotaFinal, 0);
-  assert.equal(porUid.a.cotaFinal, 500);
-});
-
-test("centavos: a soma fecha exatamente mesmo quando a divisão é dízima", () => {
-  const usuarios = [pessoa("a"), pessoa("b"), pessoa("c")];
-  for (const saldo of [100, 1000.01, 11650, 0.02, 7]) {
-    const { porUid, totalDistribuido } = calcularDistribuicaoFundo(usuarios, {}, saldo, ANO);
-    assert.equal(centavos(totalDistribuido), centavos(saldo), `saldo ${saldo}`);
-    const valores = Object.values(porUid).map((r) => centavos(r.cotaFinal));
-    assert.ok(Math.max(...valores) - Math.min(...valores) <= 1, `diferença de no máximo 1 centavo (${saldo})`);
+  for (const [dados, esperado] of casos) {
+    const d = calcularDistribuicaoFundo([pessoa("a"), pessoa("b")], { a: com(dados) }, 2000, ANO);
+    assert.equal(d.porUid.a.cotaFinal, esperado, JSON.stringify(dados).slice(0, 70));
+    assert.equal(d.porUid.a.bonusExcelencia, 0);
+    assert.equal(c(d.porUid.b.cotaFinal), 200000 - c(esperado));
+    confere(d.porUid.a);
   }
 });
 
-test("a ordem da lista não muda quem recebe cada centavo", () => {
-  const usuarios = [pessoa("a"), pessoa("b"), pessoa("c")];
-  const ida = calcularDistribuicaoFundo(usuarios, {}, 100, ANO).porUid;
-  const volta = calcularDistribuicaoFundo([...usuarios].reverse(), {}, 100, ANO).porUid;
-  for (const uid of ["a", "b", "c"]) assert.equal(ida[uid].cotaFinal, volta[uid].cotaFinal);
+test("Seção 16: com três redutores aplica o maior e o menor", () => {
+  const dados = com({ advertencias: [adv("escrita")], atrasos: meses(1), avaliacoes: aval("regular") });
+  const r = calcularDistribuicaoFundo([pessoa("a"), pessoa("b")], { a: dados }, 2000, ANO).porUid.a;
+  assert.deepEqual(r.punicoes.map((p) => [p.tipo, p.valor, p.aplicada]), [["disciplina", 100, true], ["avaliacao", 0, false], ["atraso", 10, true]]);
 });
 
-test("contrato entra ou sai: a nova divisão fecha com o novo saldo", () => {
-  const usuarios = [pessoa("a"), pessoa("b", { cargaHoraria: 6 }), pessoa("c", { dataAdmissao: "2026-07-10" })];
-  const mapa = { a: vazio(), b: { ...vazio(), atrasos: [{ mesAno: "2026-04", quantidadeAtrasos: 12 }] }, c: vazio() };
-  for (const saldo of [11650, 11800, 11500, 0]) {
-    const { porUid, totalDistribuido } = calcularDistribuicaoFundo(usuarios, mapa, saldo, ANO);
-    assert.equal(totalDistribuido, saldo);
-    assert.equal(somaCotas(porUid), saldo);
+test("faltas em dias diferentes viram eventos diferentes; a punição posterior não mexe nos anteriores", () => {
+  const us = ["a", "b", "x"].map((u) => pessoa(u));
+  const a = com({ faltas: [{ data: "2026-02-01", justificada: false }, { data: "2026-08-01", justificada: false }] });
+  const d = calcularDistribuicaoFundo(us, { a, b: com({ advertencias: [adv("verbal", "2026-05-01")] }) }, 30000, ANO);
+  assert.deepEqual(d.eventos.map((e) => e.data), ["2026-02-01", "2026-05-01", "2026-08-01"]);
+  // b: 1ª falta com bônus (metade), 2ª sem (1 ÷ 2,03).
+  const parte = 10000 / 30;
+  assert.ok(Math.abs(d.porUid.b.recebido - (parte / 2 + parte / 2.03)) < 0.02);
+});
+
+test("Excelente pesa +2% no recebido, inclusive de punido", () => {
+  const us = ["a", "b", "x"].map((u) => pessoa(u));
+  const d = calcularDistribuicaoFundo(us, { a: com({ advertencias: [adv("escrita", "2026-06-01")] }), b: com({ atrasos: [atraso("01")], avaliacoes: aval("excelente") }) }, 30000, ANO);
+  assert.ok(Math.abs(d.porUid.b.recebido - 1000 * 1.02 / 2.05) < 0.02);
+});
+
+test("todos punidos recebem uns dos outros; sem ninguém para receber, a perda fica no fundo", () => {
+  const mapa = { a: com({ advertencias: [adv("verbal")] }), b: com({ atrasos: meses(1) }) };
+  assert.equal(soma(calcularDistribuicaoFundo([pessoa("a"), pessoa("b")], mapa, 2000, ANO)), 200000);
+  const so = calcularDistribuicaoFundo([pessoa("a")], mapa, 1000, ANO);
+  assert.deepEqual([so.porUid.a.cotaFinal, so.totalPerdido, so.totalRedistribuido, so.eventos[0].redistribuido], [950, 50, 0, false]);
+});
+
+test("inelegível, Presidente e perda integral não recebem", () => {
+  const us = [pessoa("a"), pessoa("pres", { role: "presidente" }), pessoa("dem", { status: "demitido" }), pessoa("susp")];
+  const d = calcularDistribuicaoFundo(us, { susp: com({ advertencias: [adv("suspensao3")] }), a: com({ advertencias: [adv("verbal")] }) }, 500, ANO);
+  assert.deepEqual(["pres", "dem", "susp"].map((u) => d.porUid[u].cotaFinal), [0, 0, 0]);
+  assert.equal(d.porUid.a.cotaFinal, 487.5); // 250 − 12,50 + 250; os 12,50 não têm quem receba
+});
+
+test("a ordem da lista não muda o resultado", () => {
+  const us = ["a", "b", "x"].map((u) => pessoa(u));
+  const mapa = { a: com({ atrasos: meses(1) }) };
+  const ida = calcularDistribuicaoFundo(us, mapa, 100, ANO).porUid;
+  const volta = calcularDistribuicaoFundo([...us].reverse(), mapa, 100, ANO).porUid;
+  for (const u of ["a", "b", "x"]) assert.equal(ida[u].cotaFinal, volta[u].cotaFinal);
+});
+
+test("mil cenários: soma = saldo, demonstrativo fecha e a tela individual é idêntica", () => {
+  let semente = 7;
+  const al = (n) => { semente = (semente * 1103515245 + 12345) % 2147483648; return Math.floor((semente / 2147483648) * n); };
+  for (let i = 0; i < 1000; i++) {
+    const us = Array.from({ length: 3 + al(15) }, (_, j) => pessoa("u" + j, { cargaHoraria: [4, 6, 8][al(3)], dataAdmissao: `2026-${String(1 + al(12)).padStart(2, "0")}-10` }));
+    const mapa = {};
+    us.slice(2).forEach((u) => {
+      mapa[u.uid] = com({
+        faltas: al(3) ? [] : faltas(al(35)), atrasos: al(3) ? [] : meses(al(13)),
+        advertencias: al(4) ? [] : [adv(["verbal", "escrita", "suspensao1", "suspensao2", "suspensao3"][al(5)], `2026-0${1 + al(9)}-15`)],
+        avaliacoes: al(2) ? [] : aval(["excelente", "bom", "regular", "insatisfatorio"][al(4)])
+      });
+    });
+    const saldo = i < 50 ? (1 + i) / 100 : (1 + al(4000000)) / 100;
+    const d = calcularDistribuicaoFundo(us, mapa, saldo, ANO);
+    // Com centavos, uma base pode arredondar a zero: só a perda sem recebedor pode sobrar.
+    assert.equal(soma(d), c(saldo) - c(d.totalPerdido) + c(d.totalRedistribuido), `cenário ${i}`);
+    if (i >= 50) assert.equal(soma(d), c(saldo), `cenário ${i}`);
+    const cotas = montarCotasPublicadas(d, ANO);
+    for (const u of us) {
+      const r = d.porUid[u.uid];
+      if (r.cotaBase > 0) confere(r, `cenário ${i} ${u.uid}`);
+      const publicada = cotas[`${ANO}_${u.uid}`];
+      assert.equal(calcularCotaColaborador(u, mapa[u.uid] || com(), saldo, d.somaPesos, ANO, publicada).cotaFinal, r.cotaFinal);
+    }
   }
 });
 
-test("tela do colaborador (só com a soma publicada) mostra a mesma cota da gestão, ±1 centavo", () => {
-  const usuarios = [pessoa("a"), pessoa("b", { cargaHoraria: 6 }), pessoa("c", { dataAdmissao: "2026-03-20" })];
-  const mapa = { a: vazio(), b: { ...vazio(), atrasos: [{ mesAno: "2026-01", quantidadeAtrasos: 6 }] }, c: vazio() };
-  const saldo = 11650;
-  const dist = calcularDistribuicaoFundo(usuarios, mapa, saldo, ANO);
-  for (const u of usuarios) {
-    const individual = calcularCotaColaborador(u, mapa[u.uid], saldo, dist.somaPesos, ANO, dist.somaPesosAjustados);
-    assert.ok(Math.abs(individual.cotaFinal - dist.porUid[u.uid].cotaFinal) <= 0.01 + 1e-9, u.uid);
-  }
+test("documento publicado só tem números da própria pessoa", () => {
+  const { fundo, cotas } = montarAgregadosFundo([], [pessoa("a")], ANO, "2026-11-27", {});
+  assert.equal(fundo.somaPesosAjustados, undefined);
+  assert.deepEqual(Object.keys(cotas["2026_a"]).sort(), ["ano", "base", "final", "perdas", "recebido", "uid"]);
+  assert.equal(montarAgregadosFundo([], [pessoa("a")], ANO, "2026-11-27").cotas, null);
 });
 
-test("agregado publicado leva a soma dos pesos ajustados (só quando há lançamentos)", () => {
-  const usuarios = [pessoa("a"), pessoa("b")];
-  assert.equal(montarAgregadosFundo([], usuarios, ANO, "2026-11-27").fundo.somaPesosAjustados, undefined);
-  const { fundo } = montarAgregadosFundo([], usuarios, ANO, "2026-11-27", {});
-  assert.equal(typeof fundo.somaPesosAjustados, "number");
+test("Seção 8.2: mês com 6 ou mais atrasos vale 1 ponto, qualquer que seja o excedente", () => {
+  const pontos = (a) => contarPontosAtraso(a, ANO).pontos;
+  for (const [q, p] of [[5, 0], [6, 1], [18, 1], [31, 1]]) assert.equal(pontos([atraso("03", q)]), p);
+  assert.equal(pontos([atraso("03", 3), atraso("03", 3)]), 1);
+  assert.equal(pontos(meses(12)), 12);
 });
 
-test("simulador: mais faltas reduzem a própria cota e a soma do fundo continua a mesma", () => {
-  const usuarios = [pessoa("a"), pessoa("b")];
-  const saldo = 3000;
-  const dist = calcularDistribuicaoFundo(usuarios, {}, saldo, ANO);
-  const comFaltas = { ...vazio(), faltas: [{ data: "2026-01-02", justificada: false }, { data: "2026-01-03", justificada: false }] };
-  const { atual, simulado } = simularCotaColaborador(usuarios[0], vazio(), comFaltas, saldo, dist.somaPesos, ANO, dist.somaPesosAjustados);
-  assert.equal(atual.cotaFinal, 1500);
-  assert.ok(simulado.cotaFinal < atual.cotaFinal);
-  const outro = calcularDistribuicaoFundo(usuarios, { a: comFaltas }, saldo, ANO);
-  assert.ok(Math.abs(simulado.cotaFinal - outro.porUid.a.cotaFinal) <= 0.01);
+test("simulador: cada ponto extra entra num mês ainda sem ponto, até 12", () => {
+  const janeiro = meses(1);
+  assert.equal(contarPontosAtraso(adicionarPontosSimulados(janeiro, 1, ANO), ANO).pontos, 2);
+  assert.equal(contarPontosAtraso(adicionarPontosSimulados(janeiro, 99, ANO), ANO).pontos, 12);
+  assert.equal(janeiro.length, 1);
 });
 
 test("arredondarCentavos não erra em valores como 1,005", () => {
   assert.equal(arredondarCentavos(1.005), 1.01);
   assert.equal(arredondarCentavos(2.675), 2.68);
-});
-
-test("mais pontos de atraso: participação e cota caem até o teto, e a soma continua o saldo", () => {
-  const usuarios = [pessoa("a"), pessoa("b"), pessoa("c")];
-  const medir = (qtd) => {
-    const d = calcularDistribuicaoFundo(usuarios, { a: { ...vazio(), atrasos: [{ mesAno: "2026-03", quantidadeAtrasos: qtd }] } }, 9000, ANO);
-    assert.equal(somaCotas(d.porUid), 9000);
-    return { cota: d.porUid.a.cotaFinal, parte: d.porUid.a.pesoAjustado / d.somaPesosAjustados };
-  };
-  const [zero, um, tres, teto, alem] = [5, 6, 18, 72, 90].map(medir);
-  for (const [antes, depois] of [[zero, um], [um, tres], [tres, teto]]) {
-    assert.ok(depois.cota < antes.cota && depois.parte < antes.parte);
-  }
-  assert.equal(alem.cota, teto.cota);
 });

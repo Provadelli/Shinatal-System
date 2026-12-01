@@ -642,6 +642,30 @@ service cloud.firestore {
         && d.get('atualizadoEm', null) == request.time;
     }
 
+    // cotas/{ano}_{uid} — cota de uma pessoa (rateio, perdas, recebido e final). Dado pessoal: só o
+    // dono e a gestão leem. O id é conferido em vez de resource.data para o dono poder assinar o
+    // documento antes de ele existir. As rules não refazem o rateio (mesmo limite de fundo/{ano}).
+    function cotaValida(id) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['uid', 'ano', 'base', 'perdas', 'recebido', 'final', 'atualizadoEm', 'atualizadoPor'])
+        && d.keys().hasAll(['uid', 'ano', 'base', 'perdas', 'recebido', 'final', 'atualizadoEm', 'atualizadoPor'])
+        && d.uid is string && d.ano is int && id == string(d.ano) + '_' + d.uid
+        && d.base is number && d.base >= 0
+        && d.perdas is number && d.perdas >= 0 && d.perdas <= d.base
+        && d.recebido is number && d.recebido >= 0
+        && d.final is number && d.final >= 0
+        && d.base - d.perdas + d.recebido - d.final < 0.005
+        && d.final - d.base + d.perdas - d.recebido < 0.005
+        && d.atualizadoPor == request.auth.uid
+        && d.atualizadoEm == request.time;
+    }
+    match /cotas/{id} {
+      allow get: if emailVerificado() && (id.matches('[0-9]{4}_' + request.auth.uid) || gestorAtivo());
+      allow list: if emailVerificado() && gestorAtivo();
+      allow create, update: if operadorValido() && ehDpRhAdmin() && cotaValida(id);
+      allow delete: if operadorValido() && ehDpRhAdmin();
+    }
+
     match /fundo/{ano} {
       allow read: if emailVerificado();
       allow create, update: if operadorValido() && ehDpRhAdmin() && fundoValido();

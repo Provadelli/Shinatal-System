@@ -1,6 +1,6 @@
 /**
  * Shinatal — recalcula e republica `fundo/{ano}` e `estatisticas/publico` com o motor do código
- * (mesmo cálculo das telas, incluindo a soma dos pesos ajustados do rateio).
+ * (mesmo cálculo das telas) e as cotas de cada um em `cotas/{ano}_{uid}`.
  *
  * Uso (dentro de backend/scripts, com service-account.json):
  *   node republicar-fundo.mjs --simular   Só leitura: mostra o fundo gravado, o recalculado e a
@@ -36,8 +36,8 @@ const dist = motor.calcularDistribuicaoFundo(dados.usuarios, mapaDados, fundo.sa
 const gravado = dados.fundos[String(ano)] || {};
 const brl = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-console.log(`Fundo ${ano} gravado:     saldo ${brl(gravado.saldoDisponivel)} · somaPesosAjustados ${gravado.somaPesosAjustados ?? "(ausente)"}`);
-console.log(`Fundo ${ano} recalculado: saldo ${brl(fundo.saldoDisponivel)} · somaPesosAjustados ${fundo.somaPesosAjustados}`);
+console.log(`Fundo ${ano} gravado:     saldo ${brl(gravado.saldoDisponivel)}`);
+console.log(`Fundo ${ano} recalculado: saldo ${brl(fundo.saldoDisponivel)}`);
 console.log(`Soma das cotas: ${brl(dist.totalDistribuido)} (${dados.usuarios.filter((u) => dist.porUid[u.uid]?.cotaFinal > 0).length} pessoas com cota)`);
 
 if (modo === "--aplicar") {

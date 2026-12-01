@@ -10,9 +10,9 @@ import { exigirAutenticacao, fazerLogout, traduzirErroAuth, gravarCadastroPenden
 import { formatarMoeda, formatarData, formatarMesAno, formatarDataHora, mostrarToast, rolarValor, confirmarAcao, ativarRevelacaoAoRolar, escaparHTML, sincronizarAlturaHeader, formatarJornadaSemanal, construirAvatarHTML, preencherAvatarLink, debounce } from "./ui-utils.js";
 import {
   calcularCotaColaborador, calcularFundo, calcularResumoContratoEmpresarial,
-  calcularDistribuicaoFundo, simularCotaColaborador,
-  calcularContribuicaoNoAno, contarPontosAtraso, hojeISOLocal
-} from "./calculo-shinatal.js?v=v2-2026-11c";
+  calcularDistribuicaoFundo,
+  calcularContribuicaoNoAno, contarPontosAtraso, adicionarPontosSimulados, hojeISOLocal
+} from "./calculo-shinatal.js?v=v2-2026-12b";
 import { recalcularEPublicarFundo as publicarFundo } from "./fundo-service.js";
 import { renderizarPerfilDetalhado, ROTULOS_CONCEITO } from "./perfil-view.js";
 import { sincronizarDiretorio, removerDoDiretorio } from "./diretorio-service.js";
@@ -36,7 +36,7 @@ const visaoDiretorio = { termo: "", filtro: "", coluna: "nome", decrescente: fal
 
 const state = {
   usuarios: [], contratos: [], contratosEmpresariais: [], mapaDados: {}, estatisticasPublico: {},
-  distribuicao: { porUid: {}, somaPesos: 0, somaPesosAjustados: 0, totalDistribuido: 0 },
+  distribuicao: { porUid: {}, somaPesos: 0, eventos: [], totalDistribuido: 0, totalPerdido: 0, totalRedistribuido: 0 },
   fundo: { saldoDisponivel: 0, somaPesos: 0, totalContratosAtivos: null, totalContratosEncerrados: null, estornos: null }
 };
 
@@ -143,14 +143,29 @@ function renderFundoCard() {
   rolarValor(el, formatarMoeda(state.fundo.saldoDisponivel));
   const ativos = state.contratosEmpresariais.filter((c) => c.status === "ativo").length;
   const distribuido = formatarMoeda(state.distribuicao.totalDistribuido);
-  document.getElementById("fundo-detalhe").textContent = `${ativos} ${ativos === 1 ? "contrato ativo" : "contratos ativos"} · Exercício ${ANO_EXERCICIO} · Soma das cotas: ${distribuido}`;
+  const { totalPerdido, totalRedistribuido } = state.distribuicao;
+  const perdido = totalPerdido > 0
+    ? ` · Perdido por punições: ${formatarMoeda(totalPerdido)} (${totalRedistribuido > 0 ? "redistribuído" : "fica no fundo: não há quem receba"})`
+    : "";
+  document.getElementById("fundo-detalhe").textContent = `${ativos} ${ativos === 1 ? "contrato ativo" : "contratos ativos"} · Exercício ${ANO_EXERCICIO} · Soma das cotas: ${distribuido}${perdido}`;
+  renderEventosPunicao();
+}
+
+/** Linha do tempo das punições: cada perda vai para todos, menos para quem a causou. */
+function renderEventosPunicao() {
+  const { eventos } = state.distribuicao;
+  document.getElementById("fundo-eventos").classList.toggle("hidden", !eventos.length);
+  document.getElementById("fundo-eventos-lista").innerHTML = eventos.map((e) => {
+    const nome = state.usuarios.find((u) => u.uid === e.uid)?.nome || "—";
+    return `<li class="flex justify-between gap-3"><span>${formatarData(e.data)} · ${escaparHTML(nome)} · ${escaparHTML(e.rotulo)}</span><span class="shrink-0">-${formatarMoeda(e.valor)}${e.redistribuido ? "" : " (fica no fundo)"}</span></li>`;
+  }).join("");
 }
 
 function computarResultado(usuario) {
   const daDistribuicao = state.distribuicao.porUid[usuario.uid];
   if (daDistribuicao) return daDistribuicao;
   const dados = state.mapaDados[usuario.uid] || { faltas: [], atrasos: [], advertencias: [], avaliacoes: [] };
-  return calcularCotaColaborador(usuario, dados, state.fundo.saldoDisponivel, state.fundo.somaPesos, ANO_EXERCICIO, state.distribuicao.somaPesosAjustados);
+  return calcularCotaColaborador(usuario, dados, state.fundo.saldoDisponivel, state.fundo.somaPesos, ANO_EXERCICIO);
 }
 
 /** Números que aparecem na linha de cada colaborador. Os pontos vêm direto dos lançamentos (e não
@@ -213,8 +228,7 @@ function renderDiretorio() {
       : iniciais;
     const nome = escaparHTML(u.nome) || "colaborador";
     const cotaLabel = resultado.elegivel ? formatarMoeda(resultado.cotaFinal) : "Inelegível";
-    // Participação = fatia real do fundo: peso ajustado (avos × jornada × redutores, faltas e
-    // adicionais) ÷ soma dos pesos ajustados de todos. As participações somam 100%.
+    // Participação = cota ÷ saldo. Somam 100%, salvo se todos forem punidos (o perdido fica no fundo).
     const botao = (atributo, icone, rotulo, classe = "") =>
       `<button type="button" ${atributo}="${escaparHTML(u.uid)}" title="${rotulo}" aria-label="${rotulo}: ${nome}" class="btn-icone ${classe}"><span class="material-symbols-outlined" aria-hidden="true">${icone}</span></button>`;
     return `
@@ -251,12 +265,11 @@ function renderDiretorio() {
    filtrando a tabela, linhas fora do filtro simplesmente não têm `tr[data-uid]` no DOM e são
    ignoradas — o full-render (renderDiretorio) continua sendo quem decide QUAIS linhas aparecem. */
 function participacaoNoFundo(resultado) {
-  const soma = state.distribuicao.somaPesosAjustados;
-  return soma > 0 ? (resultado.pesoAjustado / soma) * 100 : 0;
+  return state.fundo.saldoDisponivel > 0 ? (resultado.cotaFinal / state.fundo.saldoDisponivel) * 100 : 0;
 }
 
 function tituloParticipacao(resultado) {
-  return `Peso bruto: ${resultado.pesoIndividual.toFixed(3)} de ${state.fundo.somaPesos.toFixed(3)} · peso ajustado: ${resultado.pesoAjustado.toFixed(3)} de ${state.distribuicao.somaPesosAjustados.toFixed(3)}`;
+  return `Peso bruto: ${resultado.pesoIndividual.toFixed(3)} de ${state.fundo.somaPesos.toFixed(3)} · ${!resultado.elegivel ? "inelegível" : resultado.punido ? "com punição: sem bônus a partir da data da primeira" : "com bônus de 3% no peso da redistribuição"}`;
 }
 
 function patchDiretorio() {
@@ -560,7 +573,7 @@ async function abrirPerfil(uidAlvo) {
   const dados = state.mapaDados[uidAlvo] || { faltas: [], atrasos: [], advertencias: [], avaliacoes: [] };
   const resultado = computarResultado(usuario);
   renderizarPerfilDetalhado(document.getElementById("perfil-detalhado"), {
-    usuario, dados, resultado, somaPesos: state.fundo.somaPesos, somaPesosAjustados: state.distribuicao.somaPesosAjustados, anoExercicio: ANO_EXERCICIO,
+    usuario, dados, resultado, saldoFundo: state.fundo.saldoDisponivel, anoExercicio: ANO_EXERCICIO,
     tiposExcluiveis: TIPOS_EXCLUIVEIS_POR_ROLE[perfil.role] || [],
     aoExcluir: excluirRegistro
   });
@@ -892,20 +905,16 @@ function simular() {
 
   const dadosSimulados = {
     faltas: [...dadosReais.faltas],
-    atrasos: [...dadosReais.atrasos],
+    atrasos: adicionarPontosSimulados(dadosReais.atrasos, extraPontos, ANO_EXERCICIO),
     advertencias: dadosReais.advertencias,
     avaliacoes: dadosReais.avaliacoes
   };
-  for (let i = 0; i < extraFaltas; i++) dadosSimulados.faltas.push({ data: `${ANO_EXERCICIO}-01-0${(i % 9) + 1}`, justificada: false });
-  for (let m = 1; m <= extraPontos && m <= 12; m++) {
-    const mm = String(m).padStart(2, "0");
-    dadosSimulados.atrasos.push({ mesAno: `${ANO_EXERCICIO}-${mm}`, quantidadeAtrasos: 6 });
-  }
+  for (let i = 0; i < extraFaltas; i++) dadosSimulados.faltas.push({ data: hojeISOLocal(), justificada: false });
 
-  const { atual, simulado } = simularCotaColaborador(
-    usuario, dadosReais, dadosSimulados, state.fundo.saldoDisponivel, state.fundo.somaPesos, ANO_EXERCICIO,
-    state.distribuicao.somaPesosAjustados
-  );
+  const atual = computarResultado(usuario);
+  const simulado = calcularDistribuicaoFundo(
+    state.usuarios, { ...state.mapaDados, [uid]: dadosSimulados }, state.fundo.saldoDisponivel, ANO_EXERCICIO
+  ).porUid[uid];
 
   document.getElementById("sim-atual").textContent = formatarMoeda(atual.cotaFinal);
   document.getElementById("sim-simulada").textContent = formatarMoeda(simulado.cotaFinal);

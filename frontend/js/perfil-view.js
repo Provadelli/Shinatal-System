@@ -1,7 +1,7 @@
 // Shinatal — vitrine de "Perfil" (o próprio colaborador, ou visto por admin/DP/RH/Presidente):
 // junta tudo que calculo-shinatal.js já calcula numa única tela, sem repetir nenhuma fórmula.
 import { formatarMoeda, formatarData, formatarMesAno, escaparHTML, formatarJornadaSemanal } from "./ui-utils.js";
-import { contarPontosAtraso } from "./calculo-shinatal.js?v=v2-2026-11c";
+import { contarPontosAtraso, pontosDoMes, montarDemonstrativo } from "./calculo-shinatal.js?v=v2-2026-12b";
 
 const ROTULOS_ADVERTENCIA = {
   verbal: "Advertência verbal", escrita: "Advertência escrita",
@@ -23,16 +23,18 @@ function botaoExcluir(tipo, id, tiposExcluiveis) {
  *   usuario: object,
  *   dados: {faltas:object[], atrasos:object[], advertencias:object[], avaliacoes:object[]},
  *   resultado: object,    // saída de calcularCotaColaborador
- *   somaPesos: number,
- *   somaPesosAjustados?: number,   // com ela, a participação já considera faltas, atrasos e redutores
+ *   saldoFundo?: number,  // participação = cota ÷ saldo
  *   anoExercicio: number,
  *   tiposExcluiveis?: string[],           // ex.: ['falta','atraso','advertencia','avaliacao']
  *   aoExcluir?: (tipo:string, id:string) => void
  * }} params
  */
-function renderizarPerfilDetalhado(container, { usuario, dados, resultado, somaPesos, somaPesosAjustados = 0, anoExercicio, tiposExcluiveis = [], aoExcluir = null }) {
-  const participacaoBruta = somaPesos > 0 ? (resultado.pesoIndividual / somaPesos) * 100 : 0;
-  const participacaoPct = somaPesosAjustados > 0 ? (resultado.pesoAjustado / somaPesosAjustados) * 100 : participacaoBruta;
+const formatarPercentual = (fracao) => `${(fracao * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+
+function renderizarPerfilDetalhado(container, { usuario, dados, resultado, saldoFundo = 0, anoExercicio, tiposExcluiveis = [], aoExcluir = null }) {
+  const participacaoPct = saldoFundo > 0 ? (resultado.cotaFinal / saldoFundo) * 100 : 0;
+  const demo = montarDemonstrativo(resultado);
+  const descontoFaltas = demo?.punicoes.find((p) => p.tipo === "faltas")?.valor || 0;
   const { porMes } = contarPontosAtraso(dados.atrasos, anoExercicio);
   const mesesComAtraso = Object.entries(porMes).filter(([, qtd]) => qtd > 0).sort(([a], [b]) => a.localeCompare(b));
 
@@ -53,7 +55,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, somaP
         <div class="bloco-indicador">
           <p class="font-body text-label-sm text-on-surface-variant">Faltas injustificadas</p>
           <p class="font-display text-headline-md text-on-surface">${resultado.numeroFaltas}</p>
-          <p class="font-body text-label-sm text-christmas-red">${resultado.descontoFaltas ? "-" + formatarMoeda(resultado.descontoFaltas) : "—"}</p>
+          <p class="font-body text-label-sm text-christmas-red">${descontoFaltas ? "-" + formatarMoeda(descontoFaltas) : "—"}</p>
         </div>
         <div class="bloco-indicador">
           <p class="font-body text-label-sm text-on-surface-variant">Pontos de atraso</p>
@@ -84,7 +86,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, somaP
         <ul class="space-y-1">
           ${mesesComAtraso.map(([mes, qtd]) => `
             <li class="flex justify-between font-body text-label-sm linha-registro">
-              <span>${mes}</span><span>${qtd} atraso(s) · ${Math.floor(qtd / 6)} ponto(s)</span>
+              <span>${mes}</span><span>${qtd} atraso(s) · ${pontosDoMes(qtd)} ponto(s)</span>
             </li>`).join("")}
         </ul>
       </div>` : ""}
@@ -125,10 +127,10 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, somaP
       <div class="border-t border-outline-variant/30 pt-4">
         <p class="font-body font-semibold text-on-surface mb-2">Cota estimada</p>
         <div class="space-y-1 font-body text-label-sm">
-          <div class="flex justify-between"><span class="text-on-surface-variant">Cota base (proporcional)</span><span>${formatarMoeda(resultado.cotaBase)}</span></div>
-          ${resultado.percentualRedutoresAplicados ? `<div class="flex justify-between text-christmas-red"><span>Redutores (atraso/disciplina/avaliação)</span><span>-${(resultado.percentualRedutoresAplicados * 100).toFixed(0)}%</span></div>` : ""}
-          ${resultado.descontoFaltas ? `<div class="flex justify-between text-christmas-red"><span>Desconto por faltas</span><span>-${formatarMoeda(resultado.descontoFaltas)}</span></div>` : ""}
-          ${resultado.percentualAdicionais ? `<div class="flex justify-between text-secondary"><span>Bônus/avaliação positiva</span><span>+${(resultado.percentualAdicionais * 100).toFixed(0)}%</span></div>` : ""}
+          <div class="flex justify-between"><span class="text-on-surface-variant">Cota do rateio (sem punições)</span><span>${formatarMoeda(demo ? demo.base : resultado.cotaBase)}</span></div>
+          ${(demo?.punicoes || []).map((p) => `<div class="flex justify-between gap-3 text-christmas-red"><span>${escaparHTML(p.rotulo)} · -${formatarPercentual(p.percentual)}${p.eventos.length ? ` · ${[...new Set(p.eventos.map((e) => formatarData(e.data)))].join(", ")}` : ""}</span><span class="shrink-0">${p.aplicada ? "-" + formatarMoeda(p.valor) : "não aplicada (limite de dois redutores)"}</span></div>`).join("")}
+          ${demo?.bonusPerdido ? `<div class="flex justify-between gap-3 text-on-surface-variant"><span>Bônus de boa conduta (3%)</span><span class="shrink-0">perdido desde ${formatarData(resultado.primeiraPunicao)}</span></div>` : ""}
+          ${demo?.recebido ? `<div class="flex justify-between gap-3 text-secondary"><span>Redistribuição recebida</span><span class="shrink-0">+${formatarMoeda(demo.recebido)}</span></div>` : ""}
           <div class="flex justify-between font-bold text-on-surface pt-1 border-t border-outline-variant/20"><span>Cota final estimada</span><span>${resultado.elegivel ? formatarMoeda(resultado.cotaFinal) : "Inelegível"}</span></div>
         </div>
         ${!resultado.elegivel ? `<p class="font-body text-label-sm text-christmas-red mt-2">${resultado.motivoInelegibilidade}</p>` : ""}

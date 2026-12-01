@@ -5,9 +5,9 @@
 // Contrato individual do colaborador (aba RH) nunca afeta nada aqui — é dado interno.
 import { db } from "./firebase-init.js";
 import {
-  collection, doc, getDoc, getDocs, setDoc, serverTimestamp
+  collection, doc, getDoc, getDocs, query, where, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
-import { montarAgregadosFundo } from "./calculo-shinatal.js?v=v2-2026-11c";
+import { montarAgregadosFundo } from "./calculo-shinatal.js?v=v2-2026-12b";
 
 const COLECOES_LANCAMENTOS = ["faltas", "atrasos", "advertencias", "avaliacoes"];
 
@@ -25,7 +25,7 @@ async function carregarUsuarios() {
   return snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
 }
 
-/** Lançamentos de todos, agrupados por uid — o peso ajustado de cada um depende deles. */
+/** Lançamentos de todos, agrupados por uid — a cota de cada um depende deles. */
 async function carregarMapaDados() {
   const snaps = await Promise.all(COLECOES_LANCAMENTOS.map((c) => getDocs(collection(db, c))));
   const mapa = {};
@@ -43,9 +43,9 @@ const difere = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) >= 1e-9;
 const difereValor = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) >= 0.005;
 
 /**
- * Recalcula o Fundo Shinatal e publica os agregados em `fundo/{ano}` (dashboards: saldo, soma dos
- * pesos e soma dos pesos ajustados, que é o que faz as cotas de todos somarem o saldo) e em
- * `estatisticas/publico` (só quantidade de colaboradores).
+ * Recalcula o Fundo Shinatal e publica, num lote só: `fundo/{ano}` (saldo e soma dos pesos),
+ * `cotas/{ano}_{uid}` (a cota de cada um, lida só por ele e pela gestão) e `estatisticas/publico`
+ * (só quantidade de colaboradores).
  *
  * `usuarios` e `mapaDados` são opcionais: quem já tem os dados em memória passa; os demais deixam
  * o serviço buscar. Com `soSeMudou`, compara com o que está gravado e só regrava se houver
@@ -62,14 +62,23 @@ async function recalcularEPublicarFundo({ usuarios, mapaDados, anoExercicio, atu
   // Mesmo montador usado pelo script de migração (backend/scripts/recalcular-regra-v2.mjs).
   // "Colaboradores" públicos = headcount atual dos contratos empresariais (sem PII, sem contrato
   // individual). O valor do Fundo fica só em `fundo/{ano}`, por ser privado.
-  const { fundo, publico } = montarAgregadosFundo(contratosEmpresariais, listaUsuarios, anoExercicio, undefined, dados);
+  const { fundo, publico, cotas } = montarAgregadosFundo(contratosEmpresariais, listaUsuarios, anoExercicio, undefined, dados);
   const resultado = {
     saldoDisponivel: fundo.saldoDisponivel, somaPesos: fundo.somaPesos,
-    somaPesosAjustados: fundo.somaPesosAjustados, contratosEmpresariais
+    contratosEmpresariais
   };
 
+  // Cotas que mudaram e as órfãs (pessoa excluída).
+  const cotasGravadas = Object.fromEntries((await getDocs(query(collection(db, "cotas"), where("ano", "==", anoExercicio))))
+    .docs.map((d) => [d.id, d.data()]));
+  const cotasMudadas = Object.entries(cotas).filter(([id, c]) => !cotasGravadas[id]
+    || ["base", "perdas", "recebido", "final"].some((k) => difereValor(cotasGravadas[id][k], c[k])));
+  const cotasOrfas = Object.keys(cotasGravadas).filter((id) => !cotas[id]);
+
+  let fundoSnap;
+  let publicoSnap;
   if (soSeMudou) {
-    const [fundoSnap, publicoSnap] = await Promise.all([
+    [fundoSnap, publicoSnap] = await Promise.all([
       getDoc(doc(db, "fundo", String(anoExercicio))),
       getDoc(doc(db, "estatisticas", "publico"))
     ]);
@@ -77,22 +86,28 @@ async function recalcularEPublicarFundo({ usuarios, mapaDados, anoExercicio, atu
     const atualPublico = publicoSnap.exists() ? publicoSnap.data() : null;
     const mudou = !atual
       || ["arrecadado", "estornos", "saldoDisponivel"].some((k) => difereValor(atual[k], fundo[k]))
-      || ["somaPesos", "somaPesosAjustados"].some((k) => difere(atual[k], fundo[k]))
+      || difere(atual.somaPesos, fundo.somaPesos)
       || ["totalContratosAtivos", "totalContratosEncerrados"].some((k) => atual[k] !== fundo[k])
       || atualPublico?.colaboradores !== publico.colaboradores;
-    if (!mudou) return resultado;
+    if (!mudou && !cotasMudadas.length && !cotasOrfas.length) return resultado;
   }
 
-  await setDoc(doc(db, "fundo", String(anoExercicio)), {
+  const lote = writeBatch(db);
+  for (const [id, cota] of cotasMudadas) {
+    lote.set(doc(db, "cotas", id), { ...cota, atualizadoEm: serverTimestamp(), atualizadoPor: atualizadoPorUid });
+  }
+  for (const id of cotasOrfas) lote.delete(doc(db, "cotas", id));
+  lote.set(doc(db, "fundo", String(anoExercicio)), {
     ...fundo,
     atualizadoEm: serverTimestamp(),
     atualizadoPor: atualizadoPorUid
   });
 
-  await setDoc(doc(db, "estatisticas", "publico"), {
+  lote.set(doc(db, "estatisticas", "publico"), {
     ...publico,
     atualizadoEm: serverTimestamp()
   }, { merge: true });
+  await lote.commit();
 
   return resultado;
 }

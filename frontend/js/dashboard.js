@@ -9,7 +9,7 @@ import {
   alternarAccordion, rolarValor, ativarRevelacaoAoRolar, escaparHTML, sincronizarAlturaHeader,
 
 } from "./ui-utils.js";
-import { calcularCotaColaborador, simularCotaColaborador } from "./calculo-shinatal.js?v=v2-2026-11c";
+import { calcularCotaColaborador, adicionarPontosSimulados, hojeISOLocal } from "./calculo-shinatal.js?v=v2-2026-12b";
 import { sincronizarDiretorio } from "./diretorio-service.js";
 
 // Sem onclick inline no HTML (a CSP proíbe) — os gatilhos são ligados aqui, antes de qualquer await.
@@ -34,17 +34,31 @@ const dados = await carregarRegistrosDoColaborador(perfil.uid);
 // Recalcula a cota ao vivo sempre que o fundo mudar (novo contrato, etc).
 let fundoAtual = { saldoDisponivel: 0, somaPesos: 0 };
 
+let cotaPublicada = null;
+
+function atualizarCota() {
+  renderizarCota(calcularMinhaCota(dados));
+  simular();
+}
+
+function calcularMinhaCota(lancamentos) {
+  return calcularCotaColaborador(
+    perfil, lancamentos, fundoAtual.saldoDisponivel || 0, fundoAtual.somaPesos || 0, ANO_EXERCICIO, cotaPublicada
+  );
+}
+
 onSnapshot(doc(db, "fundo", String(ANO_EXERCICIO)), (snap) => {
   fundoAtual = snap.exists() ? snap.data() : { saldoDisponivel: 0, somaPesos: 0 };
-  const resultado = calcularCotaColaborador(
-    perfil, dados, fundoAtual.saldoDisponivel || 0, fundoAtual.somaPesos || 0, ANO_EXERCICIO, fundoAtual.somaPesosAjustados || 0
-  );
-  renderizarCota(resultado);
   document.getElementById("qtd-contratos-ativos").textContent = fundoAtual.totalContratosAtivos ?? 0;
   document.getElementById("qtd-contratos-encerrados").textContent = fundoAtual.totalContratosEncerrados ?? 0;
   document.getElementById("valor-fundo-total").textContent = formatarMoeda(fundoAtual.saldoDisponivel || 0);
-  simular();
+  atualizarCota();
 });
+// A cota publicada traz a parte recebida das punições dos outros, sem expor nada sobre eles.
+onSnapshot(doc(db, "cotas", `${ANO_EXERCICIO}_${perfil.uid}`), (snap) => {
+  cotaPublicada = snap.exists() ? snap.data() : null;
+  atualizarCota();
+}, (erro) => console.error("[Shinatal] Falha ao ler a própria cota:", erro));
 
 /* ------------------------------------------------------------------ */
 
@@ -95,7 +109,7 @@ function renderizarCota(resultado) {
     statusEl.innerHTML = `<span class="material-symbols-outlined text-on-error-container text-base" aria-hidden="true">block</span><span class="font-body text-label-sm text-on-error-container font-semibold">Inelegível: ${resultado.motivoInelegibilidade}</span>`;
   } else if (resultado.percentualAdicionais > 0) {
     statusEl.className = "mt-5 flex items-center gap-2 bg-festive-gold/20 px-4 py-2 rounded-full border border-white/50";
-    statusEl.innerHTML = `<span class="material-symbols-outlined text-tertiary text-base" aria-hidden="true">military_tech</span><span class="font-body text-label-sm text-tertiary font-semibold">Bônus/avaliação aplicados (+${(resultado.percentualAdicionais * 100).toFixed(0)}%)</span>`;
+    statusEl.innerHTML = `<span class="material-symbols-outlined text-tertiary text-base" aria-hidden="true">military_tech</span><span class="font-body text-label-sm text-tertiary font-semibold">Bônus/avaliação no peso da redistribuição (+${(resultado.percentualAdicionais * 100).toFixed(0)}%)</span>`;
   } else {
     statusEl.className = "mt-5 flex items-center gap-2 bg-surface-glass px-4 py-2 rounded-full border border-white/50";
     statusEl.innerHTML = `<span class="material-symbols-outlined text-secondary text-base" aria-hidden="true">trending_up</span><span class="font-body text-label-sm text-secondary font-semibold">Projeção atual</span>`;
@@ -109,13 +123,13 @@ function renderizarCota(resultado) {
   const texto = document.getElementById("motivacional-texto");
   if (resultado.bonusExcelencia > 0) {
     titulo.textContent = "Conduta exemplar! 🎄";
-    texto.textContent = "Você já garantiu os +3% de bônus por excelência (Seção 10). Continue assim até o fechamento do ano!";
+    texto.textContent = "Você tem os +3% de bônus por excelência no peso da redistribuição. Continue assim até o fechamento do ano!";
   } else if (resultado.numeroFaltas > 0 || resultado.pontosAtraso > 0 || resultado.disciplinar.ocorrencias.length > 0) {
     titulo.textContent = "Ainda dá tempo de melhorar";
     texto.textContent = "Reduza faltas, atrasos e ocorrências disciplinares até o fim do ano para maximizar sua cota estimada.";
   } else {
     titulo.textContent = "Quase lá!";
-    texto.textContent = "Mantenha zero faltas, zero atrasos e zero advertências até dezembro para garantir o bônus de excelência de +3%.";
+    texto.textContent = "Mantenha zero faltas, zero atrasos e zero advertências até dezembro para manter o bônus de excelência de +3% no peso da redistribuição.";
   }
 }
 
@@ -131,19 +145,15 @@ function simular() {
 
   const dadosSimulados = {
     faltas: [...dados.faltas],
-    atrasos: [...dados.atrasos],
+    atrasos: adicionarPontosSimulados(dados.atrasos, extraPontos, ANO_EXERCICIO),
     advertencias: dados.advertencias,
     avaliacoes: dados.avaliacoes
   };
-  for (let i = 0; i < extraFaltas; i++) dadosSimulados.faltas.push({ data: `${ANO_EXERCICIO}-01-0${(i % 9) + 1}`, justificada: false });
-  for (let m = 1; m <= extraPontos && m <= 12; m++) {
-    const mm = String(m).padStart(2, "0");
-    dadosSimulados.atrasos.push({ mesAno: `${ANO_EXERCICIO}-${mm}`, quantidadeAtrasos: 6 });
-  }
+  for (let i = 0; i < extraFaltas; i++) dadosSimulados.faltas.push({ data: hojeISOLocal(), justificada: false });
 
-  const { atual, simulado } = simularCotaColaborador(
-    perfil, dados, dadosSimulados, fundoAtual.saldoDisponivel || 0, fundoAtual.somaPesos || 0, ANO_EXERCICIO, fundoAtual.somaPesosAjustados || 0
-  );
+  // O recebido já publicado não muda: a punição simulada é de hoje em diante.
+  const atual = calcularMinhaCota(dados);
+  const simulado = calcularMinhaCota(dadosSimulados);
 
   document.getElementById("sim-atual").textContent = formatarMoeda(atual.cotaFinal);
   document.getElementById("sim-simulada").textContent = formatarMoeda(simulado.cotaFinal);
