@@ -129,7 +129,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, saldo
         <div class="space-y-1 font-body text-label-sm">
           <div class="flex justify-between"><span class="text-on-surface-variant">Cota do rateio (sem punições)</span><span>${formatarMoeda(demo ? demo.base : resultado.cotaBase)}</span></div>
           ${(demo?.punicoes || []).map((p) => `<div class="flex justify-between gap-3 text-christmas-red"><span>${escaparHTML(p.rotulo)} · -${formatarPercentual(p.percentual)}${p.eventos.length ? ` · ${[...new Set(p.eventos.map((e) => formatarData(e.data)))].join(", ")}` : ""}</span><span class="shrink-0">${p.aplicada ? "-" + formatarMoeda(p.valor) : "não aplicada (limite de dois redutores)"}</span></div>`).join("")}
-          ${demo?.bonusPerdido ? `<div class="flex justify-between gap-3 text-on-surface-variant"><span>Bônus de boa conduta (3%)</span><span class="shrink-0">perdido desde ${formatarData(resultado.primeiraPunicao)}</span></div>` : ""}
+          ${demo?.bonusPerdido ? `<div class="flex justify-between gap-3 text-on-surface-variant"><span>Bônus de boa conduta (3%) e redistribuição</span><span class="shrink-0">sem direito desde ${formatarData(resultado.primeiraPunicao)}</span></div>` : ""}
           ${demo?.recebido ? `<div class="flex justify-between gap-3 text-secondary"><span>Redistribuição recebida</span><span class="shrink-0">+${formatarMoeda(demo.recebido)}</span></div>` : ""}
           <div class="flex justify-between font-bold text-on-surface pt-1 border-t border-outline-variant/20"><span>Cota final estimada</span><span>${resultado.elegivel ? formatarMoeda(resultado.cotaFinal) : "Inelegível"}</span></div>
         </div>

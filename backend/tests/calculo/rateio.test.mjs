@@ -1,5 +1,5 @@
-// Rateio do Fundo Shinatal: base sem punições, punição integral e redistribuição cronológica. A soma
-// das cotas é exatamente o saldo, em centavos (Seções 2, 6 e 16).
+// Rateio do Fundo Shinatal: base sem punições, punição integral e redistribuição cronológica só a
+// quem não tinha punição. A soma é o saldo menos a perda sem recebedor, em centavos (Seções 2, 6 e 16).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -25,7 +25,7 @@ const confere = (r, rotulo) => {
   assert.ok(d.punicoes.every((p) => p.valor >= 0) && r.cotaFinal >= 0, rotulo);
 };
 
-test("quadro de 01/12/2026: cada perda para todos menos quem a causou, com o bônus da data", () => {
+test("quadro de 01/12/2026: cada perda só para quem não tinha punição na data", () => {
   const us = [
     ["dayane"], ["erickson"], ["juliana"], ["marcelo"], ["guido"], ["david"],
     ["nathalia", { dataAdmissao: "2026-02-19" }], ["danilo", { cargaHoraria: 6 }],
@@ -37,23 +37,23 @@ test("quadro de 01/12/2026: cada perda para todos menos quem a causou, com o bô
     guido: com({ atrasos: [atraso("10", 11)] }), nathalia: com({ atrasos: [atraso("10")] })
   };
   const d = calcularDistribuicaoFundo(us, mapa, 11650, ANO);
-  const esperado = { dayane: 1440.12, guido: 1423.8, david: 1358.74, nathalia: 1186.81, danilo: 1080.1, pedro: 360.03, kleber: 300.02, ana: 180.02, pres: 0 };
+  const esperado = { dayane: 1441.39, guido: 1422.21, david: 1355.2, nathalia: 1185.18, danilo: 1081.04, pedro: 360.34, kleber: 300.29, ana: 180.18, pres: 0 };
   for (const [u, v] of Object.entries(esperado)) assert.ok(Math.abs(d.porUid[u].cotaFinal - v) <= 0.011, `${u}: ${d.porUid[u].cotaFinal}`);
   assert.equal(d.totalDistribuido, 11650);
   assert.ok(Math.abs(d.totalPerdido - 97.49) <= 0.011);
   assert.deepEqual(d.eventos.map((e) => [e.uid, e.data]), [["david", "2026-09-16"], ["guido", "2026-10-31"], ["nathalia", "2026-10-31"]]);
 });
 
-test("a data decide o bônus: punido antes recebe sem 3%; depois ou na véspera, com 3%", () => {
+test("a data decide: punido antes ou no mesmo dia não recebe; punido depois mantém o que recebeu", () => {
   const us = ["a", "b", "x"].map((u) => pessoa(u));
   const recebidoDeA = (dataB) => {
     const d = calcularDistribuicaoFundo(us, { a: com({ advertencias: [adv("suspensao3", "2026-06-10")] }), b: com({ advertencias: [adv("verbal", dataB)] }) }, 30000, ANO);
     assert.equal(d.porUid.a.cotaFinal, 0);
     return d.porUid.b.recebido; // da perda de A apenas (a própria nunca volta)
   };
-  assert.equal(recebidoDeA("2026-06-11"), 5000); // 1,03 / 2,06
-  assert.equal(recebidoDeA("2026-06-09"), arredondarCentavos(10000 / 2.03));
-  assert.equal(recebidoDeA("2026-06-10"), arredondarCentavos(10000 / 2.03)); // empate
+  assert.equal(recebidoDeA("2026-06-11"), 5000);
+  assert.equal(recebidoDeA("2026-06-09"), 0);
+  assert.equal(recebidoDeA("2026-06-10"), 0); // empate
 });
 
 test("sem punições: divisão simples pelo peso", () => {
@@ -90,20 +90,25 @@ test("faltas em dias diferentes viram eventos diferentes; a punição posterior 
   const a = com({ faltas: [{ data: "2026-02-01", justificada: false }, { data: "2026-08-01", justificada: false }] });
   const d = calcularDistribuicaoFundo(us, { a, b: com({ advertencias: [adv("verbal", "2026-05-01")] }) }, 30000, ANO);
   assert.deepEqual(d.eventos.map((e) => e.data), ["2026-02-01", "2026-05-01", "2026-08-01"]);
-  // b: 1ª falta com bônus (metade), 2ª sem (1 ÷ 2,03).
+  // b: metade da 1ª falta, nada da 2ª; a não recebe da perda de b.
   const parte = 10000 / 30;
-  assert.ok(Math.abs(d.porUid.b.recebido - (parte / 2 + parte / 2.03)) < 0.02);
+  assert.ok(Math.abs(d.porUid.b.recebido - parte / 2) < 0.02);
+  assert.equal(d.porUid.a.recebido, 0);
 });
 
-test("Excelente pesa +2% no recebido, inclusive de punido", () => {
+test("Excelente pesa +2% no recebido, mas não traz o punido de volta", () => {
   const us = ["a", "b", "x"].map((u) => pessoa(u));
-  const d = calcularDistribuicaoFundo(us, { a: com({ advertencias: [adv("escrita", "2026-06-01")] }), b: com({ atrasos: [atraso("01")], avaliacoes: aval("excelente") }) }, 30000, ANO);
-  assert.ok(Math.abs(d.porUid.b.recebido - 1000 * 1.02 / 2.05) < 0.02);
+  const recebidoDeB = (atrasos) => calcularDistribuicaoFundo(us, { a: com({ advertencias: [adv("escrita", "2026-06-01")] }), b: com({ atrasos, avaliacoes: aval("excelente") }) }, 30000, ANO).porUid.b.recebido;
+  assert.equal(recebidoDeB([]), arredondarCentavos(1000 * 1.05 / 2.08));
+  assert.equal(recebidoDeB([atraso("01")]), 0);
 });
 
-test("todos punidos recebem uns dos outros; sem ninguém para receber, a perda fica no fundo", () => {
+test("todos punidos: a última perda fica no fundo", () => {
   const mapa = { a: com({ advertencias: [adv("verbal")] }), b: com({ atrasos: meses(1) }) };
-  assert.equal(soma(calcularDistribuicaoFundo([pessoa("a"), pessoa("b")], mapa, 2000, ANO)), 200000);
+  const dois = calcularDistribuicaoFundo([pessoa("a"), pessoa("b")], mapa, 2000, ANO);
+  // b (31/01) perde 10 para a; a (01/05) perde 50 sem ninguém para receber.
+  assert.deepEqual([dois.porUid.a.cotaFinal, dois.porUid.b.cotaFinal, dois.totalPerdido, dois.totalRedistribuido], [960, 990, 60, 10]);
+  assert.deepEqual(dois.eventos.map((e) => e.redistribuido), [true, false]);
   const so = calcularDistribuicaoFundo([pessoa("a")], mapa, 1000, ANO);
   assert.deepEqual([so.porUid.a.cotaFinal, so.totalPerdido, so.totalRedistribuido, so.eventos[0].redistribuido], [950, 50, 0, false]);
 });
@@ -112,7 +117,7 @@ test("inelegível, Presidente e perda integral não recebem", () => {
   const us = [pessoa("a"), pessoa("pres", { role: "presidente" }), pessoa("dem", { status: "demitido" }), pessoa("susp")];
   const d = calcularDistribuicaoFundo(us, { susp: com({ advertencias: [adv("suspensao3")] }), a: com({ advertencias: [adv("verbal")] }) }, 500, ANO);
   assert.deepEqual(["pres", "dem", "susp"].map((u) => d.porUid[u].cotaFinal), [0, 0, 0]);
-  assert.equal(d.porUid.a.cotaFinal, 487.5); // 250 − 12,50 + 250; os 12,50 não têm quem receba
+  assert.equal(d.porUid.a.cotaFinal, 237.5); // mesmo dia: a não recebe de susp
 });
 
 test("a ordem da lista não muda o resultado", () => {
@@ -123,7 +128,7 @@ test("a ordem da lista não muda o resultado", () => {
   for (const u of ["a", "b", "x"]) assert.equal(ida[u].cotaFinal, volta[u].cotaFinal);
 });
 
-test("mil cenários: soma = saldo, demonstrativo fecha e a tela individual é idêntica", () => {
+test("mil cenários: soma = saldo − perda sem recebedor, demonstrativo fecha e a tela individual é idêntica", () => {
   let semente = 7;
   const al = (n) => { semente = (semente * 1103515245 + 12345) % 2147483648; return Math.floor((semente / 2147483648) * n); };
   for (let i = 0; i < 1000; i++) {
@@ -138,9 +143,7 @@ test("mil cenários: soma = saldo, demonstrativo fecha e a tela individual é id
     });
     const saldo = i < 50 ? (1 + i) / 100 : (1 + al(4000000)) / 100;
     const d = calcularDistribuicaoFundo(us, mapa, saldo, ANO);
-    // Com centavos, uma base pode arredondar a zero: só a perda sem recebedor pode sobrar.
     assert.equal(soma(d), c(saldo) - c(d.totalPerdido) + c(d.totalRedistribuido), `cenário ${i}`);
-    if (i >= 50) assert.equal(soma(d), c(saldo), `cenário ${i}`);
     const cotas = montarCotasPublicadas(d, ANO);
     for (const u of us) {
       const r = d.porUid[u.uid];
