@@ -53,6 +53,14 @@ async function principal() {
     }
   }
 
+  if (uid) {
+    const cotas = await admin.firestore().collection("cotas").where("uid", "==", uid).get();
+    for (const d of cotas.docs) {
+      await d.ref.delete();
+      console.log(`Removido do Firestore: cotas/${d.id}`);
+    }
+  }
+
   console.log("Concluído.");
   process.exit(0);
 }

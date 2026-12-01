@@ -196,7 +196,7 @@ async function semear() {
   await gravar("faltas/f2", { uid: uid.ana, data: `${ano}-05-02`, justificada: true, tipoJustificativa: "atestado", motivo: "Atestado médico", registradoPor: uid.dp, criadoEm: agora });
   await gravar("atrasos/a1", { uid: uid.ana, mesAno: `${ano}-04`, quantidadeAtrasos: 7, registradoPor: uid.dp, criadoEm: agora });
   await gravar("atrasos/a2", { uid: uid.ana, mesAno: `${ano - 1}-04`, quantidadeAtrasos: 12, registradoPor: uid.dp, criadoEm: agora });
-  await gravar("atrasos/a3", { uid: uid.inel, mesAno: `${ano}-02`, quantidadeAtrasos: 18, registradoPor: uid.dp, criadoEm: agora });
+  for (const mes of ["02", "03", "05"]) await gravar(`atrasos/a3-${mes}`, { uid: uid.inel, mesAno: `${ano}-${mes}`, quantidadeAtrasos: 6, registradoPor: uid.dp, criadoEm: agora });
   await gravar("advertencias/v1", { uid: uid.ana, data: `${ano}-06-15`, tipo: "verbal", motivo: "Uso indevido de equipamento", registradoPor: uid.dp, criadoEm: agora });
   await gravar("avaliacoes/av1", { uid: uid.ana, data: `${ano}-07-01`, ano, conceito: "bom", justificativa: "Bom semestre", validadoRH: true, avaliadoPor: uid.pres, criadoEm: agora });
   await gravar("contratos/c1", { uid: uid.ana, dataAtivacao: `${ano}-02-01`, dataEncerramento: null, valorCredito: 150, status: "ativo", registradoPor: uid.pres, criadoEm: agora });

@@ -1915,6 +1915,49 @@ function novoFundo(operadorUid, extra = {}) {
            atualizadoEm: serverTimestamp(), atualizadoPor: operadorUid, ...extra };
 }
 
+describe("cotas/{ano}_{uid}", () => {
+  const cota = (op, uid, extra = {}) => ({ uid, ano: 2026, base: 100, perdas: 5, recebido: 2, final: 97,
+    atualizadoEm: serverTimestamp(), atualizadoPor: op, ...extra });
+  const semear = () => semRegras((db) => setDoc(doc(db, "cotas", "2026_colabA"), { uid: "colabA", ano: 2026, base: 100, perdas: 0, recebido: 0, final: 100 }));
+
+  it("dono e gestão leem; outro colaborador e e-mail não verificado não", async () => {
+    for (const [u, p] of [["colabA", "colaborador"], ["colabB", "colaborador"], ["dp1", "dp"]]) await seedUsuario(u, p);
+    await semear();
+    const ler = (c) => getDoc(doc(c.firestore(), "cotas", "2026_colabA"));
+    await assertSucceeds(ler(ctx("colabA")));
+    await assertSucceeds(ler(ctx("dp1")));
+    await assertFails(ler(ctx("colabB")));
+    await assertFails(ler(ctx("colabA", { emailVerificado: false })));
+    await assertFails(ler(anon()));
+    await assertSucceeds(getDoc(doc(ctx("colabB").firestore(), "cotas", "2026_colabB")));
+    await assertFails(getDocs(query(collection(ctx("colabB").firestore(), "cotas"), where("ano", "==", 2026))));
+    await assertSucceeds(getDocs(query(collection(ctx("dp1").firestore(), "cotas"), where("ano", "==", 2026))));
+  });
+
+  it("lote do fundo-service: 25 cotas + fundo + estatísticas", async () => {
+    await seedUsuario("dp1", "dp");
+    const db = ctx("dp1").firestore();
+    const lote = writeBatch(db);
+    for (let i = 0; i < 25; i++) lote.set(doc(db, "cotas", `2026_p${i}`), cota("dp1", `p${i}`));
+    lote.set(doc(db, "fundo", "2026"), novoFundo("dp1"));
+    lote.set(doc(db, "estatisticas", "publico"), { colaboradores: 25, atualizadoEm: serverTimestamp() }, { merge: true });
+    await assertSucceeds(lote.commit());
+  });
+
+  it("só a gestão grava e apaga, com schema e autoria", async () => {
+    for (const [u, p] of [["colabA", "colaborador"], ["dp1", "dp"]]) await seedUsuario(u, p);
+    const gravar = (op, d, id = "2026_colabA") => setDoc(doc(ctx(op).firestore(), "cotas", id), d);
+    await assertFails(gravar("colabA", cota("colabA", "colabA")));
+    await assertSucceeds(gravar("dp1", cota("dp1", "colabA")));
+    await assertFails(gravar("dp1", cota("dp1", "colabA"), "2026_outro"));
+    for (const extra of [{ base: -1 }, { perdas: 101 }, { recebido: -1 }, { final: 500 }, { nome: "x" }, { atualizadoPor: "outro" }]) {
+      await assertFails(gravar("dp1", cota("dp1", "colabA", extra)));
+    }
+    await assertFails(deleteDoc(doc(ctx("colabA").firestore(), "cotas", "2026_colabA")));
+    await assertSucceeds(deleteDoc(doc(ctx("dp1").firestore(), "cotas", "2026_colabA")));
+  });
+});
+
 describe("fundo/{ano}: validação", () => {
   it("DP publica o agregado do fundo (payload real de fundo-service.js)", async () => {
     await seedUsuario("dp1", "dp");

@@ -54,7 +54,7 @@ export async function carregar(db) {
   };
 }
 
-/** Lançamentos de todos agrupados por uid (o peso ajustado de cada um depende deles). */
+/** Lançamentos de todos agrupados por uid (a cota de cada um depende deles). */
 export async function carregarMapaDados(db) {
   const colecoes = ["faltas", "atrasos", "advertencias", "avaliacoes"];
   const snaps = await Promise.all(colecoes.map((c) => db.collection(c).get()));
@@ -77,7 +77,13 @@ export async function republicarAgregados(db, FieldValue, autor, contratos, usua
     .filter(Number.isFinite).sort((a, b) => a - b);
   const publicados = {};
   for (const ano of anos) {
-    const { fundo } = motor.montarAgregadosFundo(contratos, usuarios, ano, hojeISO, mapaDados);
+    const { fundo, cotas } = motor.montarAgregadosFundo(contratos, usuarios, ano, hojeISO, mapaDados);
+    if (ano === anoAtual) {
+      const gravadas = await db.collection("cotas").where("ano", "==", ano).get();
+      await Promise.all(gravadas.docs.filter((d) => !cotas[d.id]).map((d) => d.ref.delete()));
+      await Promise.all(Object.entries(cotas).map(([id, c]) => db.collection("cotas").doc(id)
+        .set({ ...c, atualizadoEm: FieldValue.serverTimestamp(), atualizadoPor: autor })));
+    }
     await db.collection("fundo").doc(String(ano)).set({
       ...fundo, atualizadoEm: FieldValue.serverTimestamp(), atualizadoPor: autor
     });

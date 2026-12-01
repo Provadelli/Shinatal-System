@@ -651,21 +651,22 @@ function montarAgregadosFundo(contratosEmpresariais = [], usuarios = [], anoExer
   const somaPesos = usuarios
     .filter((u) => verificarElegibilidade(u).elegivel)
     .reduce((soma, u) => soma + calcularPesoIndividual(u, anoExercicio), 0);
-  // Só com os lançamentos (faltas, atrasos, advertências, avaliações) dá para saber o peso ajustado.
-  const extra = mapaDados
-    ? { somaPesosAjustados: calcularDistribuicaoFundo(usuarios, mapaDados, saldoDisponivel, anoExercicio).somaPesosAjustados }
-    : {};
+  // Só com os lançamentos (faltas, atrasos, advertências, avaliações) dá para saber a cota de cada um.
+  const cotas = mapaDados
+    ? montarCotasPublicadas(calcularDistribuicaoFundo(usuarios, mapaDados, saldoDisponivel, anoExercicio), anoExercicio)
+    : null;
   const colaboradores = contratosEmpresariais.reduce(
     (soma, ce) => soma + calcularResumoContratoEmpresarial(ce, hojeISO).qtdAtual, 0
   );
   return {
     fundo: {
-      arrecadado, estornos, saldoDisponivel, somaPesos, ...extra,
+      arrecadado, estornos, saldoDisponivel, somaPesos,
       totalContratosAtivos: contratosEmpresariais.filter((c) => c.status === "ativo").length,
       totalContratosEncerrados: contratosEmpresariais.filter((c) => c.status === "encerrado").length
     },
     // Sem valor do Fundo: a direção o considera privado.
-    publico: { colaboradores }
+    publico: { colaboradores },
+    cotas
   };
 }
 
@@ -743,10 +744,16 @@ function calcularDescontoFaltas(cotaAntesDoDesconto, numeroFaltas) {
 /* Atrasos / pontualidade — Seção 8                                    */
 /* ------------------------------------------------------------------ */
 
+const ATRASOS_PARA_PONTO = 6;
+
+/** Pontos de um mês (Seção 8.2): 1 a partir de 6 atrasos, independentemente do excedente. */
+function pontosDoMes(quantidadeAtrasos) {
+  return quantidadeAtrasos >= ATRASOS_PARA_PONTO ? 1 : 0;
+}
+
 /**
- * Conta pontos de atraso no ano (Seção 8.2): cada bloco de 6 atrasos num mesmo MÊS vira 1 ponto —
- * 6 atrasos = 1 ponto, 12 = 2 pontos, 36 = 6 pontos, 72 = 12 pontos (teto, ver
- * calcularPercentualAtraso). Até 5 atrasos no mês não gera nenhum ponto. A quantidade de atrasos
+ * Conta pontos de atraso no ano (Seção 8.2): cada MÊS com 6 atrasos ou mais vale 1 ponto,
+ * qualquer que seja a quantidade acima disso; até 5 não gera ponto. A quantidade de atrasos
  * de cada mês é informada diretamente pelo DP (campo "mesAno" + "quantidadeAtrasos"), já
  * considerando quais atrasos contam (Seção 8.4) — o sistema não registra mais horários.
  * @returns {{pontos:number, porMes:Record<string, number>}}
@@ -758,8 +765,26 @@ function contarPontosAtraso(atrasos, anoExercicio) {
     if (ano !== anoExercicio) continue;
     porMes[a.mesAno] = (porMes[a.mesAno] || 0) + (Number(a.quantidadeAtrasos) || 0);
   }
-  const pontos = Object.values(porMes).reduce((soma, qtd) => soma + Math.floor(qtd / 6), 0);
+  const pontos = Object.values(porMes).reduce((soma, qtd) => soma + pontosDoMes(qtd), 0);
   return { pontos, porMes };
+}
+
+/**
+ * Simulador: acrescenta até `pontos` pontos, um por mês ainda sem ponto (o ano tem no máximo 12).
+ * Devolve uma lista nova; não altera a recebida.
+ */
+function adicionarPontosSimulados(atrasos, pontos, anoExercicio) {
+  const { porMes } = contarPontosAtraso(atrasos, anoExercicio);
+  const simulados = [...atrasos];
+  let faltam = pontos;
+  // Do fim do ano para trás: a punição simulada não apaga o bônus de datas passadas.
+  for (let m = MESES_ANO; m >= 1 && faltam > 0; m--) {
+    const mesAno = `${anoExercicio}-${String(m).padStart(2, "0")}`;
+    if (pontosDoMes(porMes[mesAno] || 0)) continue;
+    simulados.push({ mesAno, quantidadeAtrasos: ATRASOS_PARA_PONTO });
+    faltam--;
+  }
+  return simulados;
 }
 
 /** Cada ponto = 1% de desconto, teto de 12% (Seção 8.3). */
@@ -812,8 +837,9 @@ function calcularAvaliacao(avaliacoes, anoExercicio) {
 /* Bônus por excelência — Seção 10                                     */
 /* ------------------------------------------------------------------ */
 
-function calcularBonusExcelencia({ numeroFaltas, pontosAtraso, disciplinar }) {
-  const semOcorrencias = numeroFaltas === 0 && pontosAtraso === 0 && disciplinar.ocorrencias.length === 0;
+/** Some com qualquer punição, inclusive avaliação negativa (decisão da direção, 12/2026). */
+function calcularBonusExcelencia({ numeroFaltas, pontosAtraso, disciplinar, avaliacaoNegativa = false }) {
+  const semOcorrencias = !avaliacaoNegativa && numeroFaltas === 0 && pontosAtraso === 0 && disciplinar.ocorrencias.length === 0;
   return semOcorrencias ? 0.03 : 0;
 }
 
@@ -835,101 +861,139 @@ function limitarRedutoresADoisIndices(percentuais) {
 /* Pipeline completo por colaborador                                   */
 /* ------------------------------------------------------------------ */
 
+/** Último dia de 'aaaa-mm' como 'aaaa-mm-dd' (o atraso só tem mês: vale o fim dele). */
+function fimDoMes(mesAno) {
+  const [ano, mes] = mesAno.split("-").map(Number);
+  return `${mesAno}-${String(diasNoMes(ano, mes - 1)).padStart(2, "0")}`;
+}
+
+/** Divide centavos inteiros em n partes inteiras cuja soma é exata. */
+function dividirCentavos(total, n) {
+  return Array.from({ length: n }, (_, i) => Math.floor((total * (i + 1)) / n) - Math.floor((total * i) / n));
+}
+
 /**
+ * Punições de uma pessoa sobre a cota base, em centavos. Os percentuais incidem sobre a base (no
+ * máximo dois, Seção 16: o descartado volta com `aplicada: false` e valor zero); as faltas, sobre o
+ * que resta. Cada punição aplicada traz seus eventos datados, que são redistribuídos um a um.
+ * @returns {{punicoes: object[], primeiraPunicao: string|null}}
+ */
+function apurarPunicoes(baseCentavos, dados, resultado, anoExercicio) {
+  const { disciplinar, avaliacao, numeroFaltas, pontosAtraso } = resultado;
+  const doAno = (d) => String(d.data).slice(0, 4) === String(anoExercicio);
+  const faltas = dados.faltas.filter((f) => f.justificada === false && doAno(f)).map((f) => f.data).sort();
+  const { porMes } = contarPontosAtraso(dados.atrasos, anoExercicio);
+  const meses = Object.keys(porMes).filter((m) => pontosDoMes(porMes[m])).sort().map(fimDoMes);
+  const registroAvaliacao = dados.avaliacoes.find((a) => a.ano === anoExercicio && a.validadoRH);
+  const dataAvaliacao = dataHistoricoParaISO(registroAvaliacao?.criadoEm) || registroAvaliacao?.data || `${anoExercicio}-12-31`;
+  const ocorrencias = [...disciplinar.ocorrencias].sort((a, b) => (a.data < b.data ? -1 : 1));
+
+  const datas = [...faltas, ...meses, ...ocorrencias.map((o) => o.data)];
+  if (avaliacao.percentual < 0) datas.push(dataAvaliacao);
+  const primeiraPunicao = datas.sort()[0] || null;
+
+  if (disciplinar.perdaIntegral) {
+    const data = ocorrencias.find((o) => o.tipo === "suspensao3").data;
+    return {
+      primeiraPunicao,
+      punicoes: [{ tipo: "perda_integral", rotulo: "3ª suspensão (perda integral)", percentual: 1, centavos: baseCentavos, aplicada: true, eventos: [{ data, centavos: baseCentavos }] }]
+    };
+  }
+
+  const ROTULOS = { verbal: "Advertência verbal", escrita: "Advertência escrita", suspensao1: "Suspensão", suspensao2: "2ª suspensão" };
+  const maisGrave = ocorrencias.find((o) => TABELA_DISCIPLINAR[o.tipo] === disciplinar.percentual);
+  const redutores = [
+    { tipo: "atraso", rotulo: `Atraso (${pontosAtraso} ${pontosAtraso === 1 ? "ponto" : "pontos"})`, percentual: calcularPercentualAtraso(pontosAtraso), datas: meses },
+    { tipo: "disciplina", rotulo: ROTULOS[maisGrave?.tipo] || "Medida disciplinar", percentual: disciplinar.percentual, datas: maisGrave ? [maisGrave.data] : [] },
+    { tipo: "avaliacao", rotulo: "Avaliação de desempenho", percentual: Math.max(0, -avaliacao.percentual), datas: [dataAvaliacao] }
+  ].filter((p) => p.percentual > 0).sort((a, b) => b.percentual - a.percentual);
+  if (numeroFaltas > 0) {
+    redutores.push({
+      tipo: "faltas", rotulo: `${numeroFaltas} ${numeroFaltas === 1 ? "falta injustificada" : "faltas injustificadas"}`,
+      percentual: Math.min(1, numeroFaltas / 30), datas: faltas.slice(0, 30)
+    });
+  }
+
+  const nPercentuais = redutores.length - (numeroFaltas > 0 ? 1 : 0);
+  let acumulado = 0;
+  let subtotal = baseCentavos;
+  const punicoes = redutores.map(({ datas: datasPunicao, ...p }, i) => {
+    const ehFalta = p.tipo === "faltas";
+    const aplicada = ehFalta || nPercentuais <= 2 || i === 0 || i === nPercentuais - 1;
+    if (!aplicada) return { ...p, aplicada, centavos: 0, eventos: [] };
+    if (!ehFalta) acumulado += p.percentual;
+    const restante = baseCentavos * (1 - acumulado) * (ehFalta ? Math.max(0, 1 - numeroFaltas / 30) : 1);
+    const novo = Math.round(restante + 1e-7);
+    const centavos = subtotal - novo;
+    subtotal = novo;
+    const partes = dividirCentavos(centavos, datasPunicao.length);
+    return { ...p, aplicada, centavos, eventos: datasPunicao.map((data, j) => ({ data, centavos: partes[j] })) };
+  });
+  return { punicoes, primeiraPunicao };
+}
+
+/**
+ * Cota de uma pessoa: base do rateio − punições + parte recebida das punições dos outros.
+ * O recebido depende das punições alheias, que um colaborador não pode ler: vem da distribuição
+ * (gestão) ou do documento `cotas/{ano}_{uid}` (tela do próprio colaborador).
  * @param {object} usuario doc de `usuarios/{uid}`
  * @param {object} dados { faltas, atrasos, advertencias, avaliacoes } — já filtrados por uid
  * @param {number} saldoFundo saldo disponível do fundo no exercício
  * @param {number} somaPesos soma de calcularPesoIndividual() de todos os elegíveis
  * @param {number} anoExercicio
- * @param {number} [somaPesosAjustados] soma de `pesoAjustado` de todos os elegíveis (ver
- *   calcularDistribuicaoFundo). Com ela, a cota final é a fatia do fundo pelo peso ajustado e a
- *   soma das cotas de todos fecha com o saldo. Sem ela (documento do fundo ainda não
- *   republicado), a cota final é a calculada sem rateio.
+ * @param {{base:number, recebido:number}|null} [publicada]
  */
-function calcularCotaColaborador(usuario, dados, saldoFundo, somaPesos, anoExercicio, somaPesosAjustados = 0) {
+function calcularCotaColaborador(usuario, dados, saldoFundo, somaPesos, anoExercicio, publicada = null) {
   const elegibilidade = verificarElegibilidade(usuario);
   const resultado = {
     elegivel: elegibilidade.elegivel,
     motivoInelegibilidade: elegibilidade.motivo,
     pesoIndividual: 0,
     cotaBase: 0,
-    percentualRedutoresAplicados: 0,
-    descontoFaltas: 0,
     percentualAdicionais: 0,
+    percentualAvaliacaoPositiva: 0,
     numeroFaltas: 0,
     pontosAtraso: 0,
     disciplinar: { percentual: 0, perdaIntegral: false, ocorrencias: [] },
     avaliacao: { percentual: 0, conceito: null },
     bonusExcelencia: 0,
-    pesoAjustado: 0,
-    cotaCalculada: 0,
-    ajusteRateio: 0,
-    cotaFinal: 0,
-    detalhamento: []
+    punido: false,
+    primeiraPunicao: null,
+    punicoes: [],
+    totalPerdas: 0,
+    recebido: 0,
+    cotaFinal: 0
   };
+  if (!elegibilidade.elegivel || saldoFundo <= 0 || somaPesos <= 0) return resultado;
 
-  if (!elegibilidade.elegivel || saldoFundo <= 0 || somaPesos <= 0) {
-    return resultado;
-  }
+  // 1) Rateio normal (Seções 4 e 6), sem punição nem bônus
+  resultado.pesoIndividual = calcularPesoIndividual(usuario, anoExercicio);
+  resultado.cotaBase = publicada
+    ? publicada.base
+    : arredondarCentavos((resultado.pesoIndividual / somaPesos) * saldoFundo);
+  const baseCentavos = Math.round(resultado.cotaBase * 100);
 
-  // 1) Cota base proporcional (Seções 4 e 6)
-  const peso = calcularPesoIndividual(usuario, anoExercicio);
-  const cotaBase = (peso / somaPesos) * saldoFundo;
-  resultado.pesoIndividual = peso;
-  resultado.cotaBase = cotaBase;
+  // 2) Insumos
+  resultado.numeroFaltas = contarFaltasComDesconto(dados.faltas, anoExercicio);
+  resultado.pontosAtraso = contarPontosAtraso(dados.atrasos, anoExercicio).pontos;
+  resultado.disciplinar = calcularDisciplinar(dados.advertencias, anoExercicio);
+  resultado.avaliacao = calcularAvaliacao(dados.avaliacoes, anoExercicio);
+  resultado.bonusExcelencia = calcularBonusExcelencia({ ...resultado, avaliacaoNegativa: resultado.avaliacao.percentual < 0 });
+  resultado.percentualAvaliacaoPositiva = Math.max(0, resultado.avaliacao.percentual);
+  resultado.percentualAdicionais = resultado.bonusExcelencia + resultado.percentualAvaliacaoPositiva;
 
-  // 2) Insumos dos redutores/adicionais
-  const numeroFaltas = contarFaltasComDesconto(dados.faltas, anoExercicio);
-  const { pontos: pontosAtraso } = contarPontosAtraso(dados.atrasos, anoExercicio);
-  const disciplinar = calcularDisciplinar(dados.advertencias, anoExercicio);
-  const avaliacao = calcularAvaliacao(dados.avaliacoes, anoExercicio);
-  const bonus = calcularBonusExcelencia({ numeroFaltas, pontosAtraso, disciplinar });
+  // 3) Punições integrais sobre a base
+  const { punicoes, primeiraPunicao } = apurarPunicoes(baseCentavos, dados, resultado, anoExercicio);
+  const perdas = punicoes.reduce((soma, p) => soma + p.centavos, 0);
+  resultado.punicoes = punicoes.map(({ centavos, ...p }) => ({ ...p, valor: centavos / 100 }));
+  resultado.primeiraPunicao = primeiraPunicao;
+  resultado.punido = primeiraPunicao !== null;
+  resultado.totalPerdas = perdas / 100;
 
-  resultado.numeroFaltas = numeroFaltas;
-  resultado.pontosAtraso = pontosAtraso;
-  resultado.disciplinar = disciplinar;
-  resultado.avaliacao = avaliacao;
-  resultado.bonusExcelencia = bonus;
-
-  // Perda integral por 3ª suspensão (Seção 9)
-  if (disciplinar.perdaIntegral) {
-    resultado.cotaFinal = 0;
-    resultado.detalhamento.push("Perda integral: 3ª suspensão disciplinar (Seção 9).");
-    return resultado;
-  }
-
-  // 3) Redutores percentuais — no máximo 2 índices (Seção 16)
-  const percentualAtraso = calcularPercentualAtraso(pontosAtraso);
-  const percentualAvaliacaoNegativa = avaliacao.percentual < 0 ? Math.abs(avaliacao.percentual) : 0;
-  const percentualRedutores = limitarRedutoresADoisIndices([
-    percentualAtraso,
-    disciplinar.percentual,
-    percentualAvaliacaoNegativa
-  ]);
-  resultado.percentualRedutoresAplicados = percentualRedutores;
-  const cotaAposRedutores = cotaBase * (1 - percentualRedutores);
-
-  // 4) Desconto de faltas injustificadas (Seção 7) — aplicado após os redutores percentuais
-  const descontoFaltas = calcularDescontoFaltas(cotaAposRedutores, numeroFaltas);
-  resultado.descontoFaltas = descontoFaltas;
-  const cotaAposFaltas = Math.max(0, cotaAposRedutores - descontoFaltas);
-
-  // 5) Adicionais — bônus de excelência + avaliação positiva, acumuláveis (Seção 16)
-  const percentualAvaliacaoPositiva = avaliacao.percentual > 0 ? avaliacao.percentual : 0;
-  const percentualAdicionais = bonus + percentualAvaliacaoPositiva;
-  resultado.percentualAdicionais = percentualAdicionais;
-
-  const cotaCalculada = Math.max(0, cotaAposFaltas * (1 + percentualAdicionais));
-  resultado.cotaCalculada = cotaCalculada;
-
-  // 6) Rateio (Seções 2 e 6): o fundo é um valor fechado. Redutores, faltas e adicionais mudam o
-  // PESO de cada um; o saldo é dividido pelos pesos ajustados, então a soma das cotas é o saldo.
-  resultado.pesoAjustado = peso * (1 - percentualRedutores) * Math.max(0, 1 - numeroFaltas / 30) * (1 + percentualAdicionais);
-  resultado.cotaFinal = somaPesosAjustados > 0
-    ? arredondarCentavos((resultado.pesoAjustado / somaPesosAjustados) * saldoFundo)
-    : cotaCalculada;
-  resultado.ajusteRateio = resultado.cotaFinal - cotaCalculada;
-
+  // 4) Parte das punições dos outros (quem perdeu tudo não recebe)
+  const perdeuTudo = baseCentavos > 0 && perdas >= baseCentavos;
+  resultado.recebido = perdeuTudo ? 0 : publicada?.recebido || 0;
+  resultado.cotaFinal = (baseCentavos - perdas + Math.round(resultado.recebido * 100)) / 100;
   return resultado;
 }
 
@@ -938,57 +1002,103 @@ function arredondarCentavos(valor) {
   return Math.round((valor + Number.EPSILON) * 100) / 100;
 }
 
+/**
+ * Demonstrativo da cota: base − punições + recebido = cota final, no centavo.
+ * @returns {null|{base:number, punicoes:object[], recebido:number, bonusPerdido:boolean, final:number}} null sem cota
+ */
+function montarDemonstrativo(resultado) {
+  if (!resultado.elegivel || !(resultado.cotaBase > 0)) return null;
+  return {
+    base: resultado.cotaBase, punicoes: resultado.punicoes, recebido: resultado.recebido,
+    bonusPerdido: resultado.punido, final: resultado.cotaFinal
+  };
+}
+
+/** Reparte centavos inteiros na proporção dos valores (maiores restos; desempate pela chave). */
+function repartirCentavos(total, partes) {
+  const soma = partes.reduce((s, p) => s + p.valor, 0);
+  const saida = {};
+  if (!(soma > 0) || total <= 0) return saida;
+  const restos = [];
+  let sobra = total;
+  for (const { chave, valor } of partes) {
+    if (!(valor > 0)) continue;
+    const exato = (valor / soma) * total;
+    saida[chave] = Math.floor(exato + 1e-9);
+    sobra -= saida[chave];
+    restos.push({ chave, resto: exato - saida[chave] });
+  }
+  restos.sort((a, b) => b.resto - a.resto || (a.chave < b.chave ? -1 : 1));
+  for (let i = 0; sobra > 0; i = (i + 1) % restos.length, sobra--) saida[restos[i].chave] += 1;
+  return saida;
+}
+
 const DADOS_VAZIOS = Object.freeze({ faltas: [], atrasos: [], advertencias: [], avaliacoes: [] });
 
 /**
- * Distribuição completa do fundo entre os colaboradores (Seções 2, 6 e 16). A soma das cotas é
- * EXATAMENTE o saldo, em centavos: cada um recebe a fatia do seu peso ajustado; os centavos que o
- * arredondamento deixa sobrar vão, um a um, para quem teve a maior fração cortada (maiores
- * restos), com desempate pelo uid — o resultado não depende da ordem da lista.
+ * Distribuição completa do fundo entre os colaboradores (Seções 2, 6 e 16).
+ *  1. Rateio normal pelo peso (avos × jornada), sem punição nem bônus.
+ *  2. Cada punição aplicada é um evento datado, do mais antigo para o mais recente. A perda vai para
+ *     todos, menos para quem a causou, por peso × (1 + adicionais) NA DATA do evento: o bônus de 3%
+ *     conta para quem ainda não tinha punição (a do próprio dia já conta como punição); os +2% da
+ *     avaliação Excelente contam sempre. Quem perde toda a cota não recebe de nenhum evento.
+ * A soma das cotas é EXATAMENTE o saldo; só o evento sem ninguém para receber fica no fundo.
  * @param {object[]} usuarios docs de `usuarios` (com `uid`)
  * @param {Record<string, object>} mapaDados { [uid]: { faltas, atrasos, advertencias, avaliacoes } }
- * @returns {{porUid: Record<string, object>, somaPesos:number, somaPesosAjustados:number, totalDistribuido:number}}
+ * @returns {{porUid: Record<string, object>, somaPesos:number, eventos:object[], totalDistribuido:number, totalPerdido:number, totalRedistribuido:number}}
  */
 function calcularDistribuicaoFundo(usuarios = [], mapaDados = {}, saldoFundo = 0, anoExercicio) {
   const elegiveis = usuarios.filter((u) => verificarElegibilidade(u).elegivel);
-  const somaPesos = elegiveis.reduce((soma, u) => soma + calcularPesoIndividual(u, anoExercicio), 0);
-  const brutos = usuarios.map((u) => [u, calcularCotaColaborador(u, mapaDados[u.uid] || DADOS_VAZIOS, saldoFundo, somaPesos, anoExercicio)]);
-  const somaPesosAjustados = brutos.reduce((soma, [, r]) => soma + r.pesoAjustado, 0);
+  const pesos = Object.fromEntries(elegiveis.map((u) => [u.uid, calcularPesoIndividual(u, anoExercicio)]));
+  const somaPesos = Object.values(pesos).reduce((s, p) => s + p, 0);
+  const bases = repartirCentavos(Math.round(saldoFundo * 100), elegiveis.map((u) => ({ chave: u.uid, valor: pesos[u.uid] })));
+  const calcular = (u, recebido = 0) => calcularCotaColaborador(
+    u, mapaDados[u.uid] || DADOS_VAZIOS, saldoFundo, somaPesos, anoExercicio,
+    { base: (bases[u.uid] || 0) / 100, recebido }
+  );
 
-  const porUid = {};
-  const restos = [];
-  let distribuidoCentavos = 0;
-  for (const [u, bruto] of brutos) {
-    const exatoCentavos = somaPesosAjustados > 0 ? (bruto.pesoAjustado / somaPesosAjustados) * saldoFundo * 100 : 0;
-    const centavos = Math.floor(exatoCentavos + 1e-9);
-    distribuidoCentavos += centavos;
-    porUid[u.uid] = { ...bruto, cotaFinal: centavos };
-    if (bruto.pesoAjustado > 0) restos.push({ uid: u.uid, resto: exatoCentavos - centavos });
+  const porUid = Object.fromEntries(usuarios.map((u) => [u.uid, calcular(u)]));
+  const eventos = usuarios.flatMap((u) => porUid[u.uid].punicoes.flatMap((p) => p.eventos
+    .filter((e) => e.centavos > 0)
+    .map((e) => ({ uid: u.uid, tipo: p.tipo, rotulo: p.rotulo, data: e.data, valor: e.centavos / 100 }))))
+    .sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.uid < b.uid ? -1 : 1));
+
+  const recebedores = elegiveis.filter((u) => bases[u.uid] > 0 && porUid[u.uid].totalPerdas < porUid[u.uid].cotaBase);
+  const recebido = Object.fromEntries(recebedores.map((u) => [u.uid, 0]));
+  let perdidoCentavos = 0;
+  let redistribuidoCentavos = 0;
+  for (const evento of eventos) {
+    const centavos = Math.round(evento.valor * 100);
+    perdidoCentavos += centavos;
+    const quotas = recebedores.filter((u) => u.uid !== evento.uid).map((u) => {
+      const r = porUid[u.uid];
+      const bonus = !r.primeiraPunicao || r.primeiraPunicao > evento.data ? 0.03 : 0;
+      return { uid: u.uid, peso: pesos[u.uid] * (1 + bonus + r.percentualAvaliacaoPositiva) };
+    });
+    const soma = quotas.reduce((s, q) => s + q.peso, 0);
+    evento.redistribuido = soma > 0;
+    if (!evento.redistribuido) continue;
+    redistribuidoCentavos += centavos;
+    for (const q of quotas) recebido[q.uid] += (centavos * q.peso) / soma;
   }
-  let sobra = somaPesosAjustados > 0 ? Math.round(saldoFundo * 100) - distribuidoCentavos : 0;
-  restos.sort((a, b) => b.resto - a.resto || (a.uid < b.uid ? -1 : 1));
-  for (let i = 0; sobra > 0 && restos.length; i = (i + 1) % restos.length, sobra--) porUid[restos[i].uid].cotaFinal += 1;
+  const recebidoCentavos = repartirCentavos(redistribuidoCentavos, Object.entries(recebido).map(([chave, valor]) => ({ chave, valor })));
 
   let totalCentavos = 0;
-  for (const r of Object.values(porUid)) {
-    totalCentavos += r.cotaFinal;
-    r.cotaFinal /= 100;
-    r.ajusteRateio = r.cotaFinal - r.cotaCalculada;
+  for (const u of usuarios) {
+    if (recebidoCentavos[u.uid]) porUid[u.uid] = calcular(u, recebidoCentavos[u.uid] / 100);
+    totalCentavos += Math.round(porUid[u.uid].cotaFinal * 100);
   }
-  return { porUid, somaPesos, somaPesosAjustados, totalDistribuido: totalCentavos / 100 };
+  return {
+    porUid, somaPesos, eventos, totalDistribuido: totalCentavos / 100,
+    totalPerdido: perdidoCentavos / 100, totalRedistribuido: redistribuidoCentavos / 100
+  };
 }
 
-/**
- * Simulador ("e se eu tiver mais uma falta?"): mudar os dados de uma pessoa muda o peso ajustado
- * dela e, portanto, a soma de todos. Troca só a parcela dela na soma publicada e refaz as duas cotas.
- * @returns {{atual: object, simulado: object}}
- */
-function simularCotaColaborador(usuario, dadosAtuais, dadosSimulados, saldoFundo, somaPesos, anoExercicio, somaPesosAjustados = 0) {
-  const atual = calcularCotaColaborador(usuario, dadosAtuais, saldoFundo, somaPesos, anoExercicio, somaPesosAjustados);
-  const brutoSimulado = calcularCotaColaborador(usuario, dadosSimulados, saldoFundo, somaPesos, anoExercicio);
-  const somaSimulada = somaPesosAjustados > 0 ? somaPesosAjustados - atual.pesoAjustado + brutoSimulado.pesoAjustado : 0;
-  const simulado = calcularCotaColaborador(usuario, dadosSimulados, saldoFundo, somaPesos, anoExercicio, somaSimulada);
-  return { atual, simulado };
+/** Documentos `cotas/{ano}_{uid}`: só números da própria pessoa, nada sobre os outros. */
+function montarCotasPublicadas(distribuicao, anoExercicio) {
+  return Object.fromEntries(Object.entries(distribuicao.porUid).map(([uid, r]) => [`${anoExercicio}_${uid}`, {
+    uid, ano: anoExercicio, base: r.cotaBase, perdas: r.totalPerdas, recebido: r.recebido, final: r.cotaFinal
+  }]));
 }
 
 /**
@@ -1023,6 +1133,10 @@ export {
   contarFaltasComDesconto,
   calcularDescontoFaltas,
   contarPontosAtraso,
+  pontosDoMes,
+  adicionarPontosSimulados,
+  montarDemonstrativo,
+  montarCotasPublicadas,
   calcularPercentualAtraso,
   calcularDisciplinar,
   calcularAvaliacao,
@@ -1031,7 +1145,6 @@ export {
   calcularCotaColaborador,
   calcularCotaComContexto,
   calcularDistribuicaoFundo,
-  simularCotaColaborador,
   arredondarCentavos,
   normalizarCNPJ,
   formatarCNPJ,
