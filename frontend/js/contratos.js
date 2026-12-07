@@ -15,7 +15,7 @@ import {
   quantidadeDoRegistro, calcularMesReferenciaImplantacao, formatarMesReferencia,
   montarPausasAposTransicao, calcularContribuicaoNoAno, calcularVisaoSemestral, hojeISOLocal, partesISO, VERSAO_REGRA_CALCULO,
   detalharRegistroFuncionarios, faixaMesesContabilizados
-} from "./calculo-shinatal.js?v=v2-2026-12b";
+} from "./calculo-shinatal.js?v=v2-2026-12c";
 import { recalcularEPublicarFundo as publicarFundo } from "./fundo-service.js";
 import { buscarCNPJReceitaFederal } from "./cnpj-service.js";
 import { criarSolicitacao } from "./solicitacoes-service.js";

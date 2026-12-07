@@ -7,7 +7,7 @@ import { db } from "./firebase-init.js";
 import {
   collection, doc, getDoc, getDocs, query, where, writeBatch, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
-import { montarAgregadosFundo } from "./calculo-shinatal.js?v=v2-2026-12b";
+import { montarAgregadosFundo } from "./calculo-shinatal.js?v=v2-2026-12c";
 
 const COLECOES_LANCAMENTOS = ["faltas", "atrasos", "advertencias", "avaliacoes"];
 
@@ -112,4 +112,4 @@ async function recalcularEPublicarFundo({ usuarios, mapaDados, anoExercicio, atu
   return resultado;
 }
 
-export { carregarContratosEmpresariais, recalcularEPublicarFundo };
+export { carregarContratosEmpresariais, carregarUsuarios, carregarMapaDados, recalcularEPublicarFundo };

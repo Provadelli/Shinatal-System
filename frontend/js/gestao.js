@@ -12,7 +12,7 @@ import {
   calcularCotaColaborador, calcularFundo, calcularResumoContratoEmpresarial,
   calcularDistribuicaoFundo,
   calcularContribuicaoNoAno, contarPontosAtraso, adicionarPontosSimulados, hojeISOLocal
-} from "./calculo-shinatal.js?v=v2-2026-12b";
+} from "./calculo-shinatal.js?v=v2-2026-12c";
 import { recalcularEPublicarFundo as publicarFundo } from "./fundo-service.js";
 import { renderizarPerfilDetalhado, ROTULOS_CONCEITO } from "./perfil-view.js";
 import { sincronizarDiretorio, removerDoDiretorio } from "./diretorio-service.js";
@@ -137,33 +137,27 @@ function renderTudo() {
 
 }
 
-function textoDestino(perdido, redistribuido) {
-  if (redistribuido <= 0) return "fica no fundo: não há quem receba";
-  const retido = Math.round((perdido - redistribuido) * 100) / 100;
-  return retido > 0 ? `${formatarMoeda(redistribuido)} redistribuído e ${formatarMoeda(retido)} fica no fundo` : "redistribuído";
-}
-
 function renderFundoCard() {
   const el = document.getElementById("fundo-saldo");
   el.classList.remove("skeleton", "w-40", "h-9");
   rolarValor(el, formatarMoeda(state.fundo.saldoDisponivel));
   const ativos = state.contratosEmpresariais.filter((c) => c.status === "ativo").length;
   const distribuido = formatarMoeda(state.distribuicao.totalDistribuido);
-  const { totalPerdido, totalRedistribuido } = state.distribuicao;
+  const { totalPerdido } = state.distribuicao;
   const perdido = totalPerdido > 0
-    ? ` · Perdido por punições: ${formatarMoeda(totalPerdido)} (${textoDestino(totalPerdido, totalRedistribuido)})`
+    ? ` · Recolhido ao subfundo (punições e desligamentos): ${formatarMoeda(totalPerdido)}`
     : "";
   document.getElementById("fundo-detalhe").textContent = `${ativos} ${ativos === 1 ? "contrato ativo" : "contratos ativos"} · Exercício ${ANO_EXERCICIO} · Soma das cotas: ${distribuido}${perdido}`;
   renderEventosPunicao();
 }
 
-/** Linha do tempo das punições: cada perda vai para quem ainda não tinha punição na data. */
+/** Linha do tempo das punições e desligamentos: cada perda vai para o subfundo. */
 function renderEventosPunicao() {
   const { eventos } = state.distribuicao;
   document.getElementById("fundo-eventos").classList.toggle("hidden", !eventos.length);
   document.getElementById("fundo-eventos-lista").innerHTML = eventos.map((e) => {
     const nome = state.usuarios.find((u) => u.uid === e.uid)?.nome || "—";
-    return `<li class="flex justify-between gap-3"><span>${formatarData(e.data)} · ${escaparHTML(nome)} · ${escaparHTML(e.rotulo)}</span><span class="shrink-0">-${formatarMoeda(e.valor)}${e.redistribuido ? "" : " (fica no fundo)"}</span></li>`;
+    return `<li class="flex justify-between gap-3"><span>${formatarData(e.data)} · ${escaparHTML(nome)} · ${escaparHTML(e.rotulo)}</span><span class="shrink-0">-${formatarMoeda(e.valor)}</span></li>`;
   }).join("");
 }
 
@@ -275,7 +269,7 @@ function participacaoNoFundo(resultado) {
 }
 
 function tituloParticipacao(resultado) {
-  return `Peso bruto: ${resultado.pesoIndividual.toFixed(3)} de ${state.fundo.somaPesos.toFixed(3)} · ${!resultado.elegivel ? "inelegível" : resultado.punido ? "com punição: não recebe redistribuição a partir da data da primeira" : "com bônus de 3% no peso da redistribuição"}`;
+  return `Peso bruto: ${resultado.pesoIndividual.toFixed(3)} de ${state.fundo.somaPesos.toFixed(3)} · ${!resultado.elegivel ? "inelegível" : resultado.punido ? "com punição: sem bônus de boa conduta" : "com direito ao bônus de boa conduta"}`;
 }
 
 function patchDiretorio() {

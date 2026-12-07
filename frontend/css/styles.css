@@ -3453,3 +3453,31 @@ th[aria-sort="descending"] .ordenar-seta::before { content: "↓"; opacity: 1; }
 @keyframes cota-luz { to { transform: translateX(100%); } }
 html.movimento-pausado .cartao-cota::after { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .cartao-cota::after { display: none; } }
+
+/* ---------- Subfundo dos bônus (gestão) ---------- */
+.sf-informativo { margin-bottom: 1.5rem; border-left: 3px solid var(--shinatal-gold); }
+.sf-info-lista { margin-top: 0.75rem; display: grid; gap: 0.5rem; padding-left: 1.1rem; list-style: disc; color: var(--shinatal-ink); line-height: 1.55; }
+.sf-resumo-secao { margin-bottom: 1.5rem; }
+.sf-resumo { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.sf-metrica { background: var(--shinatal-surface); border: 1px solid var(--shinatal-borda); border-radius: var(--raio-painel); padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.sf-metrica dt { font-size: 0.8125rem; font-weight: 600; color: var(--shinatal-ink-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.sf-metrica dd { font-size: clamp(1.35rem, 2.4vw, 1.75rem); font-weight: 600; color: var(--shinatal-ink); font-variant-numeric: tabular-nums; }
+.sf-metrica p { font-size: 0.8125rem; color: var(--shinatal-ink-muted); line-height: 1.4; }
+.sf-metrica--falta { background: #F7E6E8; border-color: #EDCDD1; }
+.sf-metrica--falta dd, .sf-metrica--falta dt { color: #6E2430; }
+.sf-metrica--sobra { background: #E7F0EA; border-color: #CFE0D5; }
+.sf-metrica--sobra dd, .sf-metrica--sobra dt { color: #1F5A43; }
+.sf-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sf-situacoes { display: grid; gap: 0.35rem; }
+.sf-situacoes li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.sf-acoes { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: flex-end; }
+.sf-duas-colunas { display: grid; gap: 1.5rem; margin-top: 1.5rem; }
+@media (min-width: 1024px) { .sf-duas-colunas { grid-template-columns: 3fr 2fr; } }
+.sf-perc fieldset { display: grid; grid-template-columns: 1fr 7rem; gap: 0.6rem 1rem; align-items: center; margin: 1rem 0 0.5rem; border: 0; padding: 0; }
+.sf-perc .label-shinatal { margin: 0; }
+.sf-erro { min-height: 1.25rem; font-size: 0.875rem; color: #6E2430; }
+.sf-dialogo { width: min(28rem, calc(100vw - 2rem)); border: 1px solid var(--shinatal-borda); border-radius: var(--raio-painel); padding: 1.5rem; background: var(--shinatal-surface); color: var(--shinatal-ink); }
+.sf-dialogo::backdrop { background: rgba(16, 20, 18, 0.45); }
+.sf-dialogo form { display: grid; gap: 0.75rem; }
+.sf-dialogo-botoes { display: flex; justify-content: flex-end; gap: 0.5rem; }
+@media (max-width: 767px) { .tabela-empilhada td.sf-num { text-align: right; } }
