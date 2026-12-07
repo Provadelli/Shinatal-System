@@ -835,7 +835,10 @@ document.getElementById("form-novo-colaborador").addEventListener("submit", asyn
   const email = document.getElementById("nc-email").value.trim().toLowerCase();
   const dataAdmissao = document.getElementById("nc-admissao").value;
 
-  if (!email.endsWith("@shinerio.com")) return mostrarToast("Use um e-mail @shinerio.com.", "erro");
+  // A gestão pode convidar com e-mail de qualquer provedor (ex.: hotmail.com) — só o
+  // autocadastro (a própria pessoa criando a conta, pagina-cadastro.js) exige @shinerio.com.
+  // O formato é o mesmo exigido pelo <input type="email">; a regra do servidor confere de novo.
+  if (!/^[^@ ]+@[^@ ]+[.][^@ ]+$/.test(email)) return mostrarToast("Digite um e-mail válido.", "erro");
 
   const appSecundario = initializeApp(firebaseConfig, `operador-${Date.now()}`);
   ativarAppCheck(appSecundario);
