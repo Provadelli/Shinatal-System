@@ -15,10 +15,12 @@
  *   • bônus: percentual da cota base. "Sem punição" (o antigo adicional de 3%) e um percentual por
  *     conceito da avaliação de desempenho, definidos pelo Presidente; campo vazio não gera bônus;
  *   • a pagar = previsto + confirmado; o bônus para de acompanhar o cálculo ao ser confirmado;
- *   • o que falta é completado pela empresa; o destino da sobra ainda não foi decidido.
+ *   • punição até o fechamento (15/12) derruba o bônus, mesmo confirmado; só o pago fica (com aviso);
+ *   • desligado no ano: a parte dele inteira vai para o subfundo;
+ *   • o que falta é completado pela empresa; a sobra permanece no subfundo.
  */
 
-export const TIPOS_PUNICAO = ["faltas", "atraso", "disciplina", "avaliacao", "perda_integral"];
+export const TIPOS_PUNICAO = ["faltas", "atraso", "disciplina", "avaliacao", "perda_integral", "desligamento"];
 export const TIPOS_BONUS = ["excelencia", "avaliacao"];
 export const CONCEITOS = ["excelente", "bom", "regular", "insatisfatorio"];
 export const STATUS_BONUS = ["previsto", "confirmado", "pago", "cancelado"];
@@ -198,8 +200,13 @@ export function planejarBonus(gravados = {}, calculados = {}) {
       ops.push({ id, versao: 1, dados: { ...escolher(c, CAMPOS_BONUS), status: "previsto", cancelamento: null, ajusteManual: false, justificativa: "", acao: "sincronizacao" } });
       continue;
     }
-    if (bonusCongelado(g)) continue;
     const proximo = (dados) => ops.push({ id, versao: (g.versao || 0) + 1, dados });
+    // Perdeu o direito (punição ou desligamento antes do pagamento): cai mesmo se já confirmado.
+    if (!c && (g.status === "previsto" || g.status === "confirmado")) {
+      proximo({ ...escolher(g, CAMPOS_BONUS), status: "cancelado", cancelamento: "automatico", ajusteManual: false, justificativa: "", acao: "sincronizacao" });
+      continue;
+    }
+    if (bonusCongelado(g)) continue;
     if (c) {
       const mudou = g.status !== "previsto" || g.valorCentavos !== c.valorCentavos || g.baseCentavos !== c.baseCentavos
         || g.percentual !== c.percentual || (g.conceito ?? null) !== (c.conceito ?? null);

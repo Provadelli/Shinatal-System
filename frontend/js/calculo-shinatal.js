@@ -649,7 +649,7 @@ function calcularVisaoSemestral(contratosEmpresariais = [], anoExercicio, hojeIS
 function montarAgregadosFundo(contratosEmpresariais = [], usuarios = [], anoExercicio, hojeISO, mapaDados = null) {
   const { arrecadado, estornos, saldoDisponivel } = calcularFundo(contratosEmpresariais, anoExercicio, hojeISO);
   const somaPesos = usuarios
-    .filter((u) => verificarElegibilidade(u).elegivel)
+    .filter((u) => participaDoRateio(u, anoExercicio))
     .reduce((soma, u) => soma + calcularPesoIndividual(u, anoExercicio), 0);
   // Só com os lançamentos (faltas, atrasos, advertências, avaliações) dá para saber a cota de cada um.
   const cotas = mapaDados
@@ -949,6 +949,7 @@ function apurarPunicoes(baseCentavos, dados, resultado, anoExercicio) {
  */
 function calcularCotaColaborador(usuario, dados, saldoFundo, somaPesos, anoExercicio, publicada = null) {
   const elegibilidade = verificarElegibilidade(usuario);
+  dados = aplicarFechamento(dados || {}, anoExercicio);
   const resultado = {
     elegivel: elegibilidade.elegivel,
     motivoInelegibilidade: elegibilidade.motivo,
@@ -992,6 +993,42 @@ function calcularCotaColaborador(usuario, dados, saldoFundo, somaPesos, anoExerc
   resultado.totalPerdas = perdas / 100;
   resultado.cotaFinal = (baseCentavos - perdas) / 100;
   return resultado;
+}
+
+/* ------------------------------------------------------------------ */
+/* Fechamento geral e desligados (decisão da direção, 12/2026)         */
+/* ------------------------------------------------------------------ */
+
+/** Dia do pagamento e fechamento geral: nada lançado depois desta data desconta no exercício. */
+function dataFechamento(anoExercicio) {
+  return `${anoExercicio}-12-15`;
+}
+
+/** Lançamentos do exercício até o fechamento geral (o que vier depois conta só no ano seguinte). */
+function aplicarFechamento(dados, anoExercicio) {
+  const limite = dataFechamento(anoExercicio);
+  const ate = (d) => !d || String(d) <= limite;
+  return {
+    faltas: (dados.faltas || []).filter((x) => ate(x.data)),
+    atrasos: (dados.atrasos || []).filter((x) => ate(`${x.mesAno}-01`)),
+    advertencias: (dados.advertencias || []).filter((x) => ate(x.data)),
+    avaliacoes: dados.avaliacoes || []
+  };
+}
+
+/**
+ * Desligado no exercício (demissão, aviso prévio, abandono ou fraude): ainda entra no rateio, mas a
+ * parte dele inteira vai para o subfundo, em vez de ser dividida entre os colegas. Quem saiu em ano
+ * anterior não participa. O Presidente nunca participa.
+ */
+function ehDesligadoNoExercicio(usuario, anoExercicio) {
+  if (usuario.role === "presidente" || verificarElegibilidade(usuario).elegivel) return false;
+  const saida = usuario.dataDesligamento;
+  return !saida || Number(String(saida).slice(0, 4)) >= anoExercicio;
+}
+
+function participaDoRateio(usuario, anoExercicio) {
+  return verificarElegibilidade(usuario).elegivel || ehDesligadoNoExercicio(usuario, anoExercicio);
 }
 
 /** Arredonda para centavos (meio para cima), sem o erro de ponto flutuante de 1.005 etc. */
@@ -1041,14 +1078,24 @@ const DADOS_VAZIOS = Object.freeze({ faltas: [], atrasos: [], advertencias: [], 
  * @returns {{porUid: Record<string, object>, somaPesos:number, eventos:object[], totalDistribuido:number, totalPerdido:number}}
  */
 function calcularDistribuicaoFundo(usuarios = [], mapaDados = {}, saldoFundo = 0, anoExercicio) {
-  const elegiveis = usuarios.filter((u) => verificarElegibilidade(u).elegivel);
-  const pesos = Object.fromEntries(elegiveis.map((u) => [u.uid, calcularPesoIndividual(u, anoExercicio)]));
+  const participantes = usuarios.filter((u) => participaDoRateio(u, anoExercicio));
+  const pesos = Object.fromEntries(participantes.map((u) => [u.uid, calcularPesoIndividual(u, anoExercicio)]));
   const somaPesos = Object.values(pesos).reduce((s, p) => s + p, 0);
-  const bases = repartirCentavos(Math.round(saldoFundo * 100), elegiveis.map((u) => ({ chave: u.uid, valor: pesos[u.uid] })));
+  const bases = repartirCentavos(Math.round(saldoFundo * 100), participantes.map((u) => ({ chave: u.uid, valor: pesos[u.uid] })));
 
-  const porUid = Object.fromEntries(usuarios.map((u) => [u.uid, calcularCotaColaborador(
-    u, mapaDados[u.uid] || DADOS_VAZIOS, saldoFundo, somaPesos, anoExercicio, { base: (bases[u.uid] || 0) / 100 }
-  )]));
+  const porUid = Object.fromEntries(usuarios.map((u) => {
+    const r = calcularCotaColaborador(u, mapaDados[u.uid] || DADOS_VAZIOS, saldoFundo, somaPesos, anoExercicio, { base: (bases[u.uid] || 0) / 100 });
+    const baseDesligado = ehDesligadoNoExercicio(u, anoExercicio) ? bases[u.uid] || 0 : 0;
+    if (baseDesligado > 0) {
+      const data = u.dataDesligamento && String(u.dataDesligamento) <= dataFechamento(anoExercicio) ? u.dataDesligamento : dataFechamento(anoExercicio);
+      Object.assign(r, {
+        pesoIndividual: pesos[u.uid], cotaBase: baseDesligado / 100, totalPerdas: baseDesligado / 100, cotaFinal: 0,
+        punido: true, primeiraPunicao: data, desligado: true,
+        punicoes: [{ tipo: "desligamento", rotulo: r.motivoInelegibilidade || "Desligamento", percentual: 1, valor: baseDesligado / 100, aplicada: true, eventos: [{ data, centavos: baseDesligado }] }]
+      });
+    }
+    return [u.uid, r];
+  }));
   const eventos = usuarios.flatMap((u) => porUid[u.uid].punicoes.flatMap((p) => p.eventos
     .filter((e) => e.centavos > 0)
     .map((e) => ({ uid: u.uid, tipo: p.tipo, rotulo: p.rotulo, data: e.data, valor: e.centavos / 100 }))))
@@ -1115,6 +1162,9 @@ export {
   calcularCotaColaborador,
   calcularCotaComContexto,
   calcularDistribuicaoFundo,
+  dataFechamento,
+  aplicarFechamento,
+  ehDesligadoNoExercicio,
   arredondarCentavos,
   normalizarCNPJ,
   formatarCNPJ,

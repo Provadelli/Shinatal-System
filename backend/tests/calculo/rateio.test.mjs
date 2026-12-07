@@ -105,12 +105,29 @@ test("bônus de 3% sem punição fica só como direito (pago pelo subfundo), sem
   assert.equal(negativa.porUid.a.bonusExcelencia, 0);
 });
 
-test("inelegível e Presidente não têm cota nem punição registrada", () => {
-  const us = [pessoa("a"), pessoa("pres", { role: "presidente" }), pessoa("dem", { status: "demitido" })];
+test("Presidente não participa; desligado no ano entra no rateio e perde tudo para o subfundo (12/2026)", () => {
+  const us = [pessoa("a"), pessoa("pres", { role: "presidente" }), pessoa("dem", { status: "demitido", dataDesligamento: "2026-06-30" })];
   const d = calcularDistribuicaoFundo(us, { dem: com({ advertencias: [adv("verbal")] }) }, 500, ANO);
-  assert.deepEqual(["pres", "dem"].map((u) => d.porUid[u].cotaFinal), [0, 0]);
+  assert.equal(d.porUid.pres.cotaFinal, 0);
+  assert.equal(d.porUid.dem.cotaFinal, 0);
+  assert.equal(d.porUid.a.cotaFinal, 250, "a parte do desligado não vai para o colega");
+  assert.equal(d.totalPerdido, 250);
+  assert.deepEqual(d.eventos.map((e) => [e.uid, e.tipo, e.data, e.valor]), [["dem", "desligamento", "2026-06-30", 250]]);
+});
+
+test("desligado em ano anterior não participa", () => {
+  const d = calcularDistribuicaoFundo([pessoa("a"), pessoa("velho", { status: "demitido", dataDesligamento: "2025-03-01" })], {}, 500, ANO);
   assert.equal(d.porUid.a.cotaFinal, 500);
-  assert.deepEqual(d.eventos, []);
+  assert.equal(d.totalPerdido, 0);
+});
+
+test("fechamento geral em 15/12: lançamento posterior não desconta no exercício", () => {
+  const us = [pessoa("a"), pessoa("b")];
+  const dentro = calcularDistribuicaoFundo(us, { a: com({ faltas: [{ data: "2026-12-15", justificada: false }] }) }, 600, ANO);
+  const depois = calcularDistribuicaoFundo(us, { a: com({ faltas: [{ data: "2026-12-16", justificada: false }] }) }, 600, ANO);
+  assert.equal(dentro.porUid.a.cotaFinal, 290);
+  assert.equal(depois.porUid.a.cotaFinal, 300);
+  assert.equal(depois.porUid.a.bonusExcelencia, 0.03, "sem punição até o fechamento, mantém o direito ao bônus");
 });
 
 test("a ordem da lista não muda o resultado", () => {
