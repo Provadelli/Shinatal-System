@@ -10,7 +10,7 @@ import { calcularFundo, calcularDistribuicaoFundo, dataFechamento } from "../cal
 import {
   calcularTotaisSubfundo, acoesPermitidas, divergenciaBonus, podeEditarPercentuais, validarPercentuais,
   lerValorEmReais, EXIGE_JUSTIFICATIVA, CHAVES_PERCENTUAIS
-} from "../subfundo-calculo.js?v=2026-12-07b";
+} from "../subfundo-calculo.js?v=2026-12-07c";
 import { sincronizarSubfundo, executarAcaoBonus, salvarPercentuais } from "../subfundo-service.js";
 
 const perfil = await exigirAutenticacao(["admin", "presidente"]);

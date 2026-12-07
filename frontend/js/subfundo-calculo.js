@@ -130,7 +130,8 @@ export function calcularPunicoesSubfundo(distribuicao, mapaDados, ano) {
 /**
  * Bônus que o subfundo deveria registrar. Só para quem tem cota (elegível e base acima de zero).
  *   • excelencia: quem não teve nenhuma punição no ano (a mesma condição do antigo adicional de 3%);
- *   • avaliacao: quem tem avaliação de desempenho com o "ok" do Presidente e percentual definido para o conceito.
+ *   • avaliacao: quem tem avaliação de desempenho com o "ok" do Presidente e percentual definido para o conceito,
+ *     desde que não tenha punição no ano (decisão da direção em 07/12/2026: punido perde os dois bônus).
  * @returns {Record<string, object>} id → { ano, uid, tipo, conceito, baseCentavos, percentual, valorCentavos }
  */
 export function calcularBonusSubfundo(distribuicao, ano, percentuais) {
@@ -144,7 +145,7 @@ export function calcularBonusSubfundo(distribuicao, ano, percentuais) {
     });
     if (r.bonusExcelencia > 0 && p.semPunicao > 0) saida[idBonus(ano, uid, "excelencia")] = novo("excelencia", null, p.semPunicao);
     const conceito = r.avaliacao?.conceito;
-    if (conceito && p[conceito] > 0) saida[idBonus(ano, uid, "avaliacao")] = novo("avaliacao", conceito, p[conceito]);
+    if (conceito && !r.punido && p[conceito] > 0) saida[idBonus(ano, uid, "avaliacao")] = novo("avaliacao", conceito, p[conceito]);
   }
   return saida;
 }

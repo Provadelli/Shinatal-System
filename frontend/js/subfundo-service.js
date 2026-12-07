@@ -11,7 +11,7 @@ import {
 import {
   calcularPunicoesSubfundo, calcularBonusSubfundo, planejarPunicoes, planejarBonus,
   normalizarPercentuais, aplicarAcaoBonus
-} from "./subfundo-calculo.js?v=2026-12-07b";
+} from "./subfundo-calculo.js?v=2026-12-07c";
 
 const PUNICOES = "subfundoPunicoes";
 const BONUS = "subfundoBonus";
