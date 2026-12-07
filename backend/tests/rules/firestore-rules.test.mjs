@@ -2110,3 +2110,83 @@ describe("LGPD: aceite dos termos (aceiteTermos)", () => {
     await assertSucceeds(setDoc(doc(db, "usuarios", "colabP"), { ...perfil, aceiteTermos: aceite }));
   });
 });
+
+/* ------------------------------------------------------------------ */
+/* Subfundo das punições (12/2026)                                     */
+/* ------------------------------------------------------------------ */
+describe("subfundo: só Admin e Presidente, com histórico imutável", () => {
+  const ANO = 2026;
+  const idB = (uid) => `${ANO}_${uid}_excelencia`;
+  const bonus = (uid, extra = {}) => ({
+    ano: ANO, uid, tipo: "excelencia", conceito: null, baseCentavos: 100000, percentual: 3, valorCentavos: 3000,
+    status: "previsto", cancelamento: null, ajusteManual: false, justificativa: "", acao: "sincronizacao", versao: 1, ...extra
+  });
+  /** Grava o documento e a cópia da versão no mesmo lote, como subfundo-service.js. */
+  function gravar(db, colecao, id, dados, quem) {
+    const lote = writeBatch(db);
+    const comAutoria = { ...dados, atualizadoPor: quem, atualizadoEm: serverTimestamp() };
+    lote.set(doc(db, colecao, id), comAutoria);
+    lote.set(doc(db, colecao, id, "versoes", String(dados.versao)), comAutoria);
+    return lote.commit();
+  }
+
+  beforeEach(async () => {
+    await seedUsuario("adm", "admin");
+    await seedUsuario("pres", "presidente");
+    await seedUsuario("rh1", "rh");
+    await seedUsuario("dp1", "dp");
+    await seedUsuario("col", "colaborador");
+  });
+
+  it("Admin sincroniza um bônus novo com a versão no mesmo lote", async () => {
+    await assertSucceeds(gravar(ctx("adm").firestore(), "subfundoBonus", idB("col"), bonus("col"), "adm"));
+  });
+
+  it("sem a cópia da versão, a gravação é recusada", async () => {
+    const db = ctx("adm").firestore();
+    await assertFails(setDoc(doc(db, "subfundoBonus", idB("col")), { ...bonus("col"), atualizadoPor: "adm", atualizadoEm: serverTimestamp() }));
+  });
+
+  it("colaborador, DP e RH não leem nem gravam o subfundo", async () => {
+    await semRegras((db) => setDoc(doc(db, "subfundoBonus", idB("col")), bonus("col")));
+    for (const uid of ["col", "dp1", "rh1"]) {
+      const db = ctx(uid).firestore();
+      await assertFails(getDoc(doc(db, "subfundoBonus", idB("col"))));
+      await assertFails(gravar(db, "subfundoBonus", idB("rh1"), bonus("rh1"), uid));
+    }
+  });
+
+  it("versão pulada, apagar e editar o histórico são recusados", async () => {
+    const db = ctx("pres").firestore();
+    await assertSucceeds(gravar(db, "subfundoBonus", idB("col"), bonus("col"), "pres"));
+    await assertFails(gravar(db, "subfundoBonus", idB("col"), bonus("col", { versao: 3, acao: "confirmar", status: "confirmado" }), "pres"));
+    await assertFails(deleteDoc(doc(db, "subfundoBonus", idB("col"))));
+    await assertFails(updateDoc(doc(db, "subfundoBonus", idB("col"), "versoes", "1"), { valorCentavos: 1 }));
+  });
+
+  it("Administrador não confirma o próprio bônus; o Presidente confirma", async () => {
+    await semRegras((db) => setDoc(doc(db, "subfundoBonus", idB("adm")), bonus("adm")));
+    const proximo = bonus("adm", { versao: 2, acao: "confirmar", status: "confirmado" });
+    await assertFails(gravar(ctx("adm").firestore(), "subfundoBonus", idB("adm"), proximo, "adm"));
+    await assertSucceeds(gravar(ctx("pres").firestore(), "subfundoBonus", idB("adm"), proximo, "pres"));
+  });
+
+  it("transição inválida (previsto direto para pago) e cancelar sem justificativa são recusados", async () => {
+    await semRegras((db) => setDoc(doc(db, "subfundoBonus", idB("col")), bonus("col")));
+    const db = ctx("pres").firestore();
+    await assertFails(gravar(db, "subfundoBonus", idB("col"), bonus("col", { versao: 2, acao: "pagar", status: "pago" }), "pres"));
+    await assertFails(gravar(db, "subfundoBonus", idB("col"), bonus("col", { versao: 2, acao: "cancelar", status: "cancelado", cancelamento: "manual" }), "pres"));
+  });
+
+  it("punição de desligamento sincronizada pelo Admin", async () => {
+    const id = `${ANO}_col_desligamento_2026-06-30`;
+    const p = { ano: ANO, uid: "col", data: "2026-06-30", tipo: "desligamento", motivo: "Desligamento", valorCentavos: 50000, status: "ativo", origemPor: null, acao: "sincronizacao", versao: 1 };
+    await assertSucceeds(gravar(ctx("adm").firestore(), "subfundoPunicoes", id, p, "adm"));
+  });
+
+  it("percentuais: só o Presidente define", async () => {
+    const dados = { semPunicao: 3, excelente: 5, bom: null, regular: null, insatisfatorio: null };
+    await assertFails(setDoc(doc(ctx("adm").firestore(), "configuracoes", "bonusSubfundo"), { ...dados, atualizadoPor: "adm", atualizadoEm: serverTimestamp() }));
+    await assertSucceeds(setDoc(doc(ctx("pres").firestore(), "configuracoes", "bonusSubfundo"), { ...dados, atualizadoPor: "pres", atualizadoEm: serverTimestamp() }));
+  });
+});
