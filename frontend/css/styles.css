@@ -3461,12 +3461,13 @@ html.movimento-pausado .cartao-cota::after { animation: none !important; }
 .sf-resumo { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
 .sf-metrica { background: var(--shinatal-surface); border: 1px solid var(--shinatal-borda); border-radius: var(--raio-painel); padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.3rem; }
 .sf-metrica dt { font-size: 0.8125rem; font-weight: 600; color: var(--shinatal-ink-muted); text-transform: uppercase; letter-spacing: 0.06em; }
-.sf-metrica dd { font-size: clamp(1.35rem, 2.4vw, 1.75rem); font-weight: 600; color: var(--shinatal-ink); font-variant-numeric: tabular-nums; }
-.sf-metrica p { font-size: 0.8125rem; color: var(--shinatal-ink-muted); line-height: 1.4; }
+.sf-metrica dd { display: flex; flex-direction: column; gap: 0.3rem; }
+.sf-metrica .sf-valor { font-size: clamp(1.35rem, 2.4vw, 1.75rem); font-weight: 600; color: var(--shinatal-ink); font-variant-numeric: tabular-nums; }
+.sf-metrica .sf-nota { font-size: 0.8125rem; color: var(--shinatal-ink-muted); line-height: 1.4; }
 .sf-metrica--falta { background: #F7E6E8; border-color: #EDCDD1; }
-.sf-metrica--falta dd, .sf-metrica--falta dt { color: #6E2430; }
+.sf-metrica--falta .sf-valor, .sf-metrica--falta dt { color: #6E2430; }
 .sf-metrica--sobra { background: #E7F0EA; border-color: #CFE0D5; }
-.sf-metrica--sobra dd, .sf-metrica--sobra dt { color: #1F5A43; }
+.sf-metrica--sobra .sf-valor, .sf-metrica--sobra dt { color: #1F5A43; }
 .sf-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sf-situacoes { display: grid; gap: 0.35rem; }
 .sf-situacoes li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
@@ -3480,4 +3481,13 @@ html.movimento-pausado .cartao-cota::after { animation: none !important; }
 .sf-dialogo::backdrop { background: rgba(16, 20, 18, 0.45); }
 .sf-dialogo form { display: grid; gap: 0.75rem; }
 .sf-dialogo-botoes { display: flex; justify-content: flex-end; gap: 0.5rem; }
-@media (max-width: 767px) { .tabela-empilhada td.sf-num { text-align: right; } }
+@media (max-width: 767px) {
+  .tabela-empilhada td.sf-num { text-align: right; }
+  /* Cartões do subfundo: a tabela não pode passar da tela; botões e situações quebram linha. */
+  .sf-tabela, .sf-tabela tbody { display: block; width: 100%; }
+  .sf-tabela td { min-width: 0; }
+  .sf-tabela td.sf-num { white-space: normal; flex-wrap: wrap; }
+  .sf-tabela td.sf-num .registro-detalhe { flex-basis: 100%; text-align: right; }
+  .sf-tabela td.celula-acoes { flex-wrap: wrap; gap: 0.4rem; }
+  .sf-tabela .sf-situacoes li { justify-content: flex-end; }
+}

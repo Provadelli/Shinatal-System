@@ -38,7 +38,7 @@
       </span>
     </a>
 
-    <nav aria-label="Principal" class="hidden lg:flex flex-1 min-w-0 items-center justify-center gap-x-6 xl:gap-x-8">
+    <nav aria-label="Principal" class="hidden lg:flex flex-1 min-w-0 items-center justify-center gap-x-3 xl:gap-x-8">
       <a href="/dashboard" data-item="dashboard" data-papeis="colaborador" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Painel</a>
       <a href="/gestao" data-item="gestao" data-papeis="admin dp rh presidente" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Painel</a>
       <a href="/faltas" data-item="faltas" data-papeis="colaborador" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Faltas</a>
@@ -55,7 +55,7 @@
       <span data-papel-rotulo class="hidden xl:inline-flex badge badge-neutro badge-sem-ponto font-mono !text-[10px] uppercase tracking-[0.14em]"></span>
       <a href="/perfil" data-item="perfil" class="perfil-atalho" aria-label="Meu perfil">
         <span data-avatar class="avatar w-9 h-9 text-sm" aria-hidden="true">?</span>
-        <span data-nome class="hidden lg:inline font-body text-label-md text-on-surface whitespace-nowrap max-w-[9rem] truncate"></span>
+        <span data-nome class="hidden xl:inline font-body text-label-md text-on-surface whitespace-nowrap max-w-[9rem] truncate"></span>
       </a>
       <button type="button" data-sair class="btn-icone hidden lg:inline-grid" aria-label="Sair da conta" title="Sair">
         <span class="material-symbols-outlined" aria-hidden="true">logout</span>
@@ -120,19 +120,19 @@
   <section aria-labelledby="sf-resumo-titulo" class="sf-resumo-secao">
     <h2 id="sf-resumo-titulo" class="sr-only">Resumo</h2>
     <dl id="sf-resumo" class="sf-resumo">
-      <div class="sf-metrica"><dt>Recolhido</dt><dd data-valor="recolhido">...</dd><p>Soma das punições e desligamentos do ano.</p></div>
-      <div class="sf-metrica"><dt>Bônus a pagar</dt><dd data-valor="pendente">...</dd><p>Bônus previstos e confirmados, ainda não pagos.</p></div>
-      <div class="sf-metrica"><dt>Saldo do subfundo</dt><dd data-valor="saldo">...</dd><p>Recolhido menos o que já foi pago em bônus.</p></div>
-      <div class="sf-metrica sf-metrica--destaque" data-situacao><dt data-rotulo-situacao>Falta completar</dt><dd data-valor="situacao">...</dd><p data-texto-situacao>Valor que a empresa precisa completar.</p></div>
+      <div class="sf-metrica"><dt>Recolhido</dt><dd><span class="sf-valor" data-valor="recolhido">...</span><span class="sf-nota">Soma das punições e desligamentos do ano.</span></dd></div>
+      <div class="sf-metrica"><dt>Bônus a pagar</dt><dd><span class="sf-valor" data-valor="pendente">...</span><span class="sf-nota">Bônus previstos e confirmados, ainda não pagos.</span></dd></div>
+      <div class="sf-metrica"><dt>Saldo do subfundo</dt><dd><span class="sf-valor" data-valor="saldo">...</span><span class="sf-nota">Recolhido menos o que já foi pago em bônus.</span></dd></div>
+      <div class="sf-metrica sf-metrica--destaque" data-situacao><dt data-rotulo-situacao>Falta completar</dt><dd><span class="sf-valor" data-valor="situacao">...</span><span class="sf-nota" data-texto-situacao>Valor que a empresa precisa completar.</span></dd></div>
     </dl>
   </section>
 
   <section class="cartao" aria-labelledby="sf-tabela-titulo">
     <div class="cartao-cabecalho">
-      <h2 id="sf-tabela-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">payments</span>Bônus por colaborador</h2>
+      <h2 id="sf-tabela-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">redeem</span>Bônus por colaborador</h2>
     </div>
     <div class="overflow-x-auto">
-      <table class="tabela tabela-empilhada">
+      <table class="tabela tabela-empilhada sf-tabela">
         <caption class="sr-only">Cota, descontos, bônus e total a receber de cada colaborador</caption>
         <thead><tr>
           <th scope="col">Colaborador</th><th scope="col" class="sf-num">Cota base</th><th scope="col" class="sf-num">Descontos</th>
@@ -153,7 +153,7 @@
 
     <section class="cartao" aria-labelledby="sf-perc-titulo">
       <div class="cartao-corpo">
-        <h2 id="sf-perc-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">percent</span>Percentuais dos bônus</h2>
+        <h2 id="sf-perc-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">trending_up</span>Percentuais dos bônus</h2>
         <p class="registro-detalhe">Percentual sobre a cota base. Campo vazio não gera bônus. Só o Presidente altera.</p>
         <form id="sf-form-perc" class="sf-perc" novalidate>
           <fieldset id="sf-perc-campos">

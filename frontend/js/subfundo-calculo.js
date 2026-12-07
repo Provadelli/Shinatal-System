@@ -284,7 +284,9 @@ export function acoesPermitidas(registro, papel, uidLogado) {
     case "previsto": return ["confirmar", "corrigir", "cancelar"];
     case "confirmado": return ["pagar", "corrigir", "cancelar"];
     case "pago": return ["desfazer_pagamento"];
-    case "cancelado": return ["reabrir"];
+    // Cancelamento automático (punição ou desligamento) volta sozinho na sincronização se o
+    // direito voltar; reabrir à mão daria bônus a quem perdeu. Só o manual pode ser reaberto.
+    case "cancelado": return registro.cancelamento === "manual" ? ["reabrir"] : [];
     default: return [];
   }
 }

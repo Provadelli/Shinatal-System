@@ -96,6 +96,8 @@ test("ações: Administrador não mexe no próprio bônus; justificativa obrigat
   assert.deepEqual(acoesPermitidas(r, "admin", "adm"), []);
   assert.deepEqual(acoesPermitidas(r, "presidente", "pres"), ["confirmar", "corrigir", "cancelar"]);
   assert.deepEqual(acoesPermitidas(r, "rh", "x"), []);
+  assert.deepEqual(acoesPermitidas({ ...r, status: "cancelado", cancelamento: "automatico" }, "presidente", "pres"), []);
+  assert.deepEqual(acoesPermitidas({ ...r, status: "cancelado", cancelamento: "manual" }, "presidente", "pres"), ["reabrir"]);
   assert.equal(aplicarAcaoBonus(r, "cancelar", { justificativa: "" }).ok, false);
   assert.equal(aplicarAcaoBonus(r, "confirmar").dados.status, "confirmado");
 });

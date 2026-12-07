@@ -10,7 +10,7 @@ import { calcularFundo, calcularDistribuicaoFundo, dataFechamento } from "../cal
 import {
   calcularTotaisSubfundo, acoesPermitidas, divergenciaBonus, podeEditarPercentuais, validarPercentuais,
   lerValorEmReais, EXIGE_JUSTIFICATIVA, CHAVES_PERCENTUAIS
-} from "../subfundo-calculo.js?v=2026-12-07";
+} from "../subfundo-calculo.js?v=2026-12-07b";
 import { sincronizarSubfundo, executarAcaoBonus, salvarPercentuais } from "../subfundo-service.js";
 
 const perfil = await exigirAutenticacao(["admin", "presidente"]);
@@ -97,7 +97,7 @@ function renderLinhas() {
     const doBonus = ativos.reduce((s, b) => s + b.valorCentavos, 0);
     const total = Math.round(r.cotaFinal * 100) + doBonus;
     const descontos = Math.round(r.totalPerdas * 100);
-    const motivo = r.desligado ? "desligamento" : r.punicoes.filter((p) => p.aplicada && p.valor > 0).map((p) => p.rotulo).join(", ");
+    const motivo = r.desligado ? "Desligamento" : r.punicoes.filter((p) => p.aplicada && p.valor > 0).map((p) => p.rotulo).join(", ");
     return `
       <tr>
         <td class="celula-principal" data-rotulo="Colaborador"><span class="registro-titulo">${escaparHTML(nomeDe(uid))}</span></td>
