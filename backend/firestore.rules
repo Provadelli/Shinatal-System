@@ -1030,5 +1030,128 @@ service cloud.firestore {
         && getAfter(caminhoCiclo(request.resource.data.ano, request.auth.uid)).data.respostaEnviadaEm == request.time;
       allow update, delete: if false;
     }
+    // -------------------------------------------------------------
+    // Subfundo das punições (decisão da direção, 12/2026). O que cada um perde por punição ou
+    // desligamento não volta aos colegas: forma o subfundo, que paga os bônus. Só Admin e
+    // Presidente leem e gravam; colaborador, DP e RH não têm acesso nenhum (o colaborador continua
+    // vendo só a própria cota, como antes).
+    //
+    // Histórico: cada documento guarda a versão atual e TODA gravação cria, no mesmo lote, a cópia
+    // imutável em versoes/{n}. Nada é apagado; correção é sempre uma versão nova. Administrador
+    // não confirma, paga, corrige nem cancela o próprio bônus (só a sincronização automática).
+    //
+    // LIMITE (o mesmo de fundo/{ano}): as rules não refazem o cálculo; conferem quem grava, o
+    // formato, a sequência de versões e as transições de situação.
+    // -------------------------------------------------------------
+    function gestaoSubfundo() { return operadorValido() && ehAdminOuPresidente(); }
+    function centavos(v) { return v is int && v >= 0 && v <= 100000000; }
+    function versaoSeguinte() {
+      return request.resource.data.versao == (resource == null ? 1 : resource.data.versao + 1);
+    }
+    function autoriaSubfundo() {
+      return request.resource.data.atualizadoPor == request.auth.uid
+        && request.resource.data.atualizadoEm == request.time;
+    }
+    function idSubfundoConfere(id) {
+      return id.matches('^' + string(request.resource.data.ano) + '_' + request.resource.data.uid + '_.+')
+        && (resource == null || (request.resource.data.uid == resource.data.uid && request.resource.data.ano == resource.data.ano));
+    }
+
+    function punicaoSubfundoValida(id) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['ano', 'uid', 'data', 'tipo', 'motivo', 'valorCentavos', 'status', 'origemPor', 'acao', 'versao', 'atualizadoPor', 'atualizadoEm'])
+        && d.keys().hasAll(['ano', 'uid', 'data', 'tipo', 'valorCentavos', 'status', 'acao', 'versao', 'atualizadoPor', 'atualizadoEm'])
+        && d.ano is int && dataIso(d.data)
+        && d.tipo in ['faltas', 'atraso', 'disciplina', 'avaliacao', 'perda_integral', 'desligamento']
+        && d.get('motivo', '') is string && d.get('motivo', '').size() <= 200
+        && centavos(d.valorCentavos)
+        && d.status in ['ativo', 'cancelado']
+        && d.acao == 'sincronizacao'
+        && idSubfundoConfere(id) && versaoSeguinte() && autoriaSubfundo();
+    }
+
+    function transicaoBonusValida() {
+      let de = resource == null ? null : resource.data.status;
+      let para = request.resource.data.status;
+      let acao = request.resource.data.acao;
+      return acao == 'sincronizacao'
+          ? (de == null && para == 'previsto')
+            || (de in ['previsto', 'cancelado'] && para in ['previsto', 'cancelado'])
+            || (de == 'confirmado' && para == 'cancelado')
+        : acao == 'confirmar' ? de == 'previsto' && para == 'confirmado'
+        : acao == 'pagar' ? de == 'confirmado' && para == 'pago'
+        : acao == 'desfazer_pagamento' ? de == 'pago' && para == 'confirmado'
+        : acao == 'cancelar' ? de in ['previsto', 'confirmado'] && para == 'cancelado'
+        : acao == 'reabrir' ? de == 'cancelado' && para == 'previsto'
+        : acao == 'corrigir' ? de in ['previsto', 'confirmado'] && para == de
+        : false;
+    }
+
+    function bonusSubfundoValido(id) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['ano', 'uid', 'tipo', 'conceito', 'baseCentavos', 'percentual', 'valorCentavos', 'status',
+                               'cancelamento', 'ajusteManual', 'justificativa', 'acao', 'versao', 'atualizadoPor', 'atualizadoEm'])
+        && d.keys().hasAll(['ano', 'uid', 'tipo', 'valorCentavos', 'status', 'acao', 'versao', 'atualizadoPor', 'atualizadoEm'])
+        && d.ano is int
+        && d.tipo in ['excelencia', 'avaliacao']
+        && (d.get('conceito', null) == null || d.conceito in conceitosValidos())
+        && centavos(d.get('baseCentavos', 0)) && centavos(d.valorCentavos)
+        && d.get('percentual', 0) is number && d.get('percentual', 0) >= 0 && d.get('percentual', 0) <= 100
+        && d.status in ['previsto', 'confirmado', 'pago', 'cancelado']
+        && d.get('cancelamento', null) in [null, 'automatico', 'manual']
+        && d.get('ajusteManual', false) is bool
+        && d.get('justificativa', '') is string && d.get('justificativa', '').size() <= 500
+        && (d.acao in ['sincronizacao', 'confirmar', 'pagar'] || d.get('justificativa', '').size() >= 5)
+        // Administrador não mexe à mão no próprio bônus.
+        && (d.acao == 'sincronizacao' || ehPresidente() || d.uid != request.auth.uid)
+        && transicaoBonusValida()
+        && idSubfundoConfere(id) && versaoSeguinte() && autoriaSubfundo();
+    }
+
+    // A cópia da versão tem de ser idêntica ao documento como ficou depois do lote.
+    function versaoConfere(caminhoPai, v) {
+      let pai = getAfter(caminhoPai).data;
+      return v == string(request.resource.data.versao) && pai.versao == request.resource.data.versao
+        && request.resource.data == pai;
+    }
+
+    match /subfundoPunicoes/{id} {
+      allow read: if emailVerificado() && gestaoSubfundo();
+      allow create, update: if gestaoSubfundo() && punicaoSubfundoValida(id)
+        && existsAfter(/databases/$(database)/documents/subfundoPunicoes/$(id)/versoes/$(string(request.resource.data.versao)));
+      allow delete: if false;
+      match /versoes/{v} {
+        allow read: if emailVerificado() && gestaoSubfundo();
+        allow create: if gestaoSubfundo() && versaoConfere(/databases/$(database)/documents/subfundoPunicoes/$(id), v);
+        allow update, delete: if false;
+      }
+    }
+
+    match /subfundoBonus/{id} {
+      allow read: if emailVerificado() && gestaoSubfundo();
+      allow create, update: if gestaoSubfundo() && bonusSubfundoValido(id)
+        && existsAfter(/databases/$(database)/documents/subfundoBonus/$(id)/versoes/$(string(request.resource.data.versao)));
+      allow delete: if false;
+      match /versoes/{v} {
+        allow read: if emailVerificado() && gestaoSubfundo();
+        allow create: if gestaoSubfundo() && versaoConfere(/databases/$(database)/documents/subfundoBonus/$(id), v);
+        allow update, delete: if false;
+      }
+    }
+
+    // Percentuais dos bônus: só o Presidente define (mudam o bônus do próprio Administrador).
+    function percentualOuNulo(v) { return v == null || (v is number && v >= 0 && v <= 100); }
+    match /configuracoes/bonusSubfundo {
+      allow read: if emailVerificado() && gestaoSubfundo();
+      allow create, update: if gestaoSubfundo() && ehPresidente()
+        && request.resource.data.keys().hasOnly(['semPunicao', 'excelente', 'bom', 'regular', 'insatisfatorio', 'atualizadoPor', 'atualizadoEm'])
+        && percentualOuNulo(request.resource.data.get('semPunicao', null))
+        && percentualOuNulo(request.resource.data.get('excelente', null))
+        && percentualOuNulo(request.resource.data.get('bom', null))
+        && percentualOuNulo(request.resource.data.get('regular', null))
+        && percentualOuNulo(request.resource.data.get('insatisfatorio', null))
+        && autoriaSubfundo();
+      allow delete: if false;
+    }
   }
 }

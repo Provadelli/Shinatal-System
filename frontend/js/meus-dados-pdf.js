@@ -26,7 +26,7 @@ const ROTULOS = {
   papel: "Papel do avaliador", perguntas: "Perguntas", okPresidenteEm: "Ok do Presidente em",
   respostasAoPresidente: "Sua resposta ao Presidente", texto: "Texto", respostaEnviadaEm: "Resposta enviada em",
   avaliadorFixoUid: "Avaliador fixo", avaliadorEscolhidoUid: "Colaborador escolhido", concluidas: "Etapas concluídas",
-  base: "Cota do rateio", perdas: "Perdas por punições", recebido: "Recebido da redistribuição", final: "Cota final",
+  base: "Cota do rateio", perdas: "Perdas por punições", recebido: "Valor recebido", final: "Cota final",
   fixo: "Avaliador fixo", escolhido: "Colaborador escolhido"
 };
 

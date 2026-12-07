@@ -649,7 +649,7 @@ function calcularVisaoSemestral(contratosEmpresariais = [], anoExercicio, hojeIS
 function montarAgregadosFundo(contratosEmpresariais = [], usuarios = [], anoExercicio, hojeISO, mapaDados = null) {
   const { arrecadado, estornos, saldoDisponivel } = calcularFundo(contratosEmpresariais, anoExercicio, hojeISO);
   const somaPesos = usuarios
-    .filter((u) => verificarElegibilidade(u).elegivel)
+    .filter((u) => participaDoRateio(u, anoExercicio))
     .reduce((soma, u) => soma + calcularPesoIndividual(u, anoExercicio), 0);
   // Só com os lançamentos (faltas, atrasos, advertências, avaliações) dá para saber a cota de cada um.
   const cotas = mapaDados
@@ -825,6 +825,9 @@ function calcularDisciplinar(advertencias, anoExercicio) {
 /* Avaliação de desempenho — Seção 11                                  */
 /* ------------------------------------------------------------------ */
 
+// Só os negativos mexem na cota (são punição). O +2% do Excelente era peso na redistribuição, que
+// acabou em 12/2026; o bônus da avaliação agora é pago pelo subfundo, com percentual por conceito
+// definido pelo Presidente (configuracoes/bonusSubfundo).
 const TABELA_AVALIACAO = { excelente: 0.02, bom: 0, regular: -0.05, insatisfatorio: -0.15 };
 
 function calcularAvaliacao(avaliacoes, anoExercicio) {
@@ -875,7 +878,7 @@ function dividirCentavos(total, n) {
 /**
  * Punições de uma pessoa sobre a cota base, em centavos. Os percentuais incidem sobre a base (no
  * máximo dois, Seção 16: o descartado volta com `aplicada: false` e valor zero); as faltas, sobre o
- * que resta. Cada punição aplicada traz seus eventos datados, que são redistribuídos um a um.
+ * que resta. Cada punição aplicada traz seus eventos datados, que o subfundo registra um a um.
  * @returns {{punicoes: object[], primeiraPunicao: string|null}}
  */
 function apurarPunicoes(baseCentavos, dados, resultado, anoExercicio) {
@@ -933,25 +936,25 @@ function apurarPunicoes(baseCentavos, dados, resultado, anoExercicio) {
 }
 
 /**
- * Cota de uma pessoa: base do rateio − punições + parte recebida das punições dos outros.
- * O recebido depende das punições alheias, que um colaborador não pode ler: vem da distribuição
- * (gestão) ou do documento `cotas/{ano}_{uid}` (tela do próprio colaborador).
+ * Cota de uma pessoa: base do rateio − punições (decisão da direção, 12/2026: a perda não volta
+ * aos demais, vai para o subfundo das punições; ver subfundo-calculo.js). `recebido` fica sempre
+ * zero e só existe por compatibilidade com o documento `cotas/{ano}_{uid}`.
+ * A base exata no centavo vem da distribuição (gestão) ou do documento publicado (colaborador).
  * @param {object} usuario doc de `usuarios/{uid}`
  * @param {object} dados { faltas, atrasos, advertencias, avaliacoes } — já filtrados por uid
  * @param {number} saldoFundo saldo disponível do fundo no exercício
  * @param {number} somaPesos soma de calcularPesoIndividual() de todos os elegíveis
  * @param {number} anoExercicio
- * @param {{base:number, recebido:number}|null} [publicada]
+ * @param {{base:number}|null} [publicada]
  */
 function calcularCotaColaborador(usuario, dados, saldoFundo, somaPesos, anoExercicio, publicada = null) {
   const elegibilidade = verificarElegibilidade(usuario);
+  dados = aplicarFechamento(dados || {}, anoExercicio);
   const resultado = {
     elegivel: elegibilidade.elegivel,
     motivoInelegibilidade: elegibilidade.motivo,
     pesoIndividual: 0,
     cotaBase: 0,
-    percentualAdicionais: 0,
-    percentualAvaliacaoPositiva: 0,
     numeroFaltas: 0,
     pontosAtraso: 0,
     disciplinar: { percentual: 0, perdaIntegral: false, ocorrencias: [] },
@@ -978,23 +981,54 @@ function calcularCotaColaborador(usuario, dados, saldoFundo, somaPesos, anoExerc
   resultado.pontosAtraso = contarPontosAtraso(dados.atrasos, anoExercicio).pontos;
   resultado.disciplinar = calcularDisciplinar(dados.advertencias, anoExercicio);
   resultado.avaliacao = calcularAvaliacao(dados.avaliacoes, anoExercicio);
+  // Direito ao bônus de 3% sem punição, hoje pago pelo subfundo (não mexe na cota).
   resultado.bonusExcelencia = calcularBonusExcelencia({ ...resultado, avaliacaoNegativa: resultado.avaliacao.percentual < 0 });
-  resultado.percentualAvaliacaoPositiva = Math.max(0, resultado.avaliacao.percentual);
-  resultado.percentualAdicionais = resultado.bonusExcelencia + resultado.percentualAvaliacaoPositiva;
 
-  // 3) Punições integrais sobre a base
+  // 3) Punições integrais sobre a base. O valor perdido vai para o subfundo.
   const { punicoes, primeiraPunicao } = apurarPunicoes(baseCentavos, dados, resultado, anoExercicio);
   const perdas = punicoes.reduce((soma, p) => soma + p.centavos, 0);
   resultado.punicoes = punicoes.map(({ centavos, ...p }) => ({ ...p, valor: centavos / 100 }));
   resultado.primeiraPunicao = primeiraPunicao;
   resultado.punido = primeiraPunicao !== null;
   resultado.totalPerdas = perdas / 100;
-
-  // 4) Parte das punições dos outros (quem perdeu tudo não recebe)
-  const perdeuTudo = baseCentavos > 0 && perdas >= baseCentavos;
-  resultado.recebido = perdeuTudo ? 0 : publicada?.recebido || 0;
-  resultado.cotaFinal = (baseCentavos - perdas + Math.round(resultado.recebido * 100)) / 100;
+  resultado.cotaFinal = (baseCentavos - perdas) / 100;
   return resultado;
+}
+
+/* ------------------------------------------------------------------ */
+/* Fechamento geral e desligados (decisão da direção, 12/2026)         */
+/* ------------------------------------------------------------------ */
+
+/** Dia do pagamento e fechamento geral: nada lançado depois desta data desconta no exercício. */
+function dataFechamento(anoExercicio) {
+  return `${anoExercicio}-12-15`;
+}
+
+/** Lançamentos do exercício até o fechamento geral (o que vier depois conta só no ano seguinte). */
+function aplicarFechamento(dados, anoExercicio) {
+  const limite = dataFechamento(anoExercicio);
+  const ate = (d) => !d || String(d) <= limite;
+  return {
+    faltas: (dados.faltas || []).filter((x) => ate(x.data)),
+    atrasos: (dados.atrasos || []).filter((x) => ate(`${x.mesAno}-01`)),
+    advertencias: (dados.advertencias || []).filter((x) => ate(x.data)),
+    avaliacoes: dados.avaliacoes || []
+  };
+}
+
+/**
+ * Desligado no exercício (demissão, aviso prévio, abandono ou fraude): ainda entra no rateio, mas a
+ * parte dele inteira vai para o subfundo, em vez de ser dividida entre os colegas. Quem saiu em ano
+ * anterior não participa. O Presidente nunca participa.
+ */
+function ehDesligadoNoExercicio(usuario, anoExercicio) {
+  if (usuario.role === "presidente" || verificarElegibilidade(usuario).elegivel) return false;
+  const saida = usuario.dataDesligamento;
+  return !saida || Number(String(saida).slice(0, 4)) >= anoExercicio;
+}
+
+function participaDoRateio(usuario, anoExercicio) {
+  return verificarElegibilidade(usuario).elegivel || ehDesligadoNoExercicio(usuario, anoExercicio);
 }
 
 /** Arredonda para centavos (meio para cima), sem o erro de ponto flutuante de 1.005 etc. */
@@ -1003,15 +1037,12 @@ function arredondarCentavos(valor) {
 }
 
 /**
- * Demonstrativo da cota: base − punições + recebido = cota final, no centavo.
- * @returns {null|{base:number, punicoes:object[], recebido:number, bonusPerdido:boolean, final:number}} null sem cota
+ * Demonstrativo da cota: base − punições = cota final, no centavo.
+ * @returns {null|{base:number, punicoes:object[], final:number}} null sem cota
  */
 function montarDemonstrativo(resultado) {
   if (!resultado.elegivel || !(resultado.cotaBase > 0)) return null;
-  return {
-    base: resultado.cotaBase, punicoes: resultado.punicoes, recebido: resultado.recebido,
-    bonusPerdido: resultado.punido, final: resultado.cotaFinal
-  };
+  return { base: resultado.cotaBase, punicoes: resultado.punicoes, final: resultado.cotaFinal };
 }
 
 /** Reparte centavos inteiros na proporção dos valores (maiores restos; desempate pela chave). */
@@ -1036,67 +1067,54 @@ function repartirCentavos(total, partes) {
 const DADOS_VAZIOS = Object.freeze({ faltas: [], atrasos: [], advertencias: [], avaliacoes: [] });
 
 /**
- * Distribuição completa do fundo entre os colaboradores (Seções 2, 6 e 16).
- *  1. Rateio normal pelo peso (avos × jornada), sem punição nem bônus.
- *  2. Cada punição aplicada é um evento datado, do mais antigo para o mais recente. A perda vai para
- *     quem ainda não tinha punição NA DATA do evento (a do próprio dia já conta), por peso ×
- *     (1 + 3% + 2% se Excelente). O recebido antes da primeira punição é mantido. Quem perde toda a
- *     cota não recebe de nenhum evento.
- * A soma das cotas é o saldo menos os eventos sem ninguém para receber, que ficam no fundo.
+ * Distribuição completa do fundo entre os colaboradores (Seções 2, 4, 6 e 16), regra de 12/2026:
+ *  1. Rateio pelo peso (avos × jornada), sem punição nem bônus.
+ *  2. Cada punição desconta, integralmente sobre a base, só da cota de quem foi punido. O valor
+ *     perdido NÃO é redistribuído: forma o subfundo das punições (subfundo-calculo.js), que paga as
+ *     bonificações. `eventos` lista cada perda datada, que é o que o subfundo registra.
+ * A soma das cotas é o saldo menos o total perdido, no centavo.
  * @param {object[]} usuarios docs de `usuarios` (com `uid`)
  * @param {Record<string, object>} mapaDados { [uid]: { faltas, atrasos, advertencias, avaliacoes } }
- * @returns {{porUid: Record<string, object>, somaPesos:number, eventos:object[], totalDistribuido:number, totalPerdido:number, totalRedistribuido:number}}
+ * @returns {{porUid: Record<string, object>, somaPesos:number, eventos:object[], totalDistribuido:number, totalPerdido:number}}
  */
 function calcularDistribuicaoFundo(usuarios = [], mapaDados = {}, saldoFundo = 0, anoExercicio) {
-  const elegiveis = usuarios.filter((u) => verificarElegibilidade(u).elegivel);
-  const pesos = Object.fromEntries(elegiveis.map((u) => [u.uid, calcularPesoIndividual(u, anoExercicio)]));
+  const participantes = usuarios.filter((u) => participaDoRateio(u, anoExercicio));
+  const pesos = Object.fromEntries(participantes.map((u) => [u.uid, calcularPesoIndividual(u, anoExercicio)]));
   const somaPesos = Object.values(pesos).reduce((s, p) => s + p, 0);
-  const bases = repartirCentavos(Math.round(saldoFundo * 100), elegiveis.map((u) => ({ chave: u.uid, valor: pesos[u.uid] })));
-  const calcular = (u, recebido = 0) => calcularCotaColaborador(
-    u, mapaDados[u.uid] || DADOS_VAZIOS, saldoFundo, somaPesos, anoExercicio,
-    { base: (bases[u.uid] || 0) / 100, recebido }
-  );
+  const bases = repartirCentavos(Math.round(saldoFundo * 100), participantes.map((u) => ({ chave: u.uid, valor: pesos[u.uid] })));
 
-  const porUid = Object.fromEntries(usuarios.map((u) => [u.uid, calcular(u)]));
+  const porUid = Object.fromEntries(usuarios.map((u) => {
+    const r = calcularCotaColaborador(u, mapaDados[u.uid] || DADOS_VAZIOS, saldoFundo, somaPesos, anoExercicio, { base: (bases[u.uid] || 0) / 100 });
+    const baseDesligado = ehDesligadoNoExercicio(u, anoExercicio) ? bases[u.uid] || 0 : 0;
+    if (baseDesligado > 0) {
+      const data = u.dataDesligamento && String(u.dataDesligamento) <= dataFechamento(anoExercicio) ? u.dataDesligamento : dataFechamento(anoExercicio);
+      Object.assign(r, {
+        pesoIndividual: pesos[u.uid], cotaBase: baseDesligado / 100, totalPerdas: baseDesligado / 100, cotaFinal: 0,
+        punido: true, primeiraPunicao: data, desligado: true,
+        punicoes: [{ tipo: "desligamento", rotulo: r.motivoInelegibilidade || "Desligamento", percentual: 1, valor: baseDesligado / 100, aplicada: true, eventos: [{ data, centavos: baseDesligado }] }]
+      });
+    }
+    return [u.uid, r];
+  }));
   const eventos = usuarios.flatMap((u) => porUid[u.uid].punicoes.flatMap((p) => p.eventos
     .filter((e) => e.centavos > 0)
     .map((e) => ({ uid: u.uid, tipo: p.tipo, rotulo: p.rotulo, data: e.data, valor: e.centavos / 100 }))))
     .sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.uid < b.uid ? -1 : 1));
 
-  const recebedores = elegiveis.filter((u) => bases[u.uid] > 0 && porUid[u.uid].totalPerdas < porUid[u.uid].cotaBase);
-  const recebido = Object.fromEntries(recebedores.map((u) => [u.uid, 0]));
-  let perdidoCentavos = 0;
-  let redistribuidoCentavos = 0;
-  for (const evento of eventos) {
-    const centavos = Math.round(evento.valor * 100);
-    perdidoCentavos += centavos;
-    // O causador sai junto: a primeira punição dele nunca é posterior ao próprio evento.
-    const quotas = recebedores
-      .filter((u) => !porUid[u.uid].primeiraPunicao || porUid[u.uid].primeiraPunicao > evento.data)
-      .map((u) => ({ uid: u.uid, peso: pesos[u.uid] * (1 + 0.03 + porUid[u.uid].percentualAvaliacaoPositiva) }));
-    const soma = quotas.reduce((s, q) => s + q.peso, 0);
-    evento.redistribuido = soma > 0;
-    if (!evento.redistribuido) continue;
-    redistribuidoCentavos += centavos;
-    for (const q of quotas) recebido[q.uid] += (centavos * q.peso) / soma;
-  }
-  const recebidoCentavos = repartirCentavos(redistribuidoCentavos, Object.entries(recebido).map(([chave, valor]) => ({ chave, valor })));
-
   let totalCentavos = 0;
+  let perdidoCentavos = 0;
   for (const u of usuarios) {
-    if (recebidoCentavos[u.uid]) porUid[u.uid] = calcular(u, recebidoCentavos[u.uid] / 100);
     totalCentavos += Math.round(porUid[u.uid].cotaFinal * 100);
+    perdidoCentavos += Math.round(porUid[u.uid].totalPerdas * 100);
   }
-  return {
-    porUid, somaPesos, eventos, totalDistribuido: totalCentavos / 100,
-    totalPerdido: perdidoCentavos / 100, totalRedistribuido: redistribuidoCentavos / 100
-  };
+  return { porUid, somaPesos, eventos, totalDistribuido: totalCentavos / 100, totalPerdido: perdidoCentavos / 100 };
 }
 
-/** Documentos `cotas/{ano}_{uid}`: só números da própria pessoa, nada sobre os outros. */
+/** Documentos `cotas/{ano}_{uid}`: só números da própria pessoa, nada sobre os outros. `recebido`
+ * é sempre zero desde o fim da redistribuição (as regras do Firestore exigem isso). */
 function montarCotasPublicadas(distribuicao, anoExercicio) {
   return Object.fromEntries(Object.entries(distribuicao.porUid).map(([uid, r]) => [`${anoExercicio}_${uid}`, {
-    uid, ano: anoExercicio, base: r.cotaBase, perdas: r.totalPerdas, recebido: r.recebido, final: r.cotaFinal
+    uid, ano: anoExercicio, base: r.cotaBase, perdas: r.totalPerdas, recebido: 0, final: r.cotaFinal
   }]));
 }
 
@@ -1144,6 +1162,9 @@ export {
   calcularCotaColaborador,
   calcularCotaComContexto,
   calcularDistribuicaoFundo,
+  dataFechamento,
+  aplicarFechamento,
+  ehDesligadoNoExercicio,
   arredondarCentavos,
   normalizarCNPJ,
   formatarCNPJ,

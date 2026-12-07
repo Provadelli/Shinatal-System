@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shinatal · Subfundo dos bônus</title>
+<meta name="robots" content="noindex" />
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png" />
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+<!-- fontes:inicio -->
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/material-symbols-outlined-a059654803.woff2" crossorigin />
+<link rel="stylesheet" href="css/fontes.css" />
+<!-- fontes:fim -->
+<link rel="stylesheet" href="/css/tailwind.css" />
+<link rel="stylesheet" href="/css/styles.css" />
+<script type="module" src="/js/perf-adaptativo.js"></script>
+<script type="module" src="/js/acessibilidade.js"></script>
+</head>
+<body class="fundo-sistema min-h-dvh text-on-surface font-body relative overflow-x-hidden flex flex-col pt-header-fixo">
+
+<a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+
+<div id="tela-carregamento" data-esperar-login class="tela-carregamento" role="status" aria-label="Carregando">
+  <img src="/assets/logoshinatal-cropped.webp" width="320" height="121" alt="" aria-hidden="true" class="logo-vermelho tela-carregamento-logo" />
+  <div id="tela-carregamento-texto" class="tela-carregamento-texto">
+    <span class="tela-carregamento-glow" aria-hidden="true"></span>
+  </div>
+</div>
+<script src="/js/tela-carregamento.js"></script>
+
+<!-- cabecalho:inicio -->
+<header class="header-flutuante header-home header-sistema" data-cabecalho-sistema>
+  <div class="w-full max-w-container-max mx-auto px-margin-mobile lg:px-margin-desktop min-h-14 flex items-center justify-between gap-4">
+    <a href="/" data-logo-painel class="flex items-center gap-2.5 shrink-0" aria-label="Shinatal, ir para o meu painel">
+      <span class="flex flex-col items-start leading-none gap-1">
+        <img src="/assets/logoshinatal-cropped.webp" width="320" height="121" alt="" class="logo-vermelho h-7 lg:h-8 w-auto" fetchpriority="high" />
+        <span data-subtitulo-painel class="font-mono text-[8px] lg:text-[9px] uppercase tracking-[0.22em] text-on-surface-variant">Shine Rio Group</span>
+      </span>
+    </a>
+
+    <nav aria-label="Principal" class="hidden lg:flex flex-1 min-w-0 items-center justify-center gap-x-3 xl:gap-x-8">
+      <a href="/dashboard" data-item="dashboard" data-papeis="colaborador" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Painel</a>
+      <a href="/gestao" data-item="gestao" data-papeis="admin dp rh presidente" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Painel</a>
+      <a href="/faltas" data-item="faltas" data-papeis="colaborador" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Faltas</a>
+      <a href="/advertencias" data-item="advertencias" data-papeis="colaborador" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Advertências</a>
+      <a href="/contratos" data-item="contratos" data-papeis="admin presidente" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Contratos</a>
+      <a href="/atividade" data-item="atividade" data-papeis="admin presidente" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Atividade</a>
+      <a href="/subfundo" data-item="subfundo" aria-current="page" data-papeis="admin presidente" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Subfundo</a>
+      <a href="/solicitacoes" data-item="solicitacoes" data-papeis="presidente" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Solicitações<span data-contador-solicitacoes class="nav-contador" hidden>0</span></a>
+      <a href="/avaliacao" data-item="avaliacao" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Avaliação<span data-contador-avaliacao class="nav-contador" hidden>0</span></a>
+      <a href="/regulamento" data-item="regulamento" class="nav-link nav-link-tecnico py-1 whitespace-nowrap">Regulamento</a>
+    </nav>
+
+    <div class="flex items-center gap-2 lg:gap-3 shrink-0">
+      <span data-papel-rotulo class="hidden xl:inline-flex badge badge-neutro badge-sem-ponto font-mono !text-[10px] uppercase tracking-[0.14em]"></span>
+      <a href="/perfil" data-item="perfil" class="perfil-atalho" aria-label="Meu perfil">
+        <span data-avatar class="avatar w-9 h-9 text-sm" aria-hidden="true">?</span>
+        <span data-nome class="hidden xl:inline font-body text-label-md text-on-surface whitespace-nowrap max-w-[9rem] truncate"></span>
+      </a>
+      <button type="button" data-sair class="btn-icone hidden lg:inline-grid" aria-label="Sair da conta" title="Sair">
+        <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+      </button>
+      <button type="button" data-menu-alternar aria-expanded="false" aria-controls="menu-sistema" class="botao-menu lg:hidden">
+        <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+        <span data-menu-rotulo>Menu</span>
+      </button>
+    </div>
+  </div>
+
+  <nav id="menu-sistema" aria-label="Menu do sistema" class="menu-celular menu-sistema lg:hidden" hidden>
+    <a href="/dashboard" data-item="dashboard" data-papeis="colaborador"><span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span>Painel</a>
+    <a href="/gestao" data-item="gestao" data-papeis="admin dp rh presidente"><span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span>Painel</a>
+    <a href="/faltas" data-item="faltas" data-papeis="colaborador"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span>Faltas</a>
+    <a href="/advertencias" data-item="advertencias" data-papeis="colaborador"><span class="material-symbols-outlined" aria-hidden="true">warning</span>Advertências</a>
+    <a href="/contratos" data-item="contratos" data-papeis="admin presidente"><span class="material-symbols-outlined" aria-hidden="true">apartment</span>Contratos</a>
+    <a href="/atividade" data-item="atividade" data-papeis="admin presidente"><span class="material-symbols-outlined" aria-hidden="true">history</span>Atividade</a>
+    <a href="/subfundo" data-item="subfundo" aria-current="page" data-papeis="admin presidente"><span class="material-symbols-outlined" aria-hidden="true">savings</span>Subfundo</a>
+    <a href="/solicitacoes" data-item="solicitacoes" data-papeis="presidente"><span class="material-symbols-outlined" aria-hidden="true">inbox</span>Solicitações<span data-contador-solicitacoes class="nav-contador" hidden>0</span></a>
+    <a href="/avaliacao" data-item="avaliacao"><span class="material-symbols-outlined" aria-hidden="true">grading</span>Avaliação de desempenho<span data-contador-avaliacao class="nav-contador" hidden>0</span></a>
+    <a href="/regulamento" data-item="regulamento"><span class="material-symbols-outlined" aria-hidden="true">gavel</span>Regulamento</a>
+    <a href="/perfil" data-item="perfil"><span class="material-symbols-outlined" aria-hidden="true">person</span>Meu perfil</a>
+    <button type="button" data-sair class="menu-sistema-sair"><span class="material-symbols-outlined" aria-hidden="true">logout</span>Sair da conta</button>
+  </nav>
+</header>
+
+<nav aria-label="Atalhos" class="dock-sistema lg:hidden">
+  <a href="/dashboard" data-item="dashboard" data-papeis="colaborador" class="dock-item"><span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span><span>Painel</span></a>
+  <a href="/gestao" data-item="gestao" data-papeis="admin dp rh presidente" class="dock-item"><span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span><span>Painel</span></a>
+  <a href="/faltas" data-item="faltas" data-papeis="colaborador" class="dock-item"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span><span>Faltas</span></a>
+  <a href="/advertencias" data-item="advertencias" data-papeis="colaborador" class="dock-item"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>Advert.</span></a>
+  <a href="/contratos" data-item="contratos" data-papeis="admin presidente" class="dock-item"><span class="material-symbols-outlined" aria-hidden="true">apartment</span><span>Contratos</span></a>
+  <a href="/atividade" data-item="atividade" data-papeis="admin presidente" class="dock-item"><span class="material-symbols-outlined" aria-hidden="true">history</span><span>Atividade</span></a>
+  <a href="/solicitacoes" data-item="solicitacoes" data-papeis="presidente" class="dock-item"><span class="material-symbols-outlined" aria-hidden="true">inbox</span><span>Pedidos</span><span data-contador-solicitacoes class="nav-contador dock-contador" hidden>0</span></a>
+  <a href="/avaliacao" data-item="avaliacao" class="dock-item"><span class="material-symbols-outlined" aria-hidden="true">grading</span><span>Avaliação</span><span data-contador-avaliacao class="nav-contador dock-contador" hidden>0</span></a>
+  <a href="/regulamento" data-item="regulamento" data-papeis="colaborador dp rh" class="dock-item"><span class="material-symbols-outlined" aria-hidden="true">gavel</span><span>Regras</span></a>
+</nav>
+<!-- cabecalho:fim -->
+
+<main id="conteudo" class="pagina-interna  flex-1 relative z-10" tabindex="-1">
+  <header class="titulo-pagina">
+    <div>
+      <p class="rotulo"><span class="rotulo-numero" aria-hidden="true">06</span><span class="fio-natal" aria-hidden="true"></span><span>Gestão</span></p>
+      <h1>Subfundo dos bônus</h1>
+      <p class="titulo-pagina-texto">Quanto foi recolhido com punições e desligamentos, quanto há de bônus a pagar e quanto a empresa precisa completar.</p>
+    </div>
+    <p id="sf-atualizado" class="registro-detalhe" aria-live="polite">Atualizando...</p>
+  </header>
+
+  <section class="cartao sf-informativo" aria-labelledby="sf-info-titulo">
+    <div class="cartao-corpo">
+      <h2 id="sf-info-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">info</span>Como funciona o subfundo</h2>
+      <ul class="sf-info-lista">
+        <li>O valor descontado por punição ou desligamento <strong>não é dividido entre os colegas</strong>: vai para o subfundo.</li>
+        <li>O subfundo ajuda a pagar os bônus. Se não for suficiente, <strong>a empresa completa</strong>. Se sobrar, o valor permanece no subfundo.</li>
+        <li>Descontos valem até <strong>15/12</strong>, data do pagamento e do fechamento geral. Punição até essa data tira os bônus (sem punição e por avaliação), mesmo já confirmados.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="sf-resumo-titulo" class="sf-resumo-secao">
+    <h2 id="sf-resumo-titulo" class="sr-only">Resumo</h2>
+    <dl id="sf-resumo" class="sf-resumo">
+      <div class="sf-metrica"><dt>Recolhido</dt><dd><span class="sf-valor" data-valor="recolhido">...</span><span class="sf-nota">Soma das punições e desligamentos do ano.</span></dd></div>
+      <div class="sf-metrica"><dt>Bônus a pagar</dt><dd><span class="sf-valor" data-valor="pendente">...</span><span class="sf-nota">Bônus previstos e confirmados, ainda não pagos.</span></dd></div>
+      <div class="sf-metrica"><dt>Saldo do subfundo</dt><dd><span class="sf-valor" data-valor="saldo">...</span><span class="sf-nota">Recolhido menos o que já foi pago em bônus.</span></dd></div>
+      <div class="sf-metrica sf-metrica--destaque" data-situacao><dt data-rotulo-situacao>Falta completar</dt><dd><span class="sf-valor" data-valor="situacao">...</span><span class="sf-nota" data-texto-situacao>Valor que a empresa precisa completar.</span></dd></div>
+    </dl>
+  </section>
+
+  <section class="cartao" aria-labelledby="sf-tabela-titulo">
+    <div class="cartao-cabecalho">
+      <h2 id="sf-tabela-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">redeem</span>Bônus por colaborador</h2>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="tabela tabela-empilhada sf-tabela">
+        <caption class="sr-only">Cota, descontos, bônus e total a receber de cada colaborador</caption>
+        <thead><tr>
+          <th scope="col">Colaborador</th><th scope="col" class="sf-num">Cota base</th><th scope="col" class="sf-num">Descontos</th>
+          <th scope="col" class="sf-num">Bônus a pagar</th><th scope="col" class="sf-num">Total a receber</th><th scope="col">Situação</th><th scope="col"><span class="sr-only">Ações</span></th>
+        </tr></thead>
+        <tbody id="sf-linhas"><tr><td colspan="7" class="estado-vazio">Carregando...</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="sf-duas-colunas">
+    <section class="cartao" aria-labelledby="sf-punicoes-titulo">
+      <div class="cartao-cabecalho">
+        <h2 id="sf-punicoes-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">savings</span>Entradas no subfundo</h2>
+      </div>
+      <ul id="sf-punicoes" class="lista-registros"><li class="estado-vazio">Carregando...</li></ul>
+    </section>
+
+    <section class="cartao" aria-labelledby="sf-perc-titulo">
+      <div class="cartao-corpo">
+        <h2 id="sf-perc-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">trending_up</span>Percentuais dos bônus</h2>
+        <p class="registro-detalhe">Percentual sobre a cota base. Campo vazio não gera bônus. Só o Presidente altera.</p>
+        <form id="sf-form-perc" class="sf-perc" novalidate>
+          <fieldset id="sf-perc-campos">
+            <legend class="sr-only">Percentuais</legend>
+            <label class="label-shinatal" for="p-semPunicao">Sem punição no ano</label>
+            <input class="input-shinatal" id="p-semPunicao" name="semPunicao" inputmode="decimal" autocomplete="off" aria-describedby="sf-perc-erro">
+            <label class="label-shinatal" for="p-excelente">Avaliação excelente</label>
+            <input class="input-shinatal" id="p-excelente" name="excelente" inputmode="decimal" autocomplete="off" aria-describedby="sf-perc-erro">
+            <label class="label-shinatal" for="p-bom">Avaliação bom</label>
+            <input class="input-shinatal" id="p-bom" name="bom" inputmode="decimal" autocomplete="off" aria-describedby="sf-perc-erro">
+            <label class="label-shinatal" for="p-regular">Avaliação regular</label>
+            <input class="input-shinatal" id="p-regular" name="regular" inputmode="decimal" autocomplete="off" aria-describedby="sf-perc-erro">
+            <label class="label-shinatal" for="p-insatisfatorio">Avaliação insatisfatória</label>
+            <input class="input-shinatal" id="p-insatisfatorio" name="insatisfatorio" inputmode="decimal" autocomplete="off" aria-describedby="sf-perc-erro">
+          </fieldset>
+          <p id="sf-perc-erro" class="sf-erro" role="alert"></p>
+          <button type="submit" id="sf-perc-salvar" class="btn-pilula btn-pilula--solido btn-pilula--compacto">Salvar percentuais</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="sf-dialogo" class="sf-dialogo" aria-labelledby="sf-dialogo-titulo">
+    <form method="dialog" id="sf-dialogo-form">
+      <h2 id="sf-dialogo-titulo" class="cartao-titulo"></h2>
+      <p id="sf-dialogo-texto" class="registro-detalhe"></p>
+      <div id="sf-dialogo-valor-campo" hidden>
+        <label class="label-shinatal" for="sf-dialogo-valor">Novo valor (R$)</label>
+        <input class="input-shinatal" id="sf-dialogo-valor" inputmode="decimal" autocomplete="off">
+      </div>
+      <div id="sf-dialogo-just-campo">
+        <label class="label-shinatal" for="sf-dialogo-just">Justificativa</label>
+        <textarea class="input-shinatal" id="sf-dialogo-just" rows="3" maxlength="500"></textarea>
+      </div>
+      <p id="sf-dialogo-erro" class="sf-erro" role="alert"></p>
+      <div class="sf-dialogo-botoes">
+        <button type="button" value="cancelar" id="sf-dialogo-cancelar" class="btn-pilula btn-pilula--vidro btn-pilula--compacto">Voltar</button>
+        <button type="submit" value="ok" id="sf-dialogo-ok" class="btn-pilula btn-pilula--solido btn-pilula--compacto">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+</main>
+
+<!-- rodape:inicio -->
+<!-- rodape:fim -->
+
+<script type="module" src="/js/paginas/subfundo.js"></script>
+</body>
+</html>

@@ -59,6 +59,7 @@ const CABECALHO_POR_PAGINA = {
   "gestao.html": ["sistema", "gestao"],
   "contratos.html": ["sistema", "contratos"],
   "atividade.html": ["sistema", "atividade"],
+  "subfundo.html": ["sistema", "subfundo"],
   "solicitacoes.html": ["sistema", "solicitacoes"],
   "avaliacao.html": ["sistema", "avaliacao"],
   "regulamento.html": ["sistema", "regulamento"],
