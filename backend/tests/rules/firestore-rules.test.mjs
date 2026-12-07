@@ -249,6 +249,20 @@ describe("usuarios/{uid}", () => {
     await assertSucceeds(setDoc(doc(db, "usuarios", "colabD3"), perfilPromovido("colabD3", { criadoPor: "admin1" })));
   });
 
+  it("convidado por Admin com e-mail de outro provedor (hotmail) funciona — só o autocadastro exige @shinerio.com", async () => {
+    await seedPendente("colabHotmail", { criadoPor: "admin1", email: "colabhotmail@hotmail.com" });
+    const db = ctx("colabHotmail", { email: "colabhotmail@hotmail.com" }).firestore();
+    await assertSucceeds(setDoc(doc(db, "usuarios", "colabHotmail"),
+      perfilPromovido("colabHotmail", { criadoPor: "admin1", email: "colabhotmail@hotmail.com" })));
+  });
+
+  it("convidado por Admin com e-mail sem formato válido falha mesmo com criadoPor", async () => {
+    await seedPendente("colabEmailRuim", { criadoPor: "admin1", email: "nao-e-email" });
+    const db = ctx("colabEmailRuim", { email: "nao-e-email" }).firestore();
+    await assertFails(setDoc(doc(db, "usuarios", "colabEmailRuim"),
+      perfilPromovido("colabEmailRuim", { criadoPor: "admin1", email: "nao-e-email" })));
+  });
+
   it("criadoPor forjado no perfil (diferente do cadastro pendente) falha", async () => {
     await seedPendente("colabD4");
     const db = ctx("colabD4").firestore();
@@ -426,6 +440,20 @@ describe("cadastrosPendentes/{uid}", () => {
     await seedUsuario("admin1", "admin");
     const db = ctx("admin1").firestore();
     await assertSucceeds(setDoc(doc(db, "cadastrosPendentes", "convidado1"), pendente("convidado1", { criadoPor: "admin1" })));
+  });
+
+  it("Admin convida colaborador com e-mail de qualquer provedor (hotmail), não só @shinerio.com", async () => {
+    await seedUsuario("admin1", "admin");
+    const db = ctx("admin1").firestore();
+    await assertSucceeds(setDoc(doc(db, "cadastrosPendentes", "convidadoHotmail"),
+      pendente("convidadoHotmail", { criadoPor: "admin1", email: "pessoa.convidada@hotmail.com" })));
+  });
+
+  it("Admin convidando com e-mail sem formato válido falha", async () => {
+    await seedUsuario("admin1", "admin");
+    const db = ctx("admin1").firestore();
+    await assertFails(setDoc(doc(db, "cadastrosPendentes", "convidadoRuim"),
+      pendente("convidadoRuim", { criadoPor: "admin1", email: "nao-e-email" })));
   });
 
   it("Admin NÃO registra criadoPor de outra pessoa (spoofing de autoria)", async () => {

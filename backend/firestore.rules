@@ -75,6 +75,14 @@ service cloud.firestore {
       return estaLogado() && request.auth.token.email.matches('.*@shinerio[.]com$');
     }
 
+    // E-mail de formato válido, qualquer provedor — só para o cadastro feito pela gestão
+    // ("Novo colaborador"), que pode convidar alguém sem e-mail @shinerio.com (ex.: hotmail.com).
+    // O autocadastro (a própria pessoa criando a conta) continua exigindo @shinerio.com —
+    // ver emailInstitucional() e cadastroPendenteValido().
+    function formatoEmailValido(email) {
+      return email is string && email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$');
+    }
+
     // E-mail confirmado (link de verificação clicado). É o que separa "conta que existe no Auth"
     // de "colaborador que existe no sistema": usuarios/{uid} só pode ser criado, lido ou editado
     // com o e-mail confirmado (ver seção abaixo) — quem se cadastra com um e-mail inexistente
@@ -186,8 +194,14 @@ service cloud.firestore {
     // hasAll() do create, não aqui.
     function valoresPerfilValidos() {
       let d = request.resource.data;
+      // E-mail: @shinerio.com sempre, EXCETO quem foi convidado pela gestão (`criadoPor`
+      // presente — "Novo colaborador" em gestao.js), que pode ter e-mail de qualquer provedor.
+      // Autocadastro nunca grava `criadoPor` (cadastroPendenteValido() + perfilConfereComPendente
+      // mantêm a exigência @shinerio.com só para esse caminho).
       return d.get('nome', '') is string && d.get('nome', '').size() > 0 && d.get('nome', '').size() <= 120
-        && d.get('email', '') is string && d.get('email', '').matches('.*@shinerio[.]com$')
+        && (d.get('criadoPor', null) != null
+            ? formatoEmailValido(d.get('email', ''))
+            : d.get('email', '') is string && d.get('email', '').matches('.*@shinerio[.]com$'))
         && d.get('cargo', '') is string && d.get('cargo', '').size() <= 80
         && d.get('cargaHoraria', 8) in [4, 6, 8]
         && d.get('status', 'ativo') in statusColaboradorValidos()
@@ -267,10 +281,13 @@ service cloud.firestore {
       // hasOnly() fecha o schema aos campos que o fluxo realmente grava (promoverCadastroPendente
       // em auth.js) — sem isso, o SDK client aceitava qualquer campo extra no create (mass
       // assignment), mesmo que a UI nunca ofereça essa opção.
-      allow create: if emailVerificado() && emailInstitucional()
+      allow create: if emailVerificado()
         && request.auth.uid == uid
         && request.resource.data.email == request.auth.token.email
         && exists(/databases/$(database)/documents/cadastrosPendentes/$(uid))
+        // @shinerio.com sempre, EXCETO quem foi convidado pela gestão (cadastroPendente com
+        // `criadoPor` — ver cadastrosPendentes/{uid} abaixo, que já travou o formato do e-mail).
+        && (emailInstitucional() || cadastroPendente(uid).get('criadoPor', null) != null)
         && perfilConfereComPendente(uid)
         && request.resource.data.role == 'colaborador'
         && request.resource.data.keys().hasAll(['nome', 'email', 'cargaHoraria', 'status'])
@@ -326,15 +343,19 @@ service cloud.firestore {
     // Depois do link do e-mail, o dono lê este doc e cria o usuarios/{uid} (ver regras acima).
     // -------------------------------------------------------------
     match /cadastrosPendentes/{uid} {
+      // E-mail: autocadastro exige @shinerio.com (a própria pessoa só entra com o e-mail
+      // institucional); o convite da gestão ("Novo colaborador") aceita qualquer provedor
+      // (ex.: hotmail.com) — só o formato é validado, em formatoEmailValido().
       allow create: if cadastroPendenteValido()
-        && request.resource.data.email.matches('.*@shinerio[.]com$')
         && (
           (request.auth.uid == uid && emailInstitucional() && !emailVerificado()
             && request.resource.data.email == request.auth.token.email
+            && request.resource.data.email.matches('.*@shinerio[.]com$')
             && !('criadoPor' in request.resource.data))
           ||
           (operadorValido() && ehAdminOuPresidente()
-            && request.resource.data.criadoPor == request.auth.uid)
+            && request.resource.data.criadoPor == request.auth.uid
+            && formatoEmailValido(request.resource.data.email))
         );
       allow read, delete: if emailVerificado()
         && (request.auth.uid == uid || (ehAdminOuPresidente() && estaAtivo()));
