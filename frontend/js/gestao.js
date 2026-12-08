@@ -376,6 +376,45 @@ const CAMPOS_POR_TIPO = {
   role: ["role"]
 };
 
+/* Mês e ano do atraso em dois campos numéricos (03 / 2026), em vez do seletor de mês do
+   navegador, que muda de aparência em cada um. Abre no mês atual; o ano vai do exercício
+   anterior ao atual. O valor gravado continua "AAAA-MM". */
+const NOMES_MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const doisDigitos = (n) => String(n).padStart(2, "0");
+function mesAnoAtual() {
+  const hoje = new Date();
+  return `${hoje.getFullYear()}-${doisDigitos(hoje.getMonth() + 1)}`;
+}
+function mesAnoAtrasoSelecionado() {
+  const mes = document.getElementById("acao-mes").value;
+  const ano = document.getElementById("acao-ano").value;
+  return mes && ano ? `${ano}-${mes}` : "";
+}
+function atualizarResumoMesAno() {
+  const valor = mesAnoAtrasoSelecionado();
+  const resumo = document.getElementById("acao-mes-ano-resumo");
+  if (!valor) { resumo.textContent = ""; return; }
+  const futuro = valor > mesAnoAtual();
+  resumo.textContent = futuro
+    ? "Esse mês ainda não chegou."
+    : `Atrasos de ${NOMES_MESES[Number(valor.slice(5)) - 1]} de ${valor.slice(0, 4)}.`;
+  resumo.classList.toggle("campo-mes-ano-resumo--erro", futuro);
+}
+function prepararMesAnoAtraso() {
+  const hoje = new Date();
+  const selMes = document.getElementById("acao-mes");
+  const selAno = document.getElementById("acao-ano");
+  if (!selMes.options.length) {
+    selMes.innerHTML = NOMES_MESES.map((nome, i) => `<option value="${doisDigitos(i + 1)}" aria-label="${doisDigitos(i + 1)}, ${nome}">${doisDigitos(i + 1)}</option>`).join("");
+    selAno.innerHTML = [hoje.getFullYear(), hoje.getFullYear() - 1].map((a) => `<option value="${a}">${a}</option>`).join("");
+    selMes.addEventListener("change", atualizarResumoMesAno);
+    selAno.addEventListener("change", atualizarResumoMesAno);
+  }
+  selMes.value = doisDigitos(hoje.getMonth() + 1);
+  selAno.value = String(hoje.getFullYear());
+  atualizarResumoMesAno();
+}
+
 function alternarCamposAcao(tipo) {
   const todosOsCampos = ["data-generica", "justificada", "tipo-justificativa", "motivo", "atraso-mes-ano", "atraso-quantidade", "tipo-advertencia", "cargo", "role", "contrato-ativo", "status-colaborador"];
   todosOsCampos.forEach((campo) => {
@@ -384,6 +423,7 @@ function alternarCamposAcao(tipo) {
   (CAMPOS_POR_TIPO[tipo] || []).forEach((campo) => {
     document.querySelectorAll(`[data-campo="${campo}"]`).forEach((el) => el.classList.remove("hidden"));
   });
+  if (tipo === "atraso") prepararMesAnoAtraso();
   document.getElementById("acao-data").placeholder = tipo === "ativar_contrato" ? "Data de ativação" : tipo === "encerrar_contrato" ? "Data de encerramento" : tipo === "alterar_status_colaborador" ? "Data do desligamento" : "Data";
 }
 
@@ -758,14 +798,15 @@ document.getElementById("form-nova-acao").addEventListener("submit", async (e) =
       });
       await registrarLog("falta", `Falta ${justificada ? "justificada" : "injustificada"} lançada em ${data}`, uid, alvoNome);
     } else if (tipo === "atraso") {
-      const mesAno = document.getElementById("acao-mes-ano").value;
+      const mesAno = mesAnoAtrasoSelecionado();
       const quantidadeAtrasos = Number(document.getElementById("acao-quantidade-atrasos").value) || 0;
-      if (!mesAno || quantidadeAtrasos <= 0) return mostrarToast("Informe o mês/ano e a quantidade de atrasos.", "erro");
+      if (!mesAno || quantidadeAtrasos <= 0) return mostrarToast("Informe o mês, o ano e a quantidade de atrasos.", "erro");
+      if (mesAno > mesAnoAtual()) return mostrarToast("O mês do atraso não pode ser depois do mês atual.", "erro");
       await addDoc(collection(db, "atrasos"), {
         uid, mesAno, quantidadeAtrasos,
         registradoPor: perfil.uid, criadoEm: serverTimestamp()
       });
-      await registrarLog("atraso", `${quantidadeAtrasos} atraso(s) lançado(s) para ${mesAno}`, uid, alvoNome);
+      await registrarLog("atraso", `${quantidadeAtrasos} atraso(s) lançado(s) para ${mesAno.slice(5)}/${mesAno.slice(0, 4)}`, uid, alvoNome);
     } else if (tipo === "advertencia") {
       const tipoAdvertencia = document.getElementById("acao-tipo-advertencia").value;
       await addDoc(collection(db, "advertencias"), {

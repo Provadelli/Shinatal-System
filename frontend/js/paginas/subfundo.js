@@ -24,7 +24,7 @@ const ROTULO_STATUS = {
 };
 const ROTULO_TIPO = { excelencia: "Sem punição", avaliacao: "Avaliação" };
 const ROTULO_ACAO = {
-  confirmar: "Confirmar", pagar: "Marcar como pago", corrigir: "Corrigir valor", cancelar: "Cancelar",
+  confirmar: "Confirmar", pagar: "Pagar", corrigir: "Corrigir valor", cancelar: "Cancelar",
   reabrir: "Reabrir", desfazer_pagamento: "Desfazer pagamento"
 };
 
@@ -45,7 +45,7 @@ async function carregar() {
     console.error("[Shinatal] Falha ao carregar o subfundo:", erro);
     $("sf-atualizado").textContent = "Não foi possível atualizar.";
     if (!estado.sub) {
-      $("sf-linhas").innerHTML = `<tr><td colspan="7" class="estado-vazio"><p class="estado-vazio-titulo">Não foi possível carregar os bônus</p><p>Tente novamente em instantes.</p></td></tr>`;
+      $("sf-linhas").innerHTML = `<tr><td colspan="6" class="estado-vazio"><p class="estado-vazio-titulo">Não foi possível carregar os bônus</p><p>Tente novamente em instantes.</p></td></tr>`;
       $("sf-punicoes").innerHTML = itemEstadoVazio("error", "Não foi possível carregar as entradas", "Tente novamente em instantes.");
     }
     mostrarToast("Não foi possível carregar o subfundo. Tente novamente.", "erro");
@@ -92,7 +92,7 @@ function renderLinhas() {
     .sort((a, b) => nomeDe(a.uid).localeCompare(nomeDe(b.uid), "pt-BR"));
 
   if (!linhas.length) {
-    $("sf-linhas").innerHTML = `<tr><td colspan="7" class="estado-vazio"><p class="estado-vazio-titulo">Ainda não há cotas no exercício</p></td></tr>`;
+    $("sf-linhas").innerHTML = `<tr><td colspan="6" class="estado-vazio"><p class="estado-vazio-titulo">Ainda não há cotas no exercício</p></td></tr>`;
     return;
   }
   $("sf-linhas").innerHTML = linhas.map(({ uid, r, bonus }) => {
@@ -109,27 +109,43 @@ function renderLinhas() {
         <td data-rotulo="Descontos" class="sf-num">${descontos ? `${reais(descontos)}<span class="registro-detalhe block">${escaparHTML(motivo)}</span>` : reais(0)}</td>
         <td data-rotulo="Bônus a pagar" class="sf-num"><strong>${reais(aPagar)}</strong></td>
         <td data-rotulo="Total a receber" class="sf-num">${reais(total)}</td>
-        <td data-rotulo="Situação">${situacaoHTML(bonus, r)}</td>
-        <td class="celula-acoes">${acoesHTML(bonus)}</td>
+        <td data-rotulo="Bônus e ações" class="sf-cel-bonus">${bonusHTML(bonus, r)}</td>
       </tr>`;
   }).join("");
 }
 
-function situacaoHTML(bonus, r) {
+/* Um bloco por bônus: o que é, quanto vale e a situação; logo abaixo, as ações daquele bônus.
+   A ação que faz o bônus andar (confirmar, pagar, reabrir) é a única preenchida. */
+const icones = { confirmar: "check", pagar: "payments", corrigir: "edit", cancelar: "close", reabrir: "undo", desfazer_pagamento: "undo" };
+const PESO_ACAO = { confirmar: "primario", pagar: "primario", reabrir: "primario", corrigir: "discreto", desfazer_pagamento: "discreto", cancelar: "perigo" };
+const ORDEM_PESO = { primario: 0, discreto: 1, perigo: 2 };
+
+function bonusHTML(bonus, r) {
   if (!bonus.length) return `<span class="badge badge-neutro">${r.punido ? "Sem bônus (punição)" : "Sem bônus"}</span>`;
-  return `<ul class="sf-situacoes">${bonus.map((b) => {
+  return `<ul class="sf-bonus-lista">${bonus.map((b) => {
     const [rotulo, classe] = b.status === "cancelado" && b.cancelamento === "manual" ? ["Cancelado", "badge-neutro"] : ROTULO_STATUS[b.status] || [b.status, "badge-neutro"];
     const aviso = divergenciaBonus(b, estado.sub.calculados[b.id]);
     const avisoHTML = aviso ? `<span class="badge badge-perigo">${aviso.motivo === "valor" ? `Cálculo atual: ${reais(aviso.valorCalculado)}` : "Perdeu o direito depois do pagamento"}</span>` : "";
-    return `<li><span class="registro-detalhe">${ROTULO_TIPO[b.tipo]}: <strong class="sf-num-inline">${reais(b.valorCentavos)}</strong></span> <span class="badge ${classe}">${rotulo}</span>${avisoHTML}</li>`;
+    return `
+      <li class="sf-bonus">
+        <div class="sf-bonus-topo">
+          <span class="sf-bonus-tipo">${ROTULO_TIPO[b.tipo]}</span>
+          <strong class="sf-num-inline">${reais(b.valorCentavos)}</strong>
+          <span class="badge ${classe}">${rotulo}</span>
+          ${avisoHTML}
+        </div>
+        ${acoesHTML(b)}
+      </li>`;
   }).join("")}</ul>`;
 }
 
-function acoesHTML(bonus) {
-  const botoes = bonus.flatMap((b) => acoesPermitidas(b, perfil.role, perfil.uid).map((acao) => `
-    <button type="button" class="btn-pilula btn-pilula--vidro btn-pilula--compacto" data-bonus="${escaparHTML(b.id)}" data-acao="${acao}"
-      aria-label="${ROTULO_ACAO[acao]}: bônus ${ROTULO_TIPO[b.tipo].toLowerCase()} de ${escaparHTML(nomeDe(b.uid))}">${ROTULO_ACAO[acao]}${bonus.length > 1 ? ` <span class="registro-detalhe">(${ROTULO_TIPO[b.tipo]})</span>` : ""}</button>`));
-  return botoes.length ? `<div class="sf-acoes">${botoes.join("")}</div>` : "";
+function acoesHTML(b) {
+  const acoes = acoesPermitidas(b, perfil.role, perfil.uid)
+    .sort((x, y) => ORDEM_PESO[PESO_ACAO[x]] - ORDEM_PESO[PESO_ACAO[y]]);
+  if (!acoes.length) return "";
+  return `<div class="sf-acoes">${acoes.map((acao) => `
+    <button type="button" class="sf-botao sf-botao--${PESO_ACAO[acao]}" data-bonus="${escaparHTML(b.id)}" data-acao="${acao}"
+      aria-label="${ROTULO_ACAO[acao]}: bônus ${ROTULO_TIPO[b.tipo].toLowerCase()} de ${escaparHTML(nomeDe(b.uid))}"><span class="material-symbols-outlined" aria-hidden="true">${icones[acao]}</span>${acao === "corrigir" ? "Corrigir" : ROTULO_ACAO[acao]}</button>`).join("")}</div>`;
 }
 
 function renderPunicoes(punicoes) {

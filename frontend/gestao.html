@@ -8,7 +8,7 @@
 <link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png" />
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
 <!-- fontes:inicio -->
-<link rel="preload" as="font" type="font/woff2" href="assets/fonts/material-symbols-outlined-bdec7df173.woff2" crossorigin />
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/material-symbols-outlined-5e4dca9b60.woff2" crossorigin />
 <link rel="stylesheet" href="css/fontes.css" />
 <!-- fontes:fim -->
 <link rel="stylesheet" href="/css/tailwind.css" />
@@ -405,10 +405,21 @@
         <label for="acao-motivo" class="label-shinatal">Motivo</label>
         <textarea id="acao-motivo" class="input-shinatal !pl-3" rows="2" maxlength="500"></textarea>
       </div>
-      <div data-campo="atraso-mes-ano" class="hidden">
-        <label for="acao-mes-ano" class="label-shinatal">Mês/Ano do atraso</label>
-        <input id="acao-mes-ano" class="input-shinatal !pl-3" type="month" />
-      </div>
+      <fieldset data-campo="atraso-mes-ano" class="hidden campo-mes-ano" aria-describedby="acao-mes-ano-resumo">
+        <legend class="label-shinatal">Mês e ano do atraso</legend>
+        <div class="campo-mes-ano-linha">
+          <div>
+            <label for="acao-mes" class="campo-mes-ano-rotulo">Mês</label>
+            <select id="acao-mes" class="input-shinatal !pl-3 campo-mes-ano-valor"></select>
+          </div>
+          <span class="campo-mes-ano-barra" aria-hidden="true">/</span>
+          <div>
+            <label for="acao-ano" class="campo-mes-ano-rotulo">Ano</label>
+            <select id="acao-ano" class="input-shinatal !pl-3 campo-mes-ano-valor"></select>
+          </div>
+        </div>
+        <p id="acao-mes-ano-resumo" class="campo-mes-ano-resumo" aria-live="polite"></p>
+      </fieldset>
       <div data-campo="atraso-quantidade" class="hidden">
         <label for="acao-quantidade-atrasos" class="label-shinatal">Quantidade de atrasos no mês</label>
         <input id="acao-quantidade-atrasos" class="input-shinatal !pl-3" type="number" min="1" max="31" step="1" />
