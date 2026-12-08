@@ -84,12 +84,12 @@ async function buscarPorUid(nomeColecao, uid) {
 
 function renderizarPerfilBasico(p) {
   document.getElementById("avatar-perfil").innerHTML = construirAvatarHTML(p);
-  document.getElementById("perfil-nome").textContent = p.nome || "—";
-  document.getElementById("perfil-cargo").textContent = p.cargo ? `${p.cargo} · ${formatarJornadaSemanal(p.cargaHoraria)}` : "—";
-  document.getElementById("perfil-email").textContent = p.email || "—";
+  document.getElementById("perfil-nome").textContent = p.nome || "Não informado";
+  document.getElementById("perfil-cargo").textContent = p.cargo ? `${p.cargo}, ${formatarJornadaSemanal(p.cargaHoraria)}` : "Não informado";
+  document.getElementById("perfil-email").textContent = p.email || "Não informado";
   document.getElementById("perfil-admissao").textContent = p.dataAdmissao
     ? `Admissão em ${formatarData(p.dataAdmissao)}`
-    : "—";
+    : "Não informado";
 }
 
 /* ------------------------------------------------------------------ */
@@ -145,7 +145,7 @@ function renderizarMeusDados() {
     ? `Você aceitou os Termos de Uso e a Política de Privacidade (versão ${perfil.aceiteTermos.versao})${quando ? ` em ${quando}` : ""}.`
     : "";
   document.getElementById("email-encarregado").textContent = ENCARREGADO.email;
-  document.getElementById("link-pedido-titular").href = linkEncarregado(`Pedido do titular — ${perfil.nome || perfil.email}`);
+  document.getElementById("link-pedido-titular").href = linkEncarregado(`Pedido do titular: ${perfil.nome || perfil.email}`);
   document.getElementById("btn-remover-foto").classList.toggle("hidden", !perfil.fotoBase64);
 }
 renderizarMeusDados();
@@ -172,7 +172,7 @@ document.getElementById("btn-baixar-dados").addEventListener("click", async (e) 
     const { uid, ...dadosPerfil } = perfil;
     const exportacao = paraJson({
       sobre: {
-        sistema: "Shinatal — programa de premiação da Shine Rio",
+        sistema: "Shinatal, programa de premiação da Shine Rio",
         controladora: CONTROLADORA,
         encarregado: ENCARREGADO,
         geradoEm: new Date(),

@@ -46,25 +46,25 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, saldo
   container.innerHTML = `
     <div class="space-y-5">
       <div>
-        <h3 class="font-display text-headline-md text-on-surface">${escaparHTML(usuario.nome) || "—"}</h3>
-        <p class="font-body text-label-sm text-on-surface-variant">${escaparHTML(usuario.cargo) || "—"} · ${formatarJornadaSemanal(usuario.cargaHoraria)}</p>
+        <h3 class="font-display text-headline-md text-on-surface">${escaparHTML(usuario.nome) || "Sem nome"}</h3>
+        <p class="font-body text-label-sm text-on-surface-variant">${escaparHTML(usuario.cargo) || "Cargo não informado"}, ${formatarJornadaSemanal(usuario.cargaHoraria)}</p>
       </div>
-      <p class="font-body text-label-sm text-on-surface-variant">Admissão em ${usuario.dataAdmissao ? formatarData(usuario.dataAdmissao) : "—"}</p>
+      <p class="font-body text-label-sm text-on-surface-variant">Admissão em ${usuario.dataAdmissao ? formatarData(usuario.dataAdmissao) : "data não informada"}</p>
 
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div class="bloco-indicador">
           <p class="font-body text-label-sm text-on-surface-variant">Faltas injustificadas</p>
           <p class="font-display text-headline-md text-on-surface">${resultado.numeroFaltas}</p>
-          <p class="font-body text-label-sm text-christmas-red">${descontoFaltas ? "-" + formatarMoeda(descontoFaltas) : "—"}</p>
+          <p class="font-body text-label-sm text-christmas-red">${descontoFaltas ? "-" + formatarMoeda(descontoFaltas) : "Nenhum"}</p>
         </div>
         <div class="bloco-indicador">
           <p class="font-body text-label-sm text-on-surface-variant">Pontos de atraso</p>
           <p class="font-display text-headline-md text-on-surface">${resultado.pontosAtraso}</p>
-          <p class="font-body text-label-sm text-christmas-red">${resultado.pontosAtraso ? "-" + resultado.pontosAtraso + "%" : "—"}</p>
+          <p class="font-body text-label-sm text-christmas-red">${resultado.pontosAtraso ? "-" + resultado.pontosAtraso + "%" : "Nenhum"}</p>
         </div>
         <div class="bloco-indicador">
           <p class="font-body text-label-sm text-on-surface-variant">Participação no fundo</p>
-          <p class="font-display text-headline-md text-on-surface">${participacaoPct.toFixed(1)}%</p>
+          <p class="font-display text-headline-md text-on-surface">${participacaoPct.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%</p>
         </div>
       </div>
 
@@ -74,7 +74,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, saldo
         <ul class="space-y-1">
           ${faltasOrdenadas.map((f) => `
             <li class="flex items-center justify-between gap-2 font-body text-label-sm linha-registro">
-              <span>${formatarData(f.data)} — ${f.justificada ? "justificada" : "injustificada"}${f.motivo ? ` (${escaparHTML(f.motivo)})` : ""}</span>
+              <span>${formatarData(f.data)}, ${f.justificada ? "justificada" : "injustificada"}${f.motivo ? ` (${escaparHTML(f.motivo)})` : ""}</span>
               ${botaoExcluir("falta", f.id, tiposExcluiveis)}
             </li>`).join("")}
         </ul>` : `<p class="font-body text-label-sm text-on-surface-variant">Nenhuma falta registrada.</p>`}
@@ -86,18 +86,18 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, saldo
         <ul class="space-y-1">
           ${mesesComAtraso.map(([mes, qtd]) => `
             <li class="flex justify-between font-body text-label-sm linha-registro">
-              <span>${mes}</span><span>${qtd} atraso(s) · ${pontosDoMes(qtd)} ponto(s)</span>
+              <span>${mes}</span><span>${qtd} atraso(s), ${pontosDoMes(qtd)} ponto(s)</span>
             </li>`).join("")}
         </ul>
       </div>` : ""}
 
       ${atrasosOrdenados.length ? `
       <div>
-        <p class="font-body font-semibold text-on-surface mb-1">Atrasos — detalhado</p>
+        <p class="font-body font-semibold text-on-surface mb-1">Atrasos detalhados</p>
         <ul class="space-y-1">
           ${atrasosOrdenados.map((a) => `
             <li class="flex items-center justify-between gap-2 font-body text-label-sm linha-registro">
-              <span>${escaparHTML(formatarMesAno(a.mesAno))} — ${escaparHTML(a.quantidadeAtrasos ?? "?")} atraso(s)</span>
+              <span>${escaparHTML(formatarMesAno(a.mesAno))}: ${escaparHTML(a.quantidadeAtrasos ?? "?")} atraso(s)</span>
               ${botaoExcluir("atraso", a.id, tiposExcluiveis)}
             </li>`).join("")}
         </ul>
@@ -109,7 +109,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, saldo
         <ul class="space-y-1">
           ${advertenciasOrdenadas.map((a) => `
             <li class="flex items-center justify-between gap-2 font-body text-label-sm linha-registro">
-              <span>${escaparHTML(ROTULOS_ADVERTENCIA[a.tipo] || a.tipo)} — ${formatarData(a.data)}${a.motivo ? ` (${escaparHTML(a.motivo)})` : ""}</span>
+              <span>${escaparHTML(ROTULOS_ADVERTENCIA[a.tipo] || a.tipo)} em ${formatarData(a.data)}${a.motivo ? ` (${escaparHTML(a.motivo)})` : ""}</span>
               ${botaoExcluir("advertencia", a.id, tiposExcluiveis)}
             </li>`).join("")}
         </ul>` : `<p class="font-body text-label-sm text-on-surface-variant">Nenhuma advertência registrada.</p>`}
@@ -119,7 +119,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, saldo
         <p class="font-body font-semibold text-on-surface mb-1">Avaliação de desempenho (${anoExercicio})</p>
         ${avaliacaoDoAno ? `
         <div class="flex items-center justify-between gap-2 font-body text-label-sm linha-registro">
-          <span>${escaparHTML(ROTULOS_CONCEITO[avaliacaoDoAno.conceito] || avaliacaoDoAno.conceito)}${avaliacaoDoAno.data ? " em " + formatarData(avaliacaoDoAno.data) : ""}${avaliacaoDoAno.justificativa ? ` · ${escaparHTML(avaliacaoDoAno.justificativa)}` : ""}</span>
+          <span>${escaparHTML(ROTULOS_CONCEITO[avaliacaoDoAno.conceito] || avaliacaoDoAno.conceito)}${avaliacaoDoAno.data ? " em " + formatarData(avaliacaoDoAno.data) : ""}${avaliacaoDoAno.justificativa ? `. ${escaparHTML(avaliacaoDoAno.justificativa)}` : ""}</span>
           ${botaoExcluir("avaliacao", avaliacaoDoAno.id, tiposExcluiveis)}
         </div>` : `<p class="font-body text-label-sm text-on-surface-variant">Ainda não finalizada este ano. Acompanhe em <a href="/avaliacao" class="underline">Avaliação de desempenho</a>.</p>`}
       </div>
@@ -128,7 +128,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, saldo
         <p class="font-body font-semibold text-on-surface mb-2">Cota estimada</p>
         <div class="space-y-1 font-body text-label-sm">
           <div class="flex justify-between"><span class="text-on-surface-variant">Cota do rateio (sem punições)</span><span>${formatarMoeda(demo ? demo.base : resultado.cotaBase)}</span></div>
-          ${(demo?.punicoes || []).map((p) => `<div class="flex justify-between gap-3 text-christmas-red"><span>${escaparHTML(p.rotulo)} · -${formatarPercentual(p.percentual)}${p.eventos.length ? ` · ${[...new Set(p.eventos.map((e) => formatarData(e.data)))].join(", ")}` : ""}</span><span class="shrink-0">${p.aplicada ? "-" + formatarMoeda(p.valor) : "não aplicada (limite de dois redutores)"}</span></div>`).join("")}
+          ${(demo?.punicoes || []).map((p) => `<div class="flex justify-between gap-3 text-christmas-red"><span>${escaparHTML(p.rotulo)}: -${formatarPercentual(p.percentual)}${p.eventos.length ? ` em ${[...new Set(p.eventos.map((e) => formatarData(e.data)))].join(", ")}` : ""}</span><span class="shrink-0">${p.aplicada ? "-" + formatarMoeda(p.valor) : "não aplicada (limite de dois redutores)"}</span></div>`).join("")}
           ${demo?.bonusPerdido ? `<div class="flex justify-between gap-3 text-on-surface-variant"><span>Bônus de boa conduta</span><span class="shrink-0">sem direito desde ${formatarData(resultado.primeiraPunicao)}</span></div>` : ""}
           ${demo?.recebido ? `<div class="flex justify-between gap-3 text-secondary"><span>Valor recebido</span><span class="shrink-0">+${formatarMoeda(demo.recebido)}</span></div>` : ""}
           <div class="flex justify-between font-bold text-on-surface pt-1 border-t border-outline-variant/20"><span>Cota final estimada</span><span>${resultado.elegivel ? formatarMoeda(resultado.cotaFinal) : "Inelegível"}</span></div>

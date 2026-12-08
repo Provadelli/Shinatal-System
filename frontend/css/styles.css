@@ -3759,3 +3759,6 @@ html.movimento-pausado .cartao-cota::after { animation: none !important; }
   .sf-dialogo:not([open]) { transform: none; }
   @starting-style { .sf-dialogo[open] { transform: none; } }
 }
+
+/* ===== Fase 7: perfil e painel do colaborador ===== */
+.bloco-indicador .font-display, #perfil-nome { letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
