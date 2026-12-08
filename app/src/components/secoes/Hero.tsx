@@ -110,7 +110,7 @@ export function Hero() {
           playsInline
           preload="none"
           disablePictureInPicture
-          {...{ disableremoteplayback: "" }}
+          disableRemotePlayback
           aria-hidden="true"
           tabIndex={-1}
         />

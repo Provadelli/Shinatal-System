@@ -235,7 +235,7 @@ function mostrarAvisoConfiguracao() {
   aviso.className =
     "fixed top-0 inset-x-0 z-[9999] bg-christmas-red text-white text-center text-sm py-2 px-4 font-body";
   aviso.textContent =
-    "Firebase ainda não configurado — edite js/firebase-init.js com as credenciais do projeto (veja docs/guias/SETUP.md).";
+    "Firebase ainda não configurado: edite js/firebase-init.js com as credenciais do projeto (veja docs/guias/SETUP.md).";
   document.body.prepend(aviso);
 }
 
@@ -243,7 +243,7 @@ function mostrarAvisoConfiguracao() {
 export function traduzirErroAuth(erro) {
   const codigo = erro?.code || "";
   const mapa = {
-    "shinatal/email-nao-verificado": "Confirme seu e-mail antes de entrar. Reenviamos o link de verificação — confira sua caixa de entrada (e o spam).",
+    "shinatal/email-nao-verificado": "Confirme seu e-mail antes de entrar. Reenviamos o link de verificação. Confira sua caixa de entrada (e o spam).",
     "shinatal/ativacao-falhou": "Não foi possível ativar seu cadastro agora. Tente novamente em instantes.",
     "shinatal/termos-nao-aceitos": "Para criar a conta, marque que leu e concorda com os Termos de Uso e a Política de Privacidade.",
     "shinatal/dados-invalidos": "Confira os dados: nome (até 120 caracteres), cargo (até 80), tempo de trabalho, data de admissão válida (não futura) e senha com pelo menos 6 caracteres.",
