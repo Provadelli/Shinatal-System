@@ -3491,3 +3491,92 @@ html.movimento-pausado .cartao-cota::after { animation: none !important; }
   .sf-tabela td.celula-acoes { flex-wrap: wrap; gap: 0.4rem; }
   .sf-tabela .sf-situacoes li { justify-content: flex-end; }
 }
+
+/* ==================================================================
+   Casca do sistema, revisão de 12/2026 (Fase 2)
+   Movimento: curva crítica (sem quique), resposta no toque, entrada e saída pelo mesmo caminho.
+   ================================================================== */
+:root {
+  --mola: cubic-bezier(0.32, 0.72, 0, 1);
+  --mola-rapida: 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Menu do computador: o espaço entre itens acompanha a largura da tela, então caber mais um item
+   não exige ajuste manual. Item ativo vira uma pílula, não um fio solto abaixo do texto. */
+.nav-sistema { gap: clamp(0.125rem, 0.6vw, 0.5rem); }
+.nav-pilula {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem clamp(0.55rem, 0.9vw, 0.9rem);
+  border-radius: 9999px;
+  font-family: "Inter", sans-serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  transition: color var(--mola-rapida), background-color var(--mola-rapida), transform 120ms ease-out;
+}
+.nav-pilula:hover { background: rgba(14, 59, 46, 0.06); color: var(--shinatal-verde-escuro); }
+.nav-pilula:active { transform: scale(0.97); }
+.nav-pilula[aria-current="page"] {
+  background: rgba(14, 59, 46, 0.1);
+  color: var(--shinatal-verde-escuro);
+  font-weight: 600;
+}
+.nav-pilula[aria-current="page"]::after { display: none; }
+.nav-pilula:focus-visible { outline: 2px solid var(--shinatal-verde-escuro); outline-offset: 2px; }
+
+.selo-papel {
+  align-items: center;
+  padding: 0.3rem 0.7rem;
+  border-radius: 9999px;
+  background: rgba(201, 160, 72, 0.16);
+  color: var(--shinatal-ouro-texto);
+  font-family: "Inter", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.header-sistema .botao-menu {
+  font-family: "Inter", sans-serif;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  transition: background-color var(--mola-rapida), color var(--mola-rapida), transform 120ms ease-out;
+}
+.header-sistema .botao-menu:active { transform: scale(0.96); }
+
+/* Menu do celular: desce de baixo do cabeçalho e recolhe para cima, pelo mesmo caminho.
+   Só CSS: a transição parte do estado atual, então tocar de novo no meio inverte sem salto. */
+.menu-sistema {
+  transform-origin: top center;
+  transition: opacity 260ms var(--mola), transform 380ms var(--mola), display 380ms allow-discrete, overlay 380ms allow-discrete;
+}
+.menu-sistema[hidden] { display: none; opacity: 0; transform: translateY(-0.75rem) scale(0.985); }
+@starting-style {
+  .menu-sistema:not([hidden]) { opacity: 0; transform: translateY(-0.75rem) scale(0.985); }
+}
+.menu-sistema a, .menu-sistema button { animation: none; border-radius: 0.75rem; transition: background-color var(--mola-rapida); }
+.menu-sistema a:active, .menu-sistema button:active { background: rgba(14, 59, 46, 0.07); }
+.menu-sistema a[aria-current="page"] { background: rgba(14, 59, 46, 0.08); box-shadow: none; padding-left: 0.75rem; }
+
+/* Barra de atalhos: resposta no instante do toque e rótulo legível (11 px, sem caixa alta). */
+.dock-sistema .dock-item {
+  -webkit-tap-highlight-color: transparent;
+  font-family: "Inter", sans-serif;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  transition: color var(--mola-rapida), background-color var(--mola-rapida), transform 120ms ease-out;
+}
+.dock-sistema .dock-item:active { transform: scale(0.93); }
+.dock-sistema .dock-item[aria-current="page"] { font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-sistema { transition: opacity 150ms linear, display 150ms allow-discrete; }
+  .menu-sistema[hidden], .menu-sistema:not([hidden]) { transform: none; }
+  @starting-style { .menu-sistema:not([hidden]) { transform: none; } }
+  .nav-pilula:active, .dock-sistema .dock-item:active, .header-sistema .botao-menu:active { transform: none; }
+}
