@@ -158,7 +158,7 @@
 
 <!-- ===== Painel lateral: um contrato, com dados, funcionários e histórico em seções de uma só rolagem.
      No computador desliza da direita; no celular sobe de baixo (folha). Sai pelo mesmo caminho. ===== -->
-<div id="modal-contrato-empresarial" role="dialog" aria-modal="true" aria-labelledby="ce-titulo" data-painel-lateral data-fundo class="hidden fixed inset-0 z-50 bg-inverse-surface/40">
+<div id="modal-contrato-empresarial" role="dialog" aria-modal="true" aria-labelledby="ce-titulo" data-fundo class="hidden fixed inset-0 z-50 items-center justify-center">
   <div class="painel-lateral painel-contrato">
     <span class="painel-contrato-alca" aria-hidden="true"></span>
     <div class="painel-lateral-cabecalho">
@@ -180,7 +180,7 @@
       <h3 id="ce-secao-dados" class="ce-secao-titulo">Dados do contrato</h3>
       <form id="form-contrato-empresarial" class="space-y-4" novalidate>
         <p id="ce-aviso-bloqueio" class="hidden font-body text-label-sm text-on-surface-variant bg-surface-container rounded-lg px-3 py-2">
-          <strong class="text-on-surface">Nome, CNPJ, valor, data de início e quadro inicial</strong> são definidos só no cadastro e não podem ser alterados depois. Para mudar o prazo do contrato, ajuste "Encerramento previsto" abaixo — para mudar a quantidade de funcionários, use a seção Funcionários.
+          <strong class="text-on-surface">Nome, CNPJ, valor, data de início e quadro inicial</strong> são definidos só no cadastro e não podem ser alterados depois. Para mudar o prazo do contrato, ajuste "Encerramento previsto" abaixo, e para mudar a quantidade de funcionários, use a seção Funcionários.
         </p>
         <div>
           <label for="ce-nome" class="label-shinatal">Nome da empresa</label>
@@ -192,9 +192,9 @@
           <p id="ce-cnpj-status" role="status" class="font-body text-label-sm mt-1.5 min-h-[1em]"></p>
         </div>
         <div>
-          <label for="ce-valor-contrato" class="label-shinatal">Valor do contrato (R$) — opcional</label>
+          <label for="ce-valor-contrato" class="label-shinatal">Valor do contrato (R$), opcional</label>
           <input id="ce-valor-contrato" class="input-shinatal !pl-3" type="number" min="0" step="0.01" placeholder="Ex: 12000.00" />
-          <p class="font-body text-label-sm text-on-surface-variant mt-1.5">Só para referência/monitoramento — não entra no cálculo do Fundo Shinatal.</p>
+          <p class="font-body text-label-sm text-on-surface-variant mt-1.5">Só para referência/monitoramento, não entra no cálculo do Fundo Shinatal.</p>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -213,7 +213,7 @@
         <div>
           <label for="ce-qtd-iniciais" class="label-shinatal">Quantidade de funcionários (quadro inicial)</label>
           <input id="ce-qtd-iniciais" required class="input-shinatal !pl-3" type="number" min="0" step="1" placeholder="Ex: 55" />
-          <p class="font-body text-label-sm text-on-surface-variant mt-1.5">Quantos funcionários entraram junto com a ativação do contrato — não precisa nomear cada um aqui.</p>
+          <p class="font-body text-label-sm text-on-surface-variant mt-1.5">Quantos funcionários entraram junto com a ativação do contrato, não precisa nomear cada um aqui.</p>
         </div>
         <div class="bg-surface-container rounded-lg px-4 py-3 flex items-center justify-between">
           <span class="font-body text-label-sm text-on-surface-variant">Será creditado ao Fundo Shinatal (quadro inicial)</span>
@@ -265,7 +265,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p class="font-body font-bold text-on-surface">Quadro inicial (implantação do contrato)</p>
-              <div id="ce-quadro-inicial-resumo" class="flex flex-wrap gap-1.5 mt-1.5">—</div>
+              <div id="ce-quadro-inicial-resumo" class="flex flex-wrap gap-1.5 mt-1.5">Nenhum</div>
             </div>
             <button id="btn-saida-inicial" type="button" aria-label="Registrar saída do quadro inicial" class="btn-fantasma !py-2 !px-3 flex items-center gap-2 text-sm whitespace-nowrap">
               <span class="material-symbols-outlined text-lg" aria-hidden="true">person_remove</span> Registrar saída do quadro inicial
@@ -297,7 +297,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p class="font-body font-semibold text-on-surface text-sm">Pausar funcionários do quadro inicial</p>
-                <div id="ce-pausas-quadro-inicial-resumo" class="flex flex-wrap gap-1.5 mt-1.5">—</div>
+                <div id="ce-pausas-quadro-inicial-resumo" class="flex flex-wrap gap-1.5 mt-1.5">Nenhum</div>
               </div>
               <button id="btn-pausar-quadro-inicial" type="button" aria-label="Pausar funcionários do quadro inicial" class="btn-fantasma !py-2 !px-3 flex items-center gap-2 text-sm whitespace-nowrap">
                 <span class="material-symbols-outlined text-lg" aria-hidden="true">pause_circle</span> Pausar
@@ -344,7 +344,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p class="font-body font-bold text-on-surface">Funcionários que entraram durante o contrato</p>
-              <div id="ce-entradas-resumo" class="flex flex-wrap gap-1.5 mt-1.5">—</div>
+              <div id="ce-entradas-resumo" class="flex flex-wrap gap-1.5 mt-1.5">Nenhum</div>
             </div>
             <button id="btn-nova-entrada" type="button" aria-label="Registrar entrada de funcionário" class="btn-fantasma !py-2 !px-3 flex items-center gap-2 text-sm whitespace-nowrap">
               <span class="material-symbols-outlined text-lg" aria-hidden="true">person_add</span> Registrar entrada
@@ -390,7 +390,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p class="font-body font-semibold text-on-surface text-sm">Pausar funcionários que entraram durante o contrato</p>
-                <div id="ce-pausas-entradas-resumo" class="flex flex-wrap gap-1.5 mt-1.5">—</div>
+                <div id="ce-pausas-entradas-resumo" class="flex flex-wrap gap-1.5 mt-1.5">Nenhum</div>
               </div>
               <button id="btn-pausar-entradas" type="button" aria-label="Pausar funcionários que entraram durante o contrato" class="btn-fantasma !py-2 !px-3 flex items-center gap-2 text-sm whitespace-nowrap">
                 <span class="material-symbols-outlined text-lg" aria-hidden="true">pause_circle</span> Pausar

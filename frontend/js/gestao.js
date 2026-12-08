@@ -159,7 +159,7 @@ function renderEventosPunicao() {
   const { eventos } = state.distribuicao;
   document.getElementById("fundo-eventos").classList.toggle("hidden", !eventos.length);
   document.getElementById("fundo-eventos-lista").innerHTML = eventos.map((e) => {
-    const nome = state.usuarios.find((u) => u.uid === e.uid)?.nome || "—";
+    const nome = state.usuarios.find((u) => u.uid === e.uid)?.nome || "Não informado";
     return `<li class="flex justify-between gap-3"><span><strong class="font-semibold">${escaparHTML(nome)}</strong>, ${escaparHTML(e.rotulo)} <span class="opacity-75">em ${formatarData(e.data)}</span></span><span class="shrink-0 tabular-nums">-${formatarMoeda(e.valor)}</span></li>`;
   }).join("");
 }
@@ -240,12 +240,12 @@ function renderDiretorio() {
           <div class="flex items-center gap-3">
             <div class="avatar w-9 h-9 text-xs shrink-0 overflow-hidden" aria-hidden="true">${avatar}</div>
             <div>
-              <p class="registro-titulo leading-tight">${escaparHTML(u.nome) || "—"}</p>
+              <p class="registro-titulo leading-tight">${escaparHTML(u.nome) || "Não informado"}</p>
               <p class="registro-detalhe">${ROTULOS_ROLE[u.role] || "Colaborador"}</p>
             </div>
           </div>
         </td>
-        <td data-rotulo="Cargo"><span>${escaparHTML(u.cargo) || "—"}<span class="registro-detalhe block">${formatarJornadaSemanal(u.cargaHoraria)}</span></span></td>
+        <td data-rotulo="Cargo" class="cel-cargo"><span>${escaparHTML(u.cargo) || "Sem cargo"}<span class="registro-detalhe block">${formatarJornadaSemanal(u.cargaHoraria)}</span></span></td>
         ${celulaOcorrencia("Faltas", oc.faltas)}
         ${celulaOcorrencia("Pontos de atraso", oc.atrasos, `${oc.totalAtrasos} atraso(s) em ${ANO_EXERCICIO}; 6 no mesmo mês = 1 ponto`)}
         ${celulaOcorrencia("Advertências", oc.advertencias)}
@@ -330,7 +330,7 @@ function popularSelects() {
     .sort((a, b) => (a.nome || "").localeCompare(b.nome || ""))
     // escaparHTML: `nome` é editável pelo próprio colaborador (perfil) — sem escape aqui, um nome
     // com HTML virava XSS armazenado executando na sessão de todo gestor que abrisse o painel.
-    .map((u) => `<option value="${escaparHTML(u.uid)}">${escaparHTML(u.nome)} — ${escaparHTML(u.cargo || "")}</option>`).join("");
+    .map((u) => `<option value="${escaparHTML(u.uid)}">${escaparHTML(u.nome)}, ${escaparHTML(u.cargo || "")}</option>`).join("");
   const cargos = [...new Set(state.usuarios.map((u) => (u.cargo || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   document.getElementById("lista-cargos").innerHTML = cargos.map((c) => `<option value="${escaparHTML(c)}"></option>`).join("");
   document.getElementById("acao-uid").innerHTML = `<option value="">Selecione...</option>${opcoes}`;
@@ -526,11 +526,11 @@ const ROTULOS_TIPO_ADVERTENCIA_ACAO = {
 const ROTULOS_CONCEITO_ACAO = { excelente: "Excelente", bom: "Bom", regular: "Regular", insatisfatorio: "Insatisfatório" };
 
 function descreverLancamentoAcao(tipo, registro) {
-  if (tipo === "atraso") return `${formatarMesAno(registro.mesAno)} — ${registro.quantidadeAtrasos ?? "?"} atraso(s)`;
+  if (tipo === "atraso") return `${formatarMesAno(registro.mesAno)}, ${registro.quantidadeAtrasos ?? "?"} atraso(s)`;
   const data = formatarData(registro.data);
-  if (tipo === "falta") return `${data} — ${registro.justificada ? "justificada" : "injustificada"}`;
-  if (tipo === "advertencia") return `${data} — ${ROTULOS_TIPO_ADVERTENCIA_ACAO[registro.tipo] || registro.tipo}`;
-  if (tipo === "avaliacao") return `${data} — ${ROTULOS_CONCEITO_ACAO[registro.conceito] || registro.conceito}`;
+  if (tipo === "falta") return `${data}, ${registro.justificada ? "justificada" : "injustificada"}`;
+  if (tipo === "advertencia") return `${data}, ${ROTULOS_TIPO_ADVERTENCIA_ACAO[registro.tipo] || registro.tipo}`;
+  if (tipo === "avaliacao") return `${data}, ${ROTULOS_CONCEITO_ACAO[registro.conceito] || registro.conceito}`;
   return data;
 }
 
@@ -662,7 +662,7 @@ document.getElementById("corpo-diretorio").addEventListener("click", async (e) =
 
   const ok = await confirmarAcao({
     titulo: "Excluir colaborador",
-    mensagem: `Excluir "${usuario.nome || usuario.email}" do sistema? Ele perde o acesso imediatamente e some do diretório e do fundo. Também apaga PERMANENTEMENTE o histórico de faltas, atrasos, advertências e avaliações dele. Esta ação não pode ser desfeita. Se for só um desligamento (demissão, aviso prévio etc.), use "Alterar status do colaborador" em vez disto — assim o histórico fica preservado.`,
+    mensagem: `Excluir "${usuario.nome || usuario.email}" do sistema? Ele perde o acesso imediatamente e some do diretório e do fundo. Também apaga PERMANENTEMENTE o histórico de faltas, atrasos, advertências e avaliações dele. Esta ação não pode ser desfeita. Se for só um desligamento (demissão, aviso prévio etc.), use "Alterar status do colaborador" em vez disto, assim o histórico fica preservado.`,
     textoConfirmar: "Excluir",
     perigo: true
   });
@@ -785,7 +785,7 @@ document.getElementById("form-nova-acao").addEventListener("submit", async (e) =
     } else if (tipo === "alterar_status_colaborador") {
       const novoStatus = document.getElementById("acao-status-colaborador").value;
       const campos = { ...MAPA_STATUS_COLABORADOR[novoStatus], dataDesligamento: novoStatus === "ativo" ? null : data };
-      const descricao = `Status de ${alvoNome || uid} alterado para "${ROTULOS_STATUS_COLABORADOR_ACAO[novoStatus]}"${novoStatus !== "ativo" ? ` em ${data}` : ""}${motivo ? ` — ${motivo}` : ""}`;
+      const descricao = `Status de ${alvoNome || uid} alterado para "${ROTULOS_STATUS_COLABORADOR_ACAO[novoStatus]}"${novoStatus !== "ativo" ? ` em ${data}` : ""}${motivo ? `, ${motivo}` : ""}`;
       await updateDoc(doc(db, "usuarios", uid), campos);
       await registrarLog("alterar_status_colaborador", descricao, uid, alvoNome);
     } else if (tipo === "cargo") {
@@ -794,7 +794,7 @@ document.getElementById("form-nova-acao").addEventListener("submit", async (e) =
       if (!novoCargo) return mostrarToast("Informe o novo cargo.", "erro");
       if (novoCargo === alvo?.cargo) return mostrarToast("Este já é o cargo atual.", "erro");
       await updateDoc(doc(db, "usuarios", uid), { cargo: novoCargo });
-      await registrarLog("edicao_colaborador", `Cargo alterado de "${alvo?.cargo || "—"}" para "${novoCargo}"`, uid, alvoNome);
+      await registrarLog("edicao_colaborador", `Cargo alterado de "${alvo?.cargo || "Não informado"}" para "${novoCargo}"`, uid, alvoNome);
       await sincronizarDiretorio({ uid, nome: alvo?.nome, cargo: novoCargo, role: alvo?.role });
     } else if (tipo === "role") {
       const novoRole = document.getElementById("acao-role").value;
@@ -858,8 +858,8 @@ document.getElementById("form-novo-colaborador").addEventListener("submit", asyn
     await gravarCadastroPendente(cred.user, { nome, email, cargo, cargaHoraria, dataAdmissao, criadoPor: perfil.uid });
     await sendEmailVerification(cred.user);
     await signOut(authSecundario);
-    await registrarLog("novo_colaborador", `Colaborador convidado (${email}) — aguardando confirmação do e-mail`, cred.user.uid, nome);
-    mostrarToast(`Cadastro de ${nome} criado. Enviamos um e-mail de confirmação — ele(a) aparece no painel depois de clicar no link, usar "Esqueci minha senha" para definir a senha e entrar pela primeira vez.`, "sucesso");
+    await registrarLog("novo_colaborador", `Colaborador convidado (${email}), aguardando confirmação do e-mail`, cred.user.uid, nome);
+    mostrarToast(`Cadastro de ${nome} criado. Enviamos um e-mail de confirmação, ele(a) aparece no painel depois de clicar no link, usar "Esqueci minha senha" para definir a senha e entrar pela primeira vez.`, "sucesso");
     fecharModal("modal-novo-colaborador");
     e.target.reset();
   } catch (erro) {

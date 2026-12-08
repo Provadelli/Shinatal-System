@@ -39,7 +39,7 @@ const ehPresidente = perfil.role === "presidente";
 const podeGerenciar = perfil.role === "admin" || ehPresidente;
 if (!ehPresidente) {
   document.getElementById("subtitulo-pagina").textContent =
-    "Suas alterações aqui (criar, editar, entradas/saídas, excluir) viram uma solicitação — só valem depois que o Presidente aprovar.";
+    "Suas alterações aqui (criar, editar, entradas/saídas, excluir) viram uma solicitação. Só valem depois que o Presidente aprovar.";
 }
 if (podeGerenciar) {
   const btnNovo = document.getElementById("btn-novo-contrato-emp");
@@ -123,7 +123,7 @@ function textoMesesContabilizados(contrato, resumo, duracaoPrevista) {
   const limite = contrato.prazoIndeterminado ? Infinity : duracaoPrevista;
   const contados = Math.min(resumo.mesesContabilizados, limite);
   if (!faixa || contados <= 0) {
-    return `Nenhum mês contabilizado ainda — começa em ${formatarMesReferencia(calcularMesReferenciaImplantacao(contrato.dataInicio))}`;
+    return `Nenhum mês contabilizado ainda, começa em ${formatarMesReferencia(calcularMesReferenciaImplantacao(contrato.dataInicio))}`;
   }
   const ate = contrato.prazoIndeterminado || resumo.mesesContabilizados <= limite
     ? faixa.fim
@@ -221,7 +221,7 @@ function renderTabela() {
       <div class="glow-gold border-t-4 border-t-festive-gold bg-white/80 rounded-xl p-4 flex flex-col gap-3 hover:shadow-lg transition-shadow">
         <div class="flex items-start justify-between gap-2">
           <div>
-            <p class="font-body font-medium text-on-surface leading-tight">${escaparHTML(c.nomeEmpresa) || "—"}</p>
+            <p class="font-body font-medium text-on-surface leading-tight">${escaparHTML(c.nomeEmpresa) || "Não informado"}</p>
             <p class="font-body text-label-sm text-on-surface-variant leading-tight">${formatarCNPJ(c.cnpj)}</p>
           </div>
           <span class="inline-flex items-center px-2 py-1 rounded-full font-body text-label-sm shrink-0 ${status.classe}">${status.texto}</span>
@@ -241,7 +241,7 @@ function renderTabela() {
         <div class="grid grid-cols-2 gap-x-3 gap-y-2.5 font-body text-body-md">
           <div>
             <p class="text-label-sm text-on-surface-variant">Valor do contrato</p>
-            <p class="text-on-surface">${c.valorContrato ? formatarMoeda(c.valorContrato) : "—"}</p>
+            <p class="text-on-surface">${c.valorContrato ? formatarMoeda(c.valorContrato) : "Não informado"}</p>
           </div>
           <div>
             <p class="text-label-sm text-on-surface-variant">Funcionários</p>
@@ -287,7 +287,7 @@ function renderTabela() {
             <p class="text-label-sm text-on-surface-variant">No Shinatal ${ANO_EXERCICIO}</p>
             <p class="font-semibold ${noAno.liquido < 0 ? "text-christmas-red" : noAno.liquido > 0 ? "text-secondary" : "text-on-surface-variant"}">${formatarMoeda(noAno.liquido)}</p>
             ${anoImplantacao < ANO_EXERCICIO ? `
-            <p class="text-label-sm text-on-surface-variant">Implantado em ${anoImplantacao} — o crédito já foi contabilizado no Shinatal ${anoImplantacao}; aqui só entram as movimentações de ${ANO_EXERCICIO}.</p>` : ""}
+            <p class="text-label-sm text-on-surface-variant">Implantado em ${anoImplantacao}, o crédito já foi contabilizado no Shinatal ${anoImplantacao}; aqui só entram as movimentações de ${ANO_EXERCICIO}.</p>` : ""}
           </div>
         </div>
 
@@ -322,7 +322,7 @@ function atualizarStatusCNPJ(bruto) {
   }
   const valido = validarCNPJ(bruto);
   if (!valido) {
-    el.textContent = "CNPJ inválido — verifique os dígitos.";
+    el.textContent = "CNPJ inválido. Verifique os dígitos.";
     el.className = "font-body text-label-sm mt-1.5 min-h-[1em] text-christmas-red";
     return;
   }
@@ -356,7 +356,7 @@ async function consultarCNPJNaReceita(bruto) {
     return;
   }
   if (!resultado.encontrado) {
-    el.textContent = "CNPJ com formato válido, mas não encontrado na Receita Federal — confira antes de prosseguir.";
+    el.textContent = "CNPJ com formato válido, mas não encontrado na Receita Federal. Confira antes de prosseguir.";
     el.className = "font-body text-label-sm mt-1.5 min-h-[1em] text-tertiary";
     return;
   }
@@ -365,7 +365,7 @@ async function consultarCNPJNaReceita(bruto) {
   // já que o rótulo do campo é "razão social".
   const nomeParaPreencher = resultado.razaoSocial || resultado.nomeFantasia;
   if (!campoNome.value.trim() && nomeParaPreencher) campoNome.value = nomeParaPreencher;
-  const nomeParaExibir = resultado.razaoSocial || (resultado.nomeFantasia ? `${resultado.nomeFantasia} (nome fantasia — razão social não informada)` : "empresa ativa");
+  const nomeParaExibir = resultado.razaoSocial || (resultado.nomeFantasia ? `${resultado.nomeFantasia} (nome fantasia, razão social não informada)` : "empresa ativa");
 
   if (resultado.ativo) {
     el.textContent = `CNPJ válido na Receita Federal: ${nomeParaExibir}`;
@@ -526,7 +526,7 @@ function atualizarResumoQuadro() {
   const resumo = calcularResumoContratoEmpresarial(contratoEmEdicao);
   document.getElementById("ce-tab-qtd-badge").textContent = String(resumo.qtdAtual);
   const infoPausados = resumo.qtdPausadaAtual ? ` ${resumo.qtdPausadaAtual} pausado(s) no momento.` : "";
-  el.textContent = `Quadro atual: ${resumo.qtdAtual} funcionário(s) ativo(s) — ${formatarMoeda(resumo.totalCreditadoFundo)} creditados ao Fundo Shinatal. Se o contrato encerrar antes do previsto, cada funcionário tem estornados os meses que faltaram.${infoPausados}`;
+  el.textContent = `Quadro atual: ${resumo.qtdAtual} funcionário(s) ativo(s), ${formatarMoeda(resumo.totalCreditadoFundo)} creditados ao Fundo Shinatal. Se o contrato encerrar antes do previsto, cada funcionário tem estornados os meses que faltaram.${infoPausados}`;
 }
 
 /** Chip de estatística (quadro/entradas) — mais legível e acessível que uma frase corrida. */
@@ -569,10 +569,10 @@ function renderQuadroInicial() {
     const det = detalharRegistroFuncionarios(contratoEmEdicao, s, "saida_inicial");
     const calculo = det.saida
       ? `Contou ${textoFaixa(det.faixa)}: ${det.mesesContados} de ${det.mesesCreditados} meses creditados · desconto de ${formatarMoeda(det.desconto)}`
-      : "Saída futura — ainda não descontada";
+      : "Saída futura, ainda não descontada";
     return `
     <li class="flex items-center justify-between gap-2 font-body text-label-sm bg-surface-container rounded-lg px-3 py-2">
-      <span class="text-on-surface-variant"><strong class="text-christmas-red">${qtd} ${qtd === 1 ? "saída" : "saídas"}</strong> em ${formatarData(s.data)}${s.motivo ? ` — ${escaparHTML(s.motivo)}` : ""}
+      <span class="text-on-surface-variant"><strong class="text-christmas-red">${qtd} ${qtd === 1 ? "saída" : "saídas"}</strong> em ${formatarData(s.data)}${s.motivo ? `, ${escaparHTML(s.motivo)}` : ""}
         <span class="block">${calculo}</span></span>
       ${podeGerenciar ? `<button data-remover-saida-inicial="${i}" title="Desfazer esta saída" aria-label="Desfazer esta saída" class="text-christmas-red hover:opacity-70 transition-opacity p-1"><span class="material-symbols-outlined text-lg" aria-hidden="true">undo</span></button>` : ""}
     </li>`;
@@ -607,7 +607,7 @@ function renderEntradasContrato() {
         <button data-remover-entrada="${i}" title="Remover este registro" aria-label="Remover este registro" class="text-christmas-red hover:opacity-70 transition-opacity p-1"><span class="material-symbols-outlined text-lg" aria-hidden="true">undo</span></button>` : "";
     const texto = en.dataSaida
       ? `<strong class="text-secondary">${qtd} ${qtd === 1 ? "entrada" : "entradas"}</strong> em ${formatarData(en.dataEntrada)} <span class="material-symbols-outlined align-middle text-[16px] mx-0.5" aria-hidden="true">arrow_forward</span><span class="sr-only">depois</span> <strong class="text-christmas-red">saída</strong> em ${formatarData(en.dataSaida)}`
-      : `<strong class="text-secondary">${qtd} ${qtd === 1 ? "entrada" : "entradas"}</strong> em ${formatarData(en.dataEntrada)} — ainda ativo(s)`;
+      : `<strong class="text-secondary">${qtd} ${qtd === 1 ? "entrada" : "entradas"}</strong> em ${formatarData(en.dataEntrada)}, ainda ativo(s)`;
     const det = detalharRegistroFuncionarios(contratoEmEdicao, en, "entrada");
     const credito = `Crédito de ${det.mesesCreditados} ${det.mesesCreditados === 1 ? "mês" : "meses"} (${formatarMoeda(det.credito)})`;
     const calculo = det.saida
@@ -615,7 +615,7 @@ function renderEntradasContrato() {
       : `${credito} · ${det.mesesContados} ${det.mesesContados === 1 ? "mês contabilizado" : "meses contabilizados"} até agora${det.faixa ? ` (${textoFaixa(det.faixa)})` : ""}`;
     return `
       <li class="flex items-center justify-between gap-2 font-body text-label-sm bg-surface-container rounded-lg px-3 py-2">
-        <span class="text-on-surface-variant">${texto}${en.motivo ? ` — ${escaparHTML(en.motivo)}` : ""}
+        <span class="text-on-surface-variant">${texto}${en.motivo ? `, ${escaparHTML(en.motivo)}` : ""}
           <span class="block">${calculo}</span></span>
         <span class="flex items-center">${acoesAdmin}</span>
       </li>`;
@@ -653,10 +653,10 @@ function renderBlocoPausas(pausas, resumoElId, listaElId, mensagemVazia) {
         <button data-remover-pausa="${i}" title="Remover este registro" aria-label="Remover este registro" class="text-christmas-red hover:opacity-70 transition-opacity p-1"><span class="material-symbols-outlined text-lg" aria-hidden="true">undo</span></button>` : "";
     const texto = p.dataRetomada
       ? `<strong class="text-tertiary">${qtd} ${qtd === 1 ? "funcionário" : "funcionários"}</strong> pausado(s) em ${formatarData(p.dataPausa)} <span class="material-symbols-outlined align-middle text-[16px] mx-0.5" aria-hidden="true">arrow_forward</span><span class="sr-only">depois</span> <strong class="text-secondary">retomou</strong> em ${formatarData(p.dataRetomada)}`
-      : `<strong class="text-tertiary">${qtd} ${qtd === 1 ? "funcionário" : "funcionários"}</strong> pausado(s) em ${formatarData(p.dataPausa)} — ainda pausado(s)`;
+      : `<strong class="text-tertiary">${qtd} ${qtd === 1 ? "funcionário" : "funcionários"}</strong> pausado(s) em ${formatarData(p.dataPausa)}, ainda pausado(s)`;
     return `
       <li class="flex items-center justify-between gap-2 font-body text-label-sm bg-surface-container rounded-lg px-3 py-2">
-        <span class="text-on-surface-variant">${texto}${p.motivo ? ` — ${escaparHTML(p.motivo)}` : ""}</span>
+        <span class="text-on-surface-variant">${texto}${p.motivo ? `, ${escaparHTML(p.motivo)}` : ""}</span>
         <span class="flex items-center">${acoesAdmin}</span>
       </li>`;
   }).join("");
@@ -756,7 +756,7 @@ function atualizarPreviewEstornoContrato() {
 
 /** Traduz o resultado de confirmarEAplicarMovimentacao pro toast certo. */
 function mensagemResultado(resultado, mensagemSeAplicado) {
-  return resultado === "aplicado" ? mensagemSeAplicado : "Solicitação enviada — aguardando aprovação do Presidente.";
+  return resultado === "aplicado" ? mensagemSeAplicado : "Solicitação enviada. Aguardando aprovação do Presidente.";
 }
 
 function descreverDeltaFundo(antes, depois) {
@@ -784,7 +784,7 @@ async function confirmarEAplicarMovimentacao({ idContrato, contratoBase, contrat
     : "";
   const ok = await confirmarAcao({
     titulo: "Confirmar alteração no contrato",
-    mensagem: `${descricaoEvento} — ${descreverDeltaFundo(antes, depois)}.${textoAno}${ehPresidente ? "" : " Isso vai virar uma solicitação, só valendo depois que o Presidente aprovar."}`,
+    mensagem: `${descricaoEvento}, ${descreverDeltaFundo(antes, depois)}.${textoAno}${ehPresidente ? "" : " Isso vai virar uma solicitação, só valendo depois que o Presidente aprovar."}`,
     perigo: depois < antes || deltaAno < 0
   });
   if (!ok) return null;
@@ -885,7 +885,7 @@ function prepararModalContrato(contrato, tabInicial) {
     const pausaAberta = [...(contrato.pausas || [])].reverse().find((p) => !p.dataRetomada);
     const rotuloMeses = `${resumo.mesesPausados} ${resumo.mesesPausados === 1 ? "mês pausado" : "meses pausados"}`;
     document.getElementById("ce-info-pausado").textContent = pausaAberta
-      ? `Pausado desde ${formatarData(pausaAberta.dataPausa)} — ${rotuloMeses} até agora (não contam para os 12 meses de vigência).`
+      ? `Pausado desde ${formatarData(pausaAberta.dataPausa)}, ${rotuloMeses} até agora (não contam para os 12 meses de vigência).`
       : `${rotuloMeses} até agora (não contam para os 12 meses de vigência).`;
     document.getElementById("ce-info-pausado").classList.remove("hidden");
   }
@@ -966,7 +966,7 @@ document.getElementById("form-contrato-empresarial").addEventListener("submit", 
   const eraEdicao = !!contratoEmEdicao;
   const prazoIndeterminado = prazoIndeterminadoMarcado();
   const dataFimPrevista = prazoIndeterminado ? null : document.getElementById("ce-fim-previsto").value;
-  const ERRO_DATA_FIM = "Informe uma data de encerramento prevista a partir do início — ou marque \"Prazo indeterminado\".";
+  const ERRO_DATA_FIM = "Informe uma data de encerramento prevista a partir do início, ou marque \"Prazo indeterminado\".";
 
   let dados;
   if (eraEdicao) {
@@ -1089,7 +1089,7 @@ document.getElementById("form-contrato-empresarial").addEventListener("submit", 
         alvoUid: null, alvoNome: dados.nomeEmpresa,
         dadosAcao: payloadCriacao, operador: perfil
       });
-      mostrarToast("Solicitação enviada — aguardando aprovação do Presidente.", "sucesso");
+      mostrarToast("Solicitação enviada. Aguardando aprovação do Presidente.", "sucesso");
       fecharModal("modal-contrato-empresarial");
       return;
     }
@@ -1139,7 +1139,7 @@ document.getElementById("corpo-contratos-empresariais").addEventListener("click"
     const contratoAlvo = state.contratosEmpresariais.find((c) => c.id === id);
     const ok = await confirmarAcao({
       titulo: "Excluir contrato",
-      mensagem: "ATENÇÃO: AO EXCLUIR ESTE CONTRATO, ELE DESAPARECE COMPLETAMENTE DO SISTEMA E DE TODOS OS FILTROS (ATIVOS E ENCERRADOS) — O HISTÓRICO DE MOVIMENTAÇÕES TAMBÉM SE PERDE. ESTA AÇÃO NÃO PODE SER DESFEITA."
+      mensagem: "ATENÇÃO: AO EXCLUIR ESTE CONTRATO, ELE DESAPARECE COMPLETAMENTE DO SISTEMA E DE TODOS OS FILTROS (ATIVOS E ENCERRADOS). O HISTÓRICO DE MOVIMENTAÇÕES TAMBÉM SE PERDE. ESTA AÇÃO NÃO PODE SER DESFEITA."
         + (ehPresidente ? "" : " Isso vai virar uma solicitação, só valendo depois que o Presidente aprovar."),
       textoConfirmar: "Excluir",
       perigo: true
@@ -1155,13 +1155,13 @@ document.getElementById("corpo-contratos-empresariais").addEventListener("click"
       } else {
         await criarSolicitacao(db, {
           tipo: "contrato_empresarial_excluir",
-          descricao: `Excluir contrato — ${contratoAlvo?.nomeEmpresa || id}`,
+          descricao: `Excluir contrato, ${contratoAlvo?.nomeEmpresa || id}`,
           alvoUid: null,
           alvoNome: contratoAlvo?.nomeEmpresa || null,
           dadosAcao: { docId: id },
           operador: perfil
         });
-        mostrarToast("Solicitação enviada — aguardando aprovação do Presidente.", "sucesso");
+        mostrarToast("Solicitação enviada. Aguardando aprovação do Presidente.", "sucesso");
       }
     } catch (erro) {
       console.error(erro);
@@ -1221,7 +1221,7 @@ document.getElementById("form-saida-inicial").addEventListener("submit", async (
   const ativosNoQuadro = (contratoEmEdicao.quantidadeFuncionariosIniciais || 0)
     - (contratoEmEdicao.saidasIniciais || []).reduce((soma, s) => soma + quantidadeDoRegistro(s), 0);
   if (quantidade > ativosNoQuadro) {
-    return mostrarToast(`Só há ${ativosNoQuadro} funcionário(s) ativo(s) nesse grupo — quantidade maior que isso.`, "erro");
+    return mostrarToast(`Só há ${ativosNoQuadro} funcionário(s) ativo(s) nesse grupo, quantidade maior que isso.`, "erro");
   }
 
   const novaLista = [...(contratoEmEdicao.saidasIniciais || []), { data, motivo: motivo || null, quantidade }];
@@ -1236,7 +1236,7 @@ document.getElementById("form-saida-inicial").addEventListener("submit", async (
   if (!resultado) return;
   esconderFormSaidaInicial();
   try {
-    await atualizarAposMovimentacao(mensagemResultado(resultado, "Saída do quadro inicial registrada — fundo atualizado."));
+    await atualizarAposMovimentacao(mensagemResultado(resultado, "Saída do quadro inicial registrada. Fundo atualizado."));
   } catch (erro) {
     console.error(erro);
     mostrarToast("Saída salva, mas houve um problema ao atualizar a tela.", "erro");
@@ -1261,7 +1261,7 @@ document.getElementById("lista-saidas-iniciais").addEventListener("click", async
   });
   if (!resultado) return;
   try {
-    await atualizarAposMovimentacao(mensagemResultado(resultado, "Saída removida — fundo atualizado."));
+    await atualizarAposMovimentacao(mensagemResultado(resultado, "Saída removida. Fundo atualizado."));
   } catch (erro) {
     console.error(erro);
     mostrarToast("Não foi possível desfazer a saída.", "erro");
@@ -1307,7 +1307,7 @@ document.getElementById("form-nova-entrada").addEventListener("submit", async (e
   if (!resultado) return;
   esconderFormNovaEntrada();
   try {
-    await atualizarAposMovimentacao(mensagemResultado(resultado, "Entrada registrada — fundo atualizado."));
+    await atualizarAposMovimentacao(mensagemResultado(resultado, "Entrada registrada. Fundo atualizado."));
   } catch (erro) {
     console.error(erro);
     mostrarToast("Entrada salva, mas houve um problema ao atualizar a tela.", "erro");
@@ -1347,7 +1347,7 @@ document.getElementById("form-saida-entrada").addEventListener("submit", async (
   if (!resultado) return;
   esconderFormSaidaEntrada();
   try {
-    await atualizarAposMovimentacao(mensagemResultado(resultado, "Saída registrada — fundo atualizado."));
+    await atualizarAposMovimentacao(mensagemResultado(resultado, "Saída registrada. Fundo atualizado."));
   } catch (erro) {
     console.error(erro);
     mostrarToast("Saída salva, mas houve um problema ao atualizar a tela.", "erro");
@@ -1379,7 +1379,7 @@ document.getElementById("lista-entradas-contrato").addEventListener("click", asy
     });
     if (!resultado) return;
     try {
-      await atualizarAposMovimentacao(mensagemResultado(resultado, "Registro removido — fundo atualizado."));
+      await atualizarAposMovimentacao(mensagemResultado(resultado, "Registro removido. Fundo atualizado."));
     } catch (erro) {
       console.error(erro);
       mostrarToast("Registro removido, mas houve um problema ao atualizar a tela.", "erro");
@@ -1428,7 +1428,7 @@ function configurarBlocoPausar({
 
     const disponivel = poolDisponivel(contratoEmEdicao);
     if (quantidade > disponivel) {
-      return mostrarToast(`Só há ${disponivel} funcionário(s) ativo(s) e não pausado(s) nesse grupo — quantidade maior que isso.`, "erro");
+      return mostrarToast(`Só há ${disponivel} funcionário(s) ativo(s) e não pausado(s) nesse grupo, quantidade maior que isso.`, "erro");
     }
 
     const novaLista = [...(contratoEmEdicao[campo] || []), { dataPausa, dataRetomada: null, motivo: motivo || null, quantidade }];

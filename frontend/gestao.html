@@ -192,32 +192,38 @@
 
   <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter">
     <!-- Simulador -->
-    <section class="cartao" aria-labelledby="simulador-titulo">
-      <h2 id="simulador-titulo" class="cartao-titulo">Simulador de impacto</h2>
-      <p class="registro-detalhe mt-1 mb-4">Veja como faltas e atrasos extras afetariam a cota de um colaborador, sem gravar nada.</p>
+    <section class="cartao cartao-painel" aria-labelledby="simulador-titulo">
+      <div class="cartao-cabecalho">
+        <h2 id="simulador-titulo" class="cartao-titulo">Simulador de impacto</h2>
+      </div>
+      <div class="cartao-corpo">
+      <p class="registro-detalhe mb-4">Veja como faltas e atrasos extras afetariam a cota de um colaborador, sem gravar nada.</p>
       <div class="space-y-3">
         <select id="sim-colaborador" aria-label="Colaborador para simular" class="input-shinatal !pl-3"><option value="">Selecione um colaborador...</option></select>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label for="sim-faltas" class="label-shinatal">+ Faltas</label>
+            <label for="sim-faltas" class="label-shinatal">Faltas extras</label>
             <input id="sim-faltas" type="number" min="0" value="0" class="input-shinatal !pl-3" />
           </div>
           <div>
-            <label for="sim-pontos" class="label-shinatal">+ Pontos atraso</label>
+            <label for="sim-pontos" class="label-shinatal">Pontos de atraso extras</label>
             <input id="sim-pontos" type="number" min="0" value="0" class="input-shinatal !pl-3" />
           </div>
         </div>
         <div id="sim-resultado" role="status" class="bg-surface-container-lowest border border-outline-variant rounded-lg p-4 hidden">
-          <div class="flex justify-between text-label-md mb-1"><span>Cota atual</span><span id="sim-atual" class="font-bold">—</span></div>
-          <div class="flex justify-between text-label-md text-christmas-red"><span>Cota simulada</span><span id="sim-simulada" class="font-bold">—</span></div>
+          <div class="flex justify-between text-label-md mb-1"><span>Cota atual</span><span id="sim-atual" class="font-bold">…</span></div>
+          <div class="flex justify-between text-label-md text-christmas-red"><span>Cota simulada</span><span id="sim-simulada" class="font-bold">…</span></div>
         </div>
+      </div>
       </div>
     </section>
 
     <!-- Contratos -->
-    <section class="cartao" aria-labelledby="status-contratos-titulo">
-      <h2 id="status-contratos-titulo" class="cartao-titulo mb-4">Status de contratos</h2>
-      <div id="resumo-contratos">
+    <section class="cartao cartao-painel" aria-labelledby="status-contratos-titulo">
+      <div class="cartao-cabecalho">
+        <h2 id="status-contratos-titulo" class="cartao-titulo">Status de contratos</h2>
+      </div>
+      <div id="resumo-contratos" class="cartao-corpo">
         <p class="registro-detalhe">Carregando...</p>
       </div>
     </section>
@@ -273,7 +279,7 @@
         <input id="nc-admissao" required class="input-shinatal !pl-3" type="date" />
       </div>
       <p class="font-body text-label-sm text-on-surface-variant bg-surface-container rounded-lg px-3 py-2">
-        Enviamos um e-mail de confirmação para o colaborador. Ele(a) deve clicar no link e depois usar "Esqueci minha senha" na tela de login para definir o próprio acesso — não existe senha padrão compartilhada.
+        Enviamos um e-mail de confirmação para o colaborador. Ele(a) deve clicar no link e depois usar "Esqueci minha senha" na tela de login para definir o próprio acesso, não existe senha padrão compartilhada.
       </p>
       <button type="submit" class="btn-primario w-full">Criar colaborador</button>
     </form>
@@ -376,7 +382,7 @@
       <div data-campo="tipo-justificativa" class="hidden">
         <label for="acao-tipo-justificativa" class="label-shinatal">Tipo de justificativa</label>
         <select id="acao-tipo-justificativa" class="input-shinatal !pl-3">
-          <option value="">—</option>
+          <option value="">Nenhum</option>
           <option value="ferias">Férias</option>
           <option value="licencaPaternidade">Licença paternidade</option>
           <option value="atestado">Atestado médico</option>
@@ -434,7 +440,7 @@
       </div>
       <div data-campo="contrato-ativo" class="hidden">
         <label for="acao-contrato" class="label-shinatal">Contrato ativo</label>
-        <select id="acao-contrato" class="input-shinatal !pl-3"><option value="">—</option></select>
+        <select id="acao-contrato" class="input-shinatal !pl-3"><option value="">Nenhum</option></select>
       </div>
 
       <div id="acao-lancamentos-existentes" class="hidden border-t border-outline-variant/30 pt-3">

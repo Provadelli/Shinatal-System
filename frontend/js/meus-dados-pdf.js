@@ -50,7 +50,7 @@ function rotulo(chave) {
 
 function formatarValor(chave, valor) {
   if (chave === "fotoBase64") return valor ? "Sim" : "Não";
-  if (valor === null || valor === undefined || valor === "") return "—";
+  if (valor === null || valor === undefined || valor === "") return "Não informado";
   if (typeof valor === "boolean") return valor ? "Sim" : "Não";
   if (typeof valor === "number") return valor.toLocaleString("pt-BR");
   if (typeof valor === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(valor)) {
@@ -142,7 +142,7 @@ export async function gerarPdfMeusDados(exportacao) {
     if (valor && typeof valor === "object") {
       escrever(`${rotulo(chave)}:`, { estilo: "bold", cor: COR.rotulo, x, largura, depois: 0.5 });
       const entradas = Object.entries(valor);
-      if (!entradas.length) escrever("—", { x: x + 5, largura: largura - 5 });
+      if (!entradas.length) escrever("Não informado", { x: x + 5, largura: largura - 5 });
       entradas.forEach(([k, v]) => escreverCampo(k, v, nivel + 1));
       return;
     }

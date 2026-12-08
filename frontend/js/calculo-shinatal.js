@@ -40,7 +40,7 @@ function verificarElegibilidade(usuario) {
     // Regra da plataforma (não é da Seção 5 do regulamento): só o Presidente é uma conta
     // puramente de gestão do programa (aprova solicitações, não é premiado) — Admin/DP/RH
     // participam da divisão do fundo normalmente, como qualquer colaborador.
-    presidente: "Presidente — não participa da divisão do fundo (Seção especial da plataforma)"
+    presidente: "Presidente, não participa da divisão do fundo (Seção especial da plataforma)"
   };
   if (usuario.role === "presidente") {
     return { elegivel: false, motivo: motivos.presidente };

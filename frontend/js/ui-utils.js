@@ -30,7 +30,7 @@ function preencherAvatarLink(elemento, usuario) {
   const img = elemento.querySelector("img");
   if (img) img.alt = "";
   const iniciais = img ? "" : elemento.textContent.trim();
-  elemento.setAttribute("aria-label", iniciais ? `${iniciais} — Meu perfil` : "Meu perfil");
+  elemento.setAttribute("aria-label", iniciais ? `${iniciais}, Meu perfil` : "Meu perfil");
 }
 
 /**
@@ -75,28 +75,28 @@ function formatarMoeda(valor) {
  * horas diárias — isto é só formatação de exibição. */
 function formatarJornadaSemanal(cargaHorariaDiaria) {
   const n = Number(cargaHorariaDiaria);
-  if (!Number.isFinite(n) || n <= 0) return "—";
+  if (!Number.isFinite(n) || n <= 0) return "Não informado";
   return `${n * 5}h semanais`;
 }
 
 /** Formata uma data ISO (yyyy-mm-dd) para dd/mm/aaaa. */
 function formatarData(isoOuData) {
   const d = isoOuData instanceof Date ? isoOuData : new Date(isoOuData + "T00:00:00");
-  if (Number.isNaN(d.getTime())) return "—";
+  if (Number.isNaN(d.getTime())) return "Não informado";
   return d.toLocaleDateString("pt-BR");
 }
 
 /** Formata um mês/ano "aaaa-mm" (ex.: input type="month") para "mm/aaaa". */
 function formatarMesAno(mesAno) {
   const [ano, mes] = (mesAno || "").split("-");
-  if (!ano || !mes) return "—";
+  if (!ano || !mes) return "Não informado";
   return `${mes}/${ano}`;
 }
 
 /** Formata um Timestamp do Firestore (ou Date/ISO) para "dd/mm/aaaa às HH:mm". */
 function formatarDataHora(valor) {
   const d = valor?.toDate ? valor.toDate() : (valor instanceof Date ? valor : new Date(valor));
-  if (Number.isNaN(d.getTime())) return "—";
+  if (Number.isNaN(d.getTime())) return "Não informado";
   return `${d.toLocaleDateString("pt-BR")} às ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
 }
 

@@ -29,7 +29,7 @@ export function conceitoPorMedia(media) {
 
 export function formatarNota(valor) {
   return valor === null || valor === undefined
-    ? "—"
+    ? "Não informado"
     : valor.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 

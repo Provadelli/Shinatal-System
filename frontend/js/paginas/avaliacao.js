@@ -564,13 +564,13 @@ function renderGestao() {
     const ciclo = porUid.get(u.uid);
     const fixo = ciclo?.avaliadorFixoUid || fixoDe(u.uid);
     const etapa = fixo ? etapaDoCiclo(ciclo) : { rotulo: "Sem avaliador fixo", classe: "badge-neutro" };
-    const media = ciclo?.okPresidenteEm ? formatarNota(ciclo.media) : "—";
+    const media = ciclo?.okPresidenteEm ? formatarNota(ciclo.media) : "Não informado";
     // O Presidente avalia como fixo de quem está com ele na tabela.
     const presidentePendente = ciclo && ciclo.avaliadorFixoUid === perfil.uid && !ciclo.concluidas?.fixo && cicloAberto();
     const avaliadores = fixo
       ? `<p class="registro-detalhe !mt-0 truncate">Fixo: ${escaparHTML(fixo === perfil.uid ? "você" : nomeDe(fixo))}</p>
          <p class="registro-detalhe !mt-0 truncate">Escolhido: ${ciclo ? escaparHTML(nomeDe(ciclo.avaliadorEscolhidoUid)) : "a definir"}</p>`
-      : `<p class="registro-detalhe !mt-0">—</p>`;
+      : `<p class="registro-detalhe !mt-0">Nenhum</p>`;
     return `<tr>
       <td class="celula-principal" data-rotulo="Colaborador">
         <div class="flex items-center gap-3 min-w-0">${avatar(u.uid)}
