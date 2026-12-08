@@ -3743,3 +3743,19 @@ html.movimento-pausado .cartao-cota::after { animation: none !important; }
   .registro-meta { flex-direction: row-reverse; align-items: center; justify-content: flex-end; text-align: left; }
   .registro-acoes { flex-direction: column; }
 }
+
+/* ===== Fase 6: subfundo (ajustes finos) ===== */
+.sf-metrica dt { text-transform: none; letter-spacing: 0; }
+.sf-metrica .sf-valor { letter-spacing: -0.02em; }
+.sf-num-inline { font-weight: 600; color: var(--shinatal-ink); font-variant-numeric: tabular-nums; }
+.sf-dialogo { opacity: 1; transform: none; transition: opacity 200ms var(--mola), transform 320ms var(--mola), overlay 320ms allow-discrete, display 320ms allow-discrete; }
+.sf-dialogo:not([open]) { opacity: 0; transform: translateY(8px) scale(0.97); }
+@starting-style { .sf-dialogo[open] { opacity: 0; transform: translateY(8px) scale(0.97); } }
+.sf-dialogo::backdrop { transition: background-color 240ms var(--mola), overlay 320ms allow-discrete, display 320ms allow-discrete; }
+.sf-dialogo:not([open])::backdrop { background-color: transparent; }
+@starting-style { .sf-dialogo[open]::backdrop { background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .sf-dialogo { transition: opacity 150ms ease, overlay 150ms allow-discrete, display 150ms allow-discrete; }
+  .sf-dialogo:not([open]) { transform: none; }
+  @starting-style { .sf-dialogo[open] { transform: none; } }
+}

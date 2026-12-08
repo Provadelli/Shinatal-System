@@ -3,7 +3,7 @@
 // e mostra o resumo e o bônus de cada colaborador. Regras de negócio em subfundo-calculo.js; a
 // gravação com histórico em subfundo-service.js; o acesso é barrado no servidor (firestore.rules).
 import { exigirAutenticacao } from "../auth.js";
-import { escaparHTML, formatarMoeda, formatarData, formatarDataHora, mostrarToast } from "../ui-utils.js";
+import { escaparHTML, formatarMoeda, formatarData, formatarDataHora, mostrarToast, itemRegistro, itemEstadoVazio } from "../ui-utils.js";
 import { registrarLog } from "../log-service.js";
 import { carregarContratosEmpresariais, carregarUsuarios, carregarMapaDados } from "../fundo-service.js";
 import { calcularFundo, calcularDistribuicaoFundo, dataFechamento } from "../calculo-shinatal.js?v=v2-2026-12c";
@@ -44,6 +44,10 @@ async function carregar() {
   } catch (erro) {
     console.error("[Shinatal] Falha ao carregar o subfundo:", erro);
     $("sf-atualizado").textContent = "Não foi possível atualizar.";
+    if (!estado.sub) {
+      $("sf-linhas").innerHTML = `<tr><td colspan="7" class="estado-vazio"><p class="estado-vazio-titulo">Não foi possível carregar os bônus</p><p>Tente novamente em instantes.</p></td></tr>`;
+      $("sf-punicoes").innerHTML = itemEstadoVazio("error", "Não foi possível carregar as entradas", "Tente novamente em instantes.");
+    }
     mostrarToast("Não foi possível carregar o subfundo. Tente novamente.", "erro");
   }
 }
@@ -117,7 +121,7 @@ function situacaoHTML(bonus, r) {
     const [rotulo, classe] = b.status === "cancelado" && b.cancelamento === "manual" ? ["Cancelado", "badge-neutro"] : ROTULO_STATUS[b.status] || [b.status, "badge-neutro"];
     const aviso = divergenciaBonus(b, estado.sub.calculados[b.id]);
     const avisoHTML = aviso ? `<span class="badge badge-perigo">${aviso.motivo === "valor" ? `Cálculo atual: ${reais(aviso.valorCalculado)}` : "Perdeu o direito depois do pagamento"}</span>` : "";
-    return `<li><span class="registro-detalhe">${ROTULO_TIPO[b.tipo]} · ${reais(b.valorCentavos)}</span> <span class="badge ${classe}">${rotulo}</span>${avisoHTML}</li>`;
+    return `<li><span class="registro-detalhe">${ROTULO_TIPO[b.tipo]}: <strong class="sf-num-inline">${reais(b.valorCentavos)}</strong></span> <span class="badge ${classe}">${rotulo}</span>${avisoHTML}</li>`;
   }).join("")}</ul>`;
 }
 
@@ -130,15 +134,14 @@ function acoesHTML(bonus) {
 
 function renderPunicoes(punicoes) {
   const ativas = punicoes.filter((p) => p.status === "ativo").sort((a, b) => (a.data < b.data ? 1 : -1));
-  $("sf-punicoes").innerHTML = ativas.length ? ativas.map((p) => `
-    <li>
-      <div class="min-w-0">
-        <p class="registro-titulo">${escaparHTML(nomeDe(p.uid))}</p>
-        <p class="registro-detalhe">${escaparHTML(p.motivo || p.tipo)}</p>
-      </div>
-      <span class="registro-data">${formatarData(p.data)} · ${reais(p.valorCentavos)}</span>
-    </li>`).join("")
-    : `<li class="estado-vazio"><span class="material-symbols-outlined" aria-hidden="true">savings</span><p class="estado-vazio-titulo">Nenhuma entrada no subfundo</p></li>`;
+  $("sf-punicoes").innerHTML = ativas.length
+    ? ativas.map((p) => itemRegistro({
+      titulo: escaparHTML(nomeDe(p.uid)),
+      detalhe: escaparHTML(p.motivo || p.tipo),
+      selo: `<strong class="sf-num-inline">${reais(p.valorCentavos)}</strong>`,
+      data: formatarData(p.data)
+    })).join("")
+    : itemEstadoVazio("savings", "Nenhuma entrada no subfundo");
 }
 
 function renderPercentuais() {
