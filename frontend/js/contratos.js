@@ -211,10 +211,10 @@ function renderTabela() {
     const noAno = calcularContribuicaoNoAno(c, ANO_EXERCICIO);
     const anoImplantacao = c.dataInicio ? calcularMesReferenciaImplantacao(c.dataInicio).ano : ANO_EXERCICIO;
     const acoesAdmin = podeGerenciar ? `
-        <button data-editar-contrato="${c.id}" title="Editar contrato" class="text-on-surface-variant hover:text-primary transition-colors p-1">
+        <button data-editar-contrato="${c.id}" title="Editar contrato" aria-label="Editar contrato ${escaparHTML(c.nomeEmpresa || "")}" class="text-on-surface-variant hover:text-primary transition-colors p-1">
           <span class="material-symbols-outlined" aria-hidden="true">edit</span>
         </button>
-        <button data-excluir-contrato="${c.id}" title="Excluir contrato" class="text-christmas-red hover:opacity-70 transition-opacity p-1">
+        <button data-excluir-contrato="${c.id}" title="Excluir contrato" aria-label="Excluir contrato ${escaparHTML(c.nomeEmpresa || "")}" class="text-christmas-red hover:opacity-70 transition-opacity p-1">
           <span class="material-symbols-outlined" aria-hidden="true">delete</span>
         </button>` : "";
     return `
@@ -383,7 +383,7 @@ document.getElementById("ce-cnpj").addEventListener("input", (e) => {
 });
 
 /* ------------------------------------------------------------------ */
-/* Modal: Contrato (abas "Dados do contrato" e "Funcionários")         */
+/* Painel do contrato (seções Dados, Funcionários e Histórico)          */
 /* ------------------------------------------------------------------ */
 
 /** Soma meses a uma data de calendário sem passar por UTC (31/01 + 1 mês = 28 ou 29/02). */
@@ -397,35 +397,58 @@ function somarMeses(dataISO, meses) {
   return `${ano}-${String(mes + 1).padStart(2, "0")}-${String(Math.min(p.dia, ultimoDia)).padStart(2, "0")}`;
 }
 
-function alternarTabContrato(nomeTab) {
-  document.querySelectorAll("[data-tab-contrato]").forEach((btn) => {
-    const ativa = btn.dataset.tabContrato === nomeTab;
-    btn.classList.toggle("tab-contrato-ativo", ativa);
-    // Padrão de abas (WAI-ARIA): só a aba ativa entra na ordem do Tab; as outras, pelas setas.
-    btn.setAttribute("aria-selected", String(ativa));
-    btn.tabIndex = ativa ? 0 : -1;
-  });
-  document.querySelectorAll("[data-tab-painel]").forEach((painel) => {
-    painel.classList.toggle("hidden", painel.dataset.tabPainel !== nomeTab);
+/* Painel do contrato: dados, funcionários e histórico ficam numa só rolagem (nada de conteúdo
+   dentro de conteúdo). O índice no topo leva a cada seção e acompanha a rolagem. */
+const corpoContrato = document.getElementById("ce-corpo");
+const botoesSecao = [...document.querySelectorAll("[data-ir-secao]")];
+const semMovimento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function marcarSecaoAtual(nome) {
+  botoesSecao.forEach((b) => {
+    if (b.dataset.irSecao === nome) b.setAttribute("aria-current", "true");
+    else b.removeAttribute("aria-current");
   });
 }
 
-document.querySelector('[role="tablist"]')?.addEventListener("keydown", (e) => {
-  if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
-  const abas = [...document.querySelectorAll("[data-tab-contrato]")].filter((b) => !b.disabled);
-  const atual = abas.indexOf(document.activeElement);
-  if (atual === -1) return;
-  e.preventDefault();
-  const destino = e.key === "Home" ? 0
-    : e.key === "End" ? abas.length - 1
-    : (atual + (e.key === "ArrowRight" ? 1 : -1) + abas.length) % abas.length;
-  alternarTabContrato(abas[destino].dataset.tabContrato);
-  abas[destino].focus();
-});
+/** Rola o painel até a seção pedida. Ao abrir o painel, vai direto; ao clicar no índice, desliza. */
+function alternarTabContrato(nome, suave = false) {
+  marcarSecaoAtual(nome);
+  requestAnimationFrame(() => {
+    const alvo = document.querySelector(`[data-tab-painel="${nome}"]`);
+    if (!alvo || alvo.hidden) return;
+    const topo = nome === "dados" ? 0 : alvo.offsetTop - 12;
+    corpoContrato.scrollTo({ top: topo, behavior: suave && !semMovimento() ? "smooth" : "auto" });
+  });
+}
 
-document.querySelectorAll("[data-tab-contrato]").forEach((btn) => {
-  btn.addEventListener("click", () => alternarTabContrato(btn.dataset.tabContrato));
-});
+botoesSecao.forEach((b) => b.addEventListener("click", () => alternarTabContrato(b.dataset.irSecao, true)));
+
+let quadroPendente = 0;
+corpoContrato.addEventListener("scroll", () => {
+  cancelAnimationFrame(quadroPendente);
+  quadroPendente = requestAnimationFrame(() => {
+    const visiveis = [...corpoContrato.querySelectorAll("[data-tab-painel]")].filter((s) => !s.hidden);
+    const noFim = corpoContrato.scrollTop + corpoContrato.clientHeight >= corpoContrato.scrollHeight - 4;
+    const atual = noFim ? visiveis.at(-1)
+      : visiveis.filter((s) => s.offsetTop - corpoContrato.scrollTop <= 96).at(-1) || visiveis[0];
+    if (atual) marcarSecaoAtual(atual.dataset.tabPainel);
+  });
+}, { passive: true });
+
+const ROTULO_STATUS_CONTRATO = { ativo: "Ativo", pausado: "Pausado", encerrado: "Encerrado" };
+
+/** Linha de identificação sob o título: CNPJ, situação e quadro atual, sempre à vista. */
+function atualizarResumoCabecalho() {
+  const el = document.getElementById("ce-resumo-cabecalho");
+  if (!contratoEmEdicao) { el.hidden = true; el.innerHTML = ""; return; }
+  const { qtdAtual } = calcularResumoContratoEmpresarial(contratoEmEdicao);
+  const status = contratoEmEdicao.status || "ativo";
+  el.innerHTML = `
+    <span class="ce-resumo-cnpj">${escaparHTML(formatarCNPJ(contratoEmEdicao.cnpj || ""))}</span>
+    <span class="ce-resumo-status ce-resumo-status--${escaparHTML(status)}">${escaparHTML(ROTULO_STATUS_CONTRATO[status] || status)}</span>
+    <span>${qtdAtual} ${qtdAtual === 1 ? "funcionário" : "funcionários"}</span>`;
+  el.hidden = false;
+}
 
 /** Mostra/esconde os botões "Registrar saída/entrada" — só aparecem com o contrato já salvo
  * (funcionariosHabilitado) e para Admin. Única fonte de verdade desse estado: chamada tanto
@@ -439,11 +462,13 @@ function atualizarVisibilidadeBotoesFuncionarios() {
   document.getElementById("btn-pausar-entradas").classList.toggle("hidden", !podeEditar);
 }
 
-/** As abas "Funcionários"/"Histórico" ficam sempre visíveis e clicáveis — só os botões de
- * ação (registrar saída/entrada) dependem do contrato já ter um id salvo, e nesse caso o
- * aviso "salve primeiro" aparece no lugar deles. */
+/** As seções "Funcionários" e "Histórico" (e o índice) só aparecem depois que o contrato tem id. */
 function habilitarTabFuncionarios(habilitar) {
   funcionariosHabilitado = habilitar;
+  // Contrato novo: só a seção de dados. Funcionários e histórico aparecem depois de salvo.
+  document.getElementById("painel-funcionarios").hidden = !habilitar;
+  document.getElementById("painel-historico").hidden = !habilitar;
+  document.getElementById("ce-navegacao").hidden = !habilitar;
   document.getElementById("ce-funcionarios-aviso").classList.toggle("hidden", habilitar);
   atualizarVisibilidadeBotoesFuncionarios();
 }
@@ -489,8 +514,9 @@ function atualizarPreviewCreditoInicial() {
 }
 document.getElementById("ce-qtd-iniciais").addEventListener("input", atualizarPreviewCreditoInicial);
 
-/** Texto + selo informativos da aba "Funcionários": headcount atual e valor já creditado. */
+/** Texto + selo informativos da seção "Funcionários": headcount atual e valor já creditado. */
 function atualizarResumoQuadro() {
+  atualizarResumoCabecalho();
   const el = document.getElementById("ce-resumo-quadro");
   if (!contratoEmEdicao) {
     el.textContent = "Cada funcionário é contado individualmente: entrada até o dia 14 conta o mês; desligamento só conta meses completos. Se o contrato encerrar antes do previsto, o valor é estornado pelos meses que faltaram.";
@@ -518,7 +544,7 @@ function renderQuadroInicial() {
   const resumoEl = document.getElementById("ce-quadro-inicial-resumo");
   const lista = document.getElementById("lista-saidas-iniciais");
   if (!contratoEmEdicao) {
-    resumoEl.textContent = "Salve o contrato na aba anterior para gerenciar o quadro inicial.";
+    resumoEl.textContent = "Salve o contrato para gerenciar o quadro inicial.";
     lista.innerHTML = "";
     return;
   }
@@ -558,7 +584,7 @@ function renderEntradasContrato() {
   const resumoEl = document.getElementById("ce-entradas-resumo");
   const lista = document.getElementById("lista-entradas-contrato");
   if (!contratoEmEdicao) {
-    resumoEl.textContent = "Salve o contrato na aba anterior para registrar entradas.";
+    resumoEl.textContent = "Salve o contrato para registrar entradas.";
     lista.innerHTML = "";
     return;
   }
@@ -605,7 +631,7 @@ function renderBlocoPausas(pausas, resumoElId, listaElId, mensagemVazia) {
   const resumoEl = document.getElementById(resumoElId);
   const lista = document.getElementById(listaElId);
   if (!contratoEmEdicao) {
-    resumoEl.textContent = "Salve o contrato na aba anterior para pausar funcionários.";
+    resumoEl.textContent = "Salve o contrato para pausar funcionários.";
     lista.innerHTML = "";
     return;
   }
@@ -792,7 +818,7 @@ function renderHistoricoMovimentacoes() {
   const lista = document.getElementById("lista-historico-movimentacoes");
   if (!lista) return;
   if (!contratoEmEdicao) {
-    lista.innerHTML = `<li class="font-body text-label-sm text-on-surface-variant">Salve o contrato na aba anterior para começar a registrar o histórico.</li>`;
+    lista.innerHTML = `<li class="font-body text-label-sm text-on-surface-variant">Salve o contrato para começar a registrar o histórico.</li>`;
     return;
   }
   const historico = [...(contratoEmEdicao.historicoMovimentacoes || [])].sort((a, b) => {
@@ -828,13 +854,13 @@ function renderHistoricoMovimentacoes() {
     </li>`).join("");
 }
 
-/** Preenche o modal (as duas abas) a partir de um contrato já existente e o abre na aba pedida. */
+/** Preenche o painel a partir de um contrato já existente e o abre na seção pedida. */
 function prepararModalContrato(contrato, tabInicial) {
   resetarModalContrato();
   contratoEmEdicao = contrato;
   contratoFuncionariosAberto = contrato.id;
   travarDadosOriginais(true);
-  document.getElementById("ce-titulo").textContent = `Editar contrato — ${contrato.nomeEmpresa}`;
+  document.getElementById("ce-titulo").textContent = contrato.nomeEmpresa;
   document.getElementById("ce-botao-submit").textContent = "Salvar alterações";
   document.getElementById("ce-nome").value = contrato.nomeEmpresa;
   document.getElementById("ce-cnpj").value = formatarCNPJ(contrato.cnpj);
@@ -1084,7 +1110,7 @@ document.getElementById("form-contrato-empresarial").addEventListener("submit", 
       contratoEmEdicao = contratoCriado;
       contratoFuncionariosAberto = idContrato;
       travarDadosOriginais(true);
-      document.getElementById("ce-titulo").textContent = `Editar contrato — ${contratoCriado.nomeEmpresa}`;
+      document.getElementById("ce-titulo").textContent = contratoCriado.nomeEmpresa;
       document.getElementById("ce-botao-submit").textContent = "Salvar alterações";
       habilitarTabFuncionarios(true);
       renderQuadroInicial();
@@ -1151,7 +1177,7 @@ document.getElementById("corpo-contratos-empresariais").addEventListener("click"
   }
 });
 
-/** Recarrega tudo, republica o fundo e atualiza a UI da aba Funcionários + tabela externa. */
+/** Recarrega tudo, republica o fundo e atualiza a UI da seção Funcionários + tabela externa. */
 async function atualizarAposMovimentacao(mensagemSucesso) {
   mostrarToast(mensagemSucesso, "sucesso");
   await carregarTudo();

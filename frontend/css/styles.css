@@ -3580,3 +3580,130 @@ html.movimento-pausado .cartao-cota::after { animation: none !important; }
   @starting-style { .menu-sistema:not([hidden]) { transform: none; } }
   .nav-pilula:active, .dock-sistema .dock-item:active, .header-sistema .botao-menu:active { transform: none; }
 }
+
+/* ==================================================================
+   Contratos: painel lateral do contrato (Fase 3)
+   Computador: desliza da direita e volta para a direita. Celular (até 767 px, mesmo corte em que
+   a tabela vira cartão): folha que sobe de baixo e desce ao fechar. Só transições de CSS, que
+   partem do estado atual: fechar no meio da abertura inverte sem salto.
+   ================================================================== */
+#modal-contrato-empresarial {
+  animation: none;
+  transition: opacity 280ms var(--mola), display 420ms allow-discrete, overlay 420ms allow-discrete;
+}
+#modal-contrato-empresarial.hidden { opacity: 0; }
+@starting-style { #modal-contrato-empresarial.flex { opacity: 0; } }
+
+.painel-contrato {
+  position: relative;
+  max-width: min(42rem, 100%);
+  animation: none;
+  transition: transform 420ms var(--mola);
+}
+#modal-contrato-empresarial.hidden .painel-contrato { transform: translateX(100%); }
+@starting-style { #modal-contrato-empresarial.flex .painel-contrato { transform: translateX(100%); } }
+
+.painel-contrato-alca { display: none; }
+.ce-resumo-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.35rem;
+  font-size: 0.8125rem;
+  color: var(--shinatal-ink-muted);
+}
+.ce-resumo-cabecalho[hidden] { display: none; }
+.ce-resumo-cnpj { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.ce-resumo-status { padding: 0.1rem 0.55rem; border-radius: 9999px; font-weight: 600; font-size: 0.75rem; }
+.ce-resumo-status--ativo { background: rgba(14, 59, 46, 0.1); color: var(--shinatal-verde-escuro); }
+.ce-resumo-status--pausado { background: rgba(201, 160, 72, 0.18); color: var(--shinatal-ouro-texto); }
+.ce-resumo-status--encerrado { background: rgba(110, 36, 48, 0.1); color: var(--shinatal-red); }
+
+/* Índice das seções: sempre à vista, acompanha a rolagem (aria-current). */
+.ce-navegacao {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.5rem 1.25rem;
+  border-bottom: 1px solid var(--shinatal-borda);
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  flex-shrink: 0;
+}
+.ce-navegacao[hidden] { display: none; }
+.ce-navegacao button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--shinatal-ink-muted);
+  transition: color var(--mola-rapida), background-color var(--mola-rapida), transform 120ms ease-out;
+}
+.ce-navegacao button:hover { background: rgba(14, 59, 46, 0.06); color: var(--shinatal-verde-escuro); }
+.ce-navegacao button:active { transform: scale(0.97); }
+.ce-navegacao button[aria-current="true"] { background: rgba(14, 59, 46, 0.1); color: var(--shinatal-verde-escuro); font-weight: 600; }
+.ce-navegacao-contagem {
+  min-width: 1.35rem;
+  padding: 0 0.35rem;
+  border-radius: 9999px;
+  background: var(--shinatal-verde-escuro);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.35rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ce-corpo { position: relative; padding: 0; scroll-padding-top: 0.75rem; }
+.ce-secao { padding: 1.5rem; }
+.ce-secao[hidden] { display: none; }
+.ce-secao + .ce-secao { border-top: 1px solid var(--shinatal-borda); }
+.ce-secao-titulo {
+  margin-bottom: 1rem;
+  font-family: "Space Grotesk", "Inter", sans-serif;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  color: var(--shinatal-ink);
+}
+
+@media (max-width: 767px) {
+  #modal-contrato-empresarial[data-painel-lateral].flex { align-items: flex-end; }
+  .painel-contrato {
+    max-width: none;
+    height: 92dvh;
+    border-left: none;
+    border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: 0 -20px 50px rgba(3, 23, 13, 0.2);
+    overflow: hidden;
+  }
+  #modal-contrato-empresarial.hidden .painel-contrato { transform: translateY(100%); }
+  @starting-style { #modal-contrato-empresarial.flex .painel-contrato { transform: translateY(100%); } }
+  .painel-contrato-alca {
+    display: block;
+    position: absolute;
+    top: 0.45rem;
+    left: 50%;
+    width: 2.25rem;
+    height: 0.3rem;
+    margin-left: -1.125rem;
+    border-radius: 9999px;
+    background: rgba(20, 22, 20, 0.18);
+    z-index: 1;
+  }
+  .painel-contrato .painel-lateral-cabecalho { padding-top: 1.35rem; }
+  .ce-navegacao { padding-inline: 1rem; overflow-x: auto; }
+  .ce-secao { padding: 1.25rem 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .painel-contrato { transition: none; }
+  #modal-contrato-empresarial.hidden .painel-contrato { transform: none; }
+  @starting-style { #modal-contrato-empresarial.flex .painel-contrato { transform: none; } }
+}
+.ce-titulo { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }

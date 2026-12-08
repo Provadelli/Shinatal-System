@@ -156,34 +156,31 @@
 <!-- rodape:inicio -->
 <!-- rodape:fim -->
 
-<!-- ===== Modal: Contrato empresarial (Dados + Funcionários em abas) ===== -->
-<div id="modal-contrato-empresarial" role="dialog" aria-modal="true" aria-labelledby="ce-titulo" class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-inverse-surface/40 backdrop-blur-sm">
-  <div class="glass-card-active !bg-white/95 rounded-xl w-full max-w-2xl overflow-hidden max-h-[90vh] flex flex-col">
-    <div class="flex justify-between items-center p-5 border-b border-outline-variant/30 shrink-0">
-      <h2 id="ce-titulo" class="font-display text-headline-md text-on-surface">Novo contrato empresarial</h2>
+<!-- ===== Painel lateral: um contrato, com dados, funcionários e histórico em seções de uma só rolagem.
+     No computador desliza da direita; no celular sobe de baixo (folha). Sai pelo mesmo caminho. ===== -->
+<div id="modal-contrato-empresarial" role="dialog" aria-modal="true" aria-labelledby="ce-titulo" data-painel-lateral data-fundo class="hidden fixed inset-0 z-50 bg-inverse-surface/40">
+  <div class="painel-lateral painel-contrato">
+    <span class="painel-contrato-alca" aria-hidden="true"></span>
+    <div class="painel-lateral-cabecalho">
+      <div class="min-w-0">
+        <h2 id="ce-titulo" class="ce-titulo font-display text-headline-md text-on-surface">Novo contrato empresarial</h2>
+        <div id="ce-resumo-cabecalho" class="ce-resumo-cabecalho" hidden></div>
+      </div>
       <button type="button" data-fechar-modal aria-label="Fechar" class="text-on-surface-variant hover:text-christmas-red"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
     </div>
 
-    <!-- Abas: Dados do contrato | Funcionários -->
-    <div role="tablist" aria-label="Seções do contrato" class="flex px-5 border-b border-outline-variant/30 shrink-0">
-      <button type="button" role="tab" id="tab-btn-dados" aria-selected="true" aria-controls="painel-dados" data-tab-contrato="dados" class="tab-contrato tab-contrato-ativo font-body text-label-md px-4 py-3">
-        Dados do contrato
-      </button>
-      <button type="button" role="tab" id="tab-btn-funcionarios" aria-selected="false" aria-controls="painel-funcionarios" tabindex="-1" data-tab-contrato="funcionarios" class="tab-contrato font-body text-label-md px-4 py-3 flex items-center gap-2">
-        Funcionários
-        <span id="ce-tab-qtd-badge" class="inline-flex items-center justify-center min-w-[1.5em] h-[1.5em] px-1 rounded-full bg-primary-container text-on-primary-container text-xs font-bold">0</span>
-      </button>
-      <button type="button" role="tab" id="tab-btn-historico" aria-selected="false" aria-controls="painel-historico" tabindex="-1" data-tab-contrato="historico" class="tab-contrato font-body text-label-md px-4 py-3">
-        Histórico
-      </button>
-    </div>
+    <nav id="ce-navegacao" aria-label="Seções do contrato" class="ce-navegacao" hidden>
+      <button type="button" data-ir-secao="dados" aria-current="true">Dados</button>
+      <button type="button" data-ir-secao="funcionarios">Funcionários <span id="ce-tab-qtd-badge" class="ce-navegacao-contagem">0</span></button>
+      <button type="button" data-ir-secao="historico">Histórico</button>
+    </nav>
 
-    <div class="overflow-y-auto">
-      <!-- Painel: Dados do contrato -->
-      <div id="painel-dados" role="tabpanel" aria-labelledby="tab-btn-dados" data-tab-painel="dados">
-      <form id="form-contrato-empresarial" class="p-5 space-y-4" novalidate>
+    <div id="ce-corpo" class="painel-lateral-corpo ce-corpo">
+      <section id="painel-dados" data-tab-painel="dados" aria-labelledby="ce-secao-dados" class="ce-secao">
+      <h3 id="ce-secao-dados" class="ce-secao-titulo">Dados do contrato</h3>
+      <form id="form-contrato-empresarial" class="space-y-4" novalidate>
         <p id="ce-aviso-bloqueio" class="hidden font-body text-label-sm text-on-surface-variant bg-surface-container rounded-lg px-3 py-2">
-          <strong class="text-on-surface">Nome, CNPJ, valor, data de início e quadro inicial</strong> são definidos só no cadastro e não podem ser alterados depois. Para mudar o prazo do contrato, ajuste "Encerramento previsto" abaixo — para mudar a quantidade de funcionários, use a aba Funcionários.
+          <strong class="text-on-surface">Nome, CNPJ, valor, data de início e quadro inicial</strong> são definidos só no cadastro e não podem ser alterados depois. Para mudar o prazo do contrato, ajuste "Encerramento previsto" abaixo — para mudar a quantidade de funcionários, use a seção Funcionários.
         </p>
         <div>
           <label for="ce-nome" class="label-shinatal">Nome da empresa</label>
@@ -255,12 +252,12 @@
         </div>
         <button type="submit" id="ce-botao-submit" class="btn-primario w-full">Cadastrar contrato</button>
       </form>
-      </div>
+      </section>
 
-      <!-- Painel: Funcionários do contrato -->
-      <div id="painel-funcionarios" role="tabpanel" aria-labelledby="tab-btn-funcionarios" data-tab-painel="funcionarios" class="hidden p-5 space-y-5">
+      <section id="painel-funcionarios" data-tab-painel="funcionarios" aria-labelledby="ce-secao-funcionarios" class="ce-secao space-y-5" hidden>
+        <h3 id="ce-secao-funcionarios" class="ce-secao-titulo">Funcionários</h3>
         <p id="ce-funcionarios-aviso" class="hidden font-body text-label-sm text-on-surface-variant bg-surface-container rounded-lg px-3 py-2">
-          Salve os dados do contrato na aba anterior para liberar o cadastro de funcionários.
+          Salve os dados do contrato para liberar o cadastro de funcionários.
         </p>
 
         <!-- Quadro inicial: apenas contagem, sem precisar nomear cada um -->
@@ -434,13 +431,13 @@
             <ul id="lista-pausas-entradas" class="space-y-1 mt-2"></ul>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Painel: Histórico de movimentações (data e hora de cada mudança no valor creditado) -->
-      <div id="painel-historico" role="tabpanel" aria-labelledby="tab-btn-historico" data-tab-painel="historico" class="hidden p-5">
-        <p class="font-body text-label-sm text-on-surface-variant mb-3">Todas as mudanças que afetaram o valor creditado a este contrato — prazo, entradas e saídas — mais recentes primeiro.</p>
+      <section id="painel-historico" data-tab-painel="historico" aria-labelledby="ce-secao-historico" class="ce-secao" hidden>
+        <h3 id="ce-secao-historico" class="ce-secao-titulo">Histórico</h3>
+        <p class="font-body text-label-sm text-on-surface-variant mb-3">Cada mudança no valor creditado a este contrato (prazo, entradas e saídas), da mais recente para a mais antiga.</p>
         <ul id="lista-historico-movimentacoes" class="space-y-1.5"></ul>
-      </div>
+      </section>
     </div>
   </div>
 </div>
