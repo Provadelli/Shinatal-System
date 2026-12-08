@@ -2,7 +2,7 @@
 import { db } from "../firebase-init.js";
 import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import { exigirAutenticacao } from "../auth.js";
-import { formatarData, escaparHTML } from "../ui-utils.js";
+import { formatarData, escaparHTML, itemRegistro, itemEstadoVazio } from "../ui-utils.js";
 
 const ROTULOS = {
   verbal: "Advertência verbal",
@@ -23,16 +23,17 @@ try {
   document.getElementById("adv-suspensoes").textContent = suspensoes;
 
   lista.innerHTML = itens.length
-    ? itens.map((a) => `
-      <li>
-        <div>
-          <p class="registro-titulo">${escaparHTML(ROTULOS[a.tipo] || a.tipo)}</p>
-          <p class="registro-detalhe">${escaparHTML(a.motivo) || "Sem motivo registrado"}</p>
-        </div>
-        <span class="registro-data">${formatarData(a.data)}</span>
-      </li>`).join("")
-    : `<li class="estado-vazio"><span class="material-symbols-outlined" aria-hidden="true">verified</span><p class="estado-vazio-titulo">Nenhuma advertência registrada</p><p>Seu histórico disciplinar está limpo.</p></li>`;
+    ? itens.map((a) => {
+      const suspensao = String(a.tipo).startsWith("suspensao");
+      return itemRegistro({
+        titulo: escaparHTML(ROTULOS[a.tipo] || a.tipo),
+        detalhe: escaparHTML(a.motivo) || "Sem motivo registrado",
+        data: formatarData(a.data),
+        selo: `<span class="badge ${suspensao ? "badge-perigo" : "badge-atencao"}">${suspensao ? "Suspensão" : "Advertência"}</span>`
+      });
+    }).join("")
+    : itemEstadoVazio("verified", "Nenhuma advertência registrada", "Seu histórico disciplinar está limpo.");
 } catch (erro) {
   console.error("[Shinatal] Falha ao carregar advertências:", erro);
-  lista.innerHTML = `<li class="estado-vazio"><span class="material-symbols-outlined" aria-hidden="true">error</span><p class="estado-vazio-titulo">Não foi possível carregar suas advertências</p><p>Tente novamente em instantes.</p></li>`;
+  lista.innerHTML = itemEstadoVazio("error", "Não foi possível carregar suas advertências", "Tente novamente em instantes.");
 }

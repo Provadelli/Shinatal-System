@@ -2,7 +2,7 @@
 import { db } from "../firebase-init.js";
 import { collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import { exigirAutenticacao } from "../auth.js";
-import { formatarData, escaparHTML } from "../ui-utils.js";
+import { formatarData, escaparHTML, itemRegistro, itemEstadoVazio } from "../ui-utils.js";
 
 const perfil = await exigirAutenticacao(["colaborador"]);
 const lista = document.getElementById("lista-faltas");
@@ -16,16 +16,14 @@ try {
   document.getElementById("faltas-justificadas").textContent = faltas.length - injustificadas;
 
   lista.innerHTML = faltas.length
-    ? faltas.map((f) => `
-      <li>
-        <div>
-          <p class="registro-titulo">${formatarData(f.data)}</p>
-          <p class="registro-detalhe">${escaparHTML(f.motivo) || "Sem motivo registrado"}</p>
-        </div>
-        <span class="badge ${f.justificada ? "badge-sucesso" : "badge-perigo"}">${f.justificada ? "Justificada" : "Injustificada"}</span>
-      </li>`).join("")
-    : `<li class="estado-vazio"><span class="material-symbols-outlined" aria-hidden="true">celebration</span><p class="estado-vazio-titulo">Nenhuma falta registrada</p><p>Continue assim para garantir o bônus de excelência.</p></li>`;
+    ? faltas.map((f) => itemRegistro({
+      titulo: f.justificada ? "Falta justificada" : "Falta injustificada",
+      detalhe: escaparHTML(f.motivo) || "Sem motivo registrado",
+      data: formatarData(f.data),
+      selo: `<span class="badge ${f.justificada ? "badge-sucesso" : "badge-perigo"}">${f.justificada ? "Não desconta" : "Desconta 1/30"}</span>`
+    })).join("")
+    : itemEstadoVazio("celebration", "Nenhuma falta registrada", "Continue assim para garantir o bônus de excelência.");
 } catch (erro) {
   console.error("[Shinatal] Falha ao carregar faltas:", erro);
-  lista.innerHTML = `<li class="estado-vazio"><span class="material-symbols-outlined" aria-hidden="true">error</span><p class="estado-vazio-titulo">Não foi possível carregar suas faltas</p><p>Tente novamente em instantes.</p></li>`;
+  lista.innerHTML = itemEstadoVazio("error", "Não foi possível carregar suas faltas", "Tente novamente em instantes.");
 }

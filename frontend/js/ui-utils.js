@@ -468,7 +468,27 @@ function debounce(fn, ms) {
   };
 }
 
+/** Item de lista para lista vazia ou erro de carregamento, igual em todas as telas de registro. */
+function itemEstadoVazio(icone, titulo, texto = "") {
+  return `<li class="estado-vazio"><span class="material-symbols-outlined" aria-hidden="true">${icone}</span><p class="estado-vazio-titulo">${escaparHTML(titulo)}</p>${texto ? `<p>${escaparHTML(texto)}</p>` : ""}</li>`;
+}
+
+/** Linha padrão das listas de registro: o que aconteceu à esquerda, quando (e o selo) à direita. */
+function itemRegistro({ titulo, detalhe = "", data = "", selo = "", extra = "" }) {
+  return `
+      <li>
+        <div class="registro-corpo">
+          <p class="registro-titulo">${titulo}</p>
+          ${detalhe ? `<p class="registro-detalhe">${detalhe}</p>` : ""}
+          ${extra}
+        </div>
+        ${data || selo ? `<div class="registro-meta">${selo}${data ? `<span class="registro-data">${data}</span>` : ""}</div>` : ""}
+      </li>`;
+}
+
 export {
+  itemEstadoVazio,
+  itemRegistro,
   rolarValor,
   escaparHTML,
   debounce,

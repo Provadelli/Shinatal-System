@@ -5,7 +5,7 @@ import {
   onSnapshot, query, where, orderBy
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import { exigirAutenticacao } from "../auth.js";
-import { escaparHTML, formatarDataHora, formatarMoeda, mostrarToast, debounce } from "../ui-utils.js";
+import { escaparHTML, formatarDataHora, formatarMoeda, mostrarToast, debounce, itemEstadoVazio } from "../ui-utils.js";
 import { calcularResumoContratoEmpresarial } from "../calculo-shinatal.js?v=v2-2026-12c";
 import { recalcularEPublicarFundo } from "../fundo-service.js";
 import { registrarLog } from "../log-service.js";
@@ -71,38 +71,36 @@ function detalhes(s) {
     if (atual) linhas.push(["Funcionários", String(calcularResumoContratoEmpresarial(atual).qtdAtual)]);
   }
   if (!linhas) return "";
-  return `<dl class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 text-label-sm">${linhas.map(([r, v]) =>
-    `<div class="rounded-lg bg-surface-container-low px-3 py-2"><dt class="text-on-surface-variant">${escaparHTML(r)}</dt><dd class="font-semibold text-on-surface">${escaparHTML(v)}</dd></div>`).join("")}</dl>`;
+  return `<dl class="registro-dados">${linhas.map(([r, v]) =>
+    `<div><dt>${escaparHTML(r)}</dt><dd>${escaparHTML(v)}</dd></div>`).join("")}</dl>`;
 }
 
 const qPendentes = query(collection(db, "solicitacoes"), where("status", "==", "pendente"), orderBy("criadoEm", "desc"));
 onSnapshot(qPendentes, debounce((snap) => {
   if (!snap.size) {
-    lista.innerHTML = `<li class="estado-vazio"><span class="material-symbols-outlined" aria-hidden="true">inbox</span><p class="estado-vazio-titulo">Nenhuma solicitação pendente</p><p>Quando Admin, DP ou RH pedirem uma alteração, ela aparece aqui.</p></li>`;
+    lista.innerHTML = itemEstadoVazio("inbox", "Nenhuma solicitação pendente", "Quando Admin, DP ou RH pedirem uma alteração, ela aparece aqui.");
     return;
   }
   lista.innerHTML = snap.docs.map((d) => {
     const s = d.data();
     return `
-      <li class="flex-col">
-        <div class="w-full flex flex-wrap items-start justify-between gap-2">
-          <div class="min-w-0">
-            <p class="registro-titulo">${escaparHTML(ROTULOS[s.tipo] || s.tipo)}</p>
-            <p class="registro-detalhe">${escaparHTML(s.descricao)}</p>
-          </div>
-          <span class="registro-data">${s.criadoEm ? formatarDataHora(s.criadoEm) : "agora"}</span>
+      <li class="registro-solicitacao">
+        <div class="registro-corpo">
+          <p class="registro-titulo">${escaparHTML(ROTULOS[s.tipo] || s.tipo)}</p>
+          <p class="registro-detalhe">${escaparHTML(s.descricao)}</p>
+          ${detalhes(s)}
+          <p class="registro-detalhe">Pedido por ${escaparHTML(s.solicitadoPorNome) || "gestão"}</p>
         </div>
-        <div class="w-full">${detalhes(s)}</div>
-        <p class="registro-detalhe">Pedido por ${escaparHTML(s.solicitadoPorNome) || "gestão"}</p>
-        <div class="w-full flex flex-col sm:flex-row gap-2 mt-1">
-          <button type="button" data-aceitar="${d.id}" class="btn-pilula btn-pilula--vidro btn-pilula--compacto sm:flex-1">Aceitar</button>
-          <button type="button" data-rejeitar="${d.id}" class="btn-pilula btn-pilula--solido btn-pilula--compacto sm:flex-1">Rejeitar</button>
+        <div class="registro-meta"><span class="registro-data">${s.criadoEm ? formatarDataHora(s.criadoEm) : "agora"}</span></div>
+        <div class="registro-acoes">
+          <button type="button" data-aceitar="${d.id}" class="btn-pilula btn-pilula--vidro btn-pilula--compacto">Aceitar</button>
+          <button type="button" data-rejeitar="${d.id}" class="btn-pilula btn-pilula--solido btn-pilula--compacto">Rejeitar</button>
         </div>
       </li>`;
   }).join("");
 }, 150), (erro) => {
   console.error("[Shinatal] Falha ao carregar solicitações:", erro);
-  mostrarToast("Não foi possível carregar as solicitações pendentes.", "erro");
+  lista.innerHTML = itemEstadoVazio("error", "Não foi possível carregar as solicitações", "Tente novamente em instantes.");
 });
 
 lista.addEventListener("click", async (e) => {
