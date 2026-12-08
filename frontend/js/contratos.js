@@ -326,15 +326,15 @@ function atualizarStatusCNPJ(bruto) {
     el.className = "font-body text-label-sm mt-1.5 min-h-[1em] text-christmas-red";
     return;
   }
-  el.textContent = "CNPJ válido ✓ — consultando na Receita Federal...";
+  el.textContent = "CNPJ válido. Consultando na Receita Federal...";
   el.className = "font-body text-label-sm mt-1.5 min-h-[1em] text-secondary";
   debounceConsultaCNPJ = setTimeout(() => consultarCNPJNaReceita(bruto), DEBOUNCE_CONSULTA_CNPJ_MS);
 }
 
 const MENSAGENS_FALHA_CONSULTA_CNPJ = {
-  timeout: "CNPJ válido ✓ — a consulta à Receita Federal demorou demais e foi cancelada. Tente novamente.",
-  rede: "CNPJ válido ✓ — não foi possível confirmar na Receita Federal agora (falha de conexão).",
-  servidor: "CNPJ válido ✓ — a Receita Federal (via BrasilAPI) está indisponível no momento."
+  timeout: "CNPJ válido. A consulta à Receita Federal demorou demais e foi cancelada. Tente novamente.",
+  rede: "CNPJ válido. Não foi possível confirmar na Receita Federal agora (falha de conexão).",
+  servidor: "CNPJ válido. A Receita Federal (via BrasilAPI) está indisponível no momento."
 };
 
 async function consultarCNPJNaReceita(bruto) {
@@ -350,7 +350,7 @@ async function consultarCNPJNaReceita(bruto) {
     // verificador, então uma falha aqui é mais provável ser o serviço de consulta ainda não
     // suportando o formato novo do que o CNPJ em si estar errado — mensagem não deve sugerir isso.
     el.textContent = /[A-Z]/.test(bruto)
-      ? "CNPJ válido ✓ — formato alfanumérico novo; a consulta automática pode não estar disponível ainda nesse serviço. Confirme manualmente na Receita Federal."
+      ? "CNPJ válido, formato alfanumérico novo. A consulta automática pode não estar disponível ainda nesse serviço. Confirme manualmente na Receita Federal."
       : (MENSAGENS_FALHA_CONSULTA_CNPJ[resultado.motivo] || MENSAGENS_FALHA_CONSULTA_CNPJ.rede);
     el.className = "font-body text-label-sm mt-1.5 min-h-[1em] text-secondary";
     return;
@@ -368,7 +368,7 @@ async function consultarCNPJNaReceita(bruto) {
   const nomeParaExibir = resultado.razaoSocial || (resultado.nomeFantasia ? `${resultado.nomeFantasia} (nome fantasia — razão social não informada)` : "empresa ativa");
 
   if (resultado.ativo) {
-    el.textContent = `CNPJ válido na Receita Federal ✓ — ${nomeParaExibir}`;
+    el.textContent = `CNPJ válido na Receita Federal: ${nomeParaExibir}`;
     el.className = "font-body text-label-sm mt-1.5 min-h-[1em] text-secondary";
   } else {
     el.textContent = `Atenção: CNPJ encontrado, mas com situação "${resultado.situacao}" na Receita Federal (não ativa).`;
@@ -580,7 +580,7 @@ function renderEntradasContrato() {
         ${!en.dataSaida ? `<button data-marcar-saida-entrada="${i}" title="Registrar saída" aria-label="Registrar saída" class="text-on-surface-variant hover:text-christmas-red transition-colors p-1"><span class="material-symbols-outlined text-lg" aria-hidden="true">person_remove</span></button>` : ""}
         <button data-remover-entrada="${i}" title="Remover este registro" aria-label="Remover este registro" class="text-christmas-red hover:opacity-70 transition-opacity p-1"><span class="material-symbols-outlined text-lg" aria-hidden="true">undo</span></button>` : "";
     const texto = en.dataSaida
-      ? `<strong class="text-secondary">${qtd} ${qtd === 1 ? "entrada" : "entradas"}</strong> em ${formatarData(en.dataEntrada)} → <strong class="text-christmas-red">saída</strong> em ${formatarData(en.dataSaida)}`
+      ? `<strong class="text-secondary">${qtd} ${qtd === 1 ? "entrada" : "entradas"}</strong> em ${formatarData(en.dataEntrada)} <span class="material-symbols-outlined align-middle text-[16px] mx-0.5" aria-hidden="true">arrow_forward</span><span class="sr-only">depois</span> <strong class="text-christmas-red">saída</strong> em ${formatarData(en.dataSaida)}`
       : `<strong class="text-secondary">${qtd} ${qtd === 1 ? "entrada" : "entradas"}</strong> em ${formatarData(en.dataEntrada)} — ainda ativo(s)`;
     const det = detalharRegistroFuncionarios(contratoEmEdicao, en, "entrada");
     const credito = `Crédito de ${det.mesesCreditados} ${det.mesesCreditados === 1 ? "mês" : "meses"} (${formatarMoeda(det.credito)})`;
@@ -626,7 +626,7 @@ function renderBlocoPausas(pausas, resumoElId, listaElId, mensagemVazia) {
         ${!p.dataRetomada ? `<button data-marcar-retomada="${i}" title="Registrar retomada" aria-label="Registrar retomada" class="text-on-surface-variant hover:text-secondary transition-colors p-1"><span class="material-symbols-outlined text-lg" aria-hidden="true">play_circle</span></button>` : ""}
         <button data-remover-pausa="${i}" title="Remover este registro" aria-label="Remover este registro" class="text-christmas-red hover:opacity-70 transition-opacity p-1"><span class="material-symbols-outlined text-lg" aria-hidden="true">undo</span></button>` : "";
     const texto = p.dataRetomada
-      ? `<strong class="text-tertiary">${qtd} ${qtd === 1 ? "funcionário" : "funcionários"}</strong> pausado(s) em ${formatarData(p.dataPausa)} → <strong class="text-secondary">retomou</strong> em ${formatarData(p.dataRetomada)}`
+      ? `<strong class="text-tertiary">${qtd} ${qtd === 1 ? "funcionário" : "funcionários"}</strong> pausado(s) em ${formatarData(p.dataPausa)} <span class="material-symbols-outlined align-middle text-[16px] mx-0.5" aria-hidden="true">arrow_forward</span><span class="sr-only">depois</span> <strong class="text-secondary">retomou</strong> em ${formatarData(p.dataRetomada)}`
       : `<strong class="text-tertiary">${qtd} ${qtd === 1 ? "funcionário" : "funcionários"}</strong> pausado(s) em ${formatarData(p.dataPausa)} — ainda pausado(s)`;
     return `
       <li class="flex items-center justify-between gap-2 font-body text-label-sm bg-surface-container rounded-lg px-3 py-2">
@@ -823,7 +823,7 @@ function renderHistoricoMovimentacoes() {
         ${motivo(h)}${formatarDataHora(h.data)}
       </span>
       <span class="whitespace-nowrap font-semibold ${h.fundoDepois < h.fundoAntes ? "text-christmas-red" : "text-secondary"}">
-        ${formatarMoeda(h.fundoAntes)} → ${formatarMoeda(h.fundoDepois)}
+        ${formatarMoeda(h.fundoAntes)} <span class="material-symbols-outlined align-middle text-[16px] mx-0.5" aria-hidden="true">arrow_forward</span><span class="sr-only">para</span> ${formatarMoeda(h.fundoDepois)}
       </span>
     </li>`).join("");
 }

@@ -63,7 +63,7 @@ function detalhes(s) {
     if (atual) {
       const antes = calcularResumoContratoEmpresarial(atual).qtdAtual;
       const depois = calcularResumoContratoEmpresarial({ ...atual, ...(d.campos || {}) }).qtdAtual;
-      linhas.push(depois !== antes ? ["Funcionários", `${antes} → ${depois}`] : ["Funcionários", String(depois)]);
+      linhas.push(depois !== antes ? ["Funcionários", `de ${antes} para ${depois}`] : ["Funcionários", String(depois)]);
     }
   } else if (s.tipo === "contrato_empresarial_excluir") {
     const atual = contratosEmpresariais.find((c) => c.id === d.docId);

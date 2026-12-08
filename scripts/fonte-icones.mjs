@@ -43,6 +43,21 @@ for (const f of js) {
 }
 const lista = [...icones].sort(); // o Google Fonts exige ordem alfabética
 
+// `--checar` (roda dentro do npm run build): sem rede, compara os ícones usados no código com os
+// que já estão na fonte gerada. Ícone novo sem `npm run icones` derruba o build, em vez de
+// aparecer em produção como texto cru.
+const MANIFESTO = path.join(PASTA_FONTES, "icones.json");
+if (process.argv.includes("--checar")) {
+  const naFonte = new Set(existsSync(MANIFESTO) ? JSON.parse(readFileSync(MANIFESTO, "utf8")) : []);
+  const faltando = lista.filter((n) => !naFonte.has(n));
+  if (faltando.length) {
+    console.error(`Ícones usados no código mas ausentes da fonte: ${faltando.join(", ")}. Rode npm run icones.`);
+    process.exit(1);
+  }
+  console.log(`Ícones ok (${lista.length}).`);
+  process.exit(0);
+}
+
 /* ---------- 2. Baixa as fontes do Google Fonts ---------- */
 // User-Agent de navegador atual: sem ele o Google devolve TTF em vez de woff2.
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
@@ -114,6 +129,7 @@ css += ".material-symbols-outlined{font-family:'Material Symbols Outlined';font-
   "line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;word-wrap:normal;direction:ltr;" +
   "-webkit-font-feature-settings:'liga';font-feature-settings:'liga';-webkit-font-smoothing:antialiased;}\n";
 writeFileSync(path.join(FRONT, "css", "fontes.css"), css);
+writeFileSync(MANIFESTO, JSON.stringify(lista) + "\n");
 
 /* ---------- 4. Troca os links do Google Fonts nas páginas ---------- */
 // Pré-carrega só a fonte de ícones (9 KB, font-display: block — sem ela os ícones ficam invisíveis).

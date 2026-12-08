@@ -122,7 +122,7 @@ function renderizarCota(resultado) {
   const titulo = document.getElementById("motivacional-titulo");
   const texto = document.getElementById("motivacional-texto");
   if (resultado.bonusExcelencia > 0) {
-    titulo.textContent = "Conduta exemplar! 🎄";
+    titulo.textContent = "Conduta exemplar";
     texto.textContent = "Sem punições, você tem direito ao bônus de boa conduta. Continue assim até o fechamento, em 15/12: uma punição até essa data tira o bônus.";
   } else if (resultado.numeroFaltas > 0 || resultado.pontosAtraso > 0 || resultado.disciplinar.ocorrencias.length > 0) {
     titulo.textContent = "Ainda dá tempo de melhorar";

@@ -6,6 +6,18 @@ compatibility_date = "2026-09-01"
 #   wrangler secret put TURNSTILE_SECRET_KEY
 #   wrangler secret put FIREBASE_API_KEY   (a mesma apiKey de firebase-config.local.json)
 # (ou pelo painel Cloudflare: Workers & Pages > shinatal-turnstile > Settings > Variables).
+# Limite de pedidos por IP (Rate Limiting nativo dos Workers, incluso no plano gratuito).
+# period só aceita 10 ou 60 segundos; namespace_id é um número qualquer, único na conta.
+[[ratelimits]]
+name = "LIMITE_CADASTRO"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "LIMITE_VERIFICAR"
+namespace_id = "1002"
+simple = { limit = 20, period = 60 }
+
 [vars]
 FIREBASE_PROJECT_ID = "shinetal-cda20"
 # Lista separada por vírgula das origens que podem chamar este Worker (só produção). Requisição de

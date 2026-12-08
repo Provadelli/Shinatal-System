@@ -233,6 +233,8 @@ async function tratarCadastro(corpo, request, env, origin, allowedOrigins) {
   return respostaJson({ ok: true }, 200, origin, allowedOrigins);
 }
 
+const LIMITADOR_POR_ROTA = { "/api/turnstile/cadastro": "LIMITE_CADASTRO", "/api/turnstile/verificar": "LIMITE_VERIFICAR" };
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin");
@@ -258,6 +260,14 @@ export default {
     const rotas = { "/api/turnstile/verificar": tratarVerificar, "/api/turnstile/cadastro": tratarCadastro };
     const tratar = rotas[url.pathname];
     if (!tratar) return respostaJson({ ok: false, erro: "not-found" }, 404, origin, allowedOrigins);
+
+    // Limite por IP (binding [[ratelimits]] do wrangler.toml). O Turnstile barra robô, mas não
+    // impede a mesma pessoa de repetir o pedido; isto barra a repetição antes de tocar no Firebase.
+    const limitador = env[LIMITADOR_POR_ROTA[url.pathname]];
+    if (limitador) {
+      const { success } = await limitador.limit({ key: request.headers.get("CF-Connecting-IP") || "sem-ip" });
+      if (!success) return respostaJson({ ok: false, erro: "auth/too-many-requests" }, 429, origin, allowedOrigins);
+    }
 
     try {
       const corpo = await lerCorpoJson(request);

@@ -21,7 +21,7 @@ onSnapshot(query(collection(db, "logs"), orderBy("criadoEm", "desc"), limit(100)
       <li>
         <div class="min-w-0">
           <p class="registro-titulo">${escaparHTML(l.descricao || l.tipo)}</p>
-          <p class="registro-detalhe">${escaparHTML(l.operadorNome) || "Sistema"}${l.alvoNome ? ` <span aria-hidden="true">→</span><span class="sr-only">sobre</span> ${escaparHTML(l.alvoNome)}` : ""}</p>
+          <p class="registro-detalhe">${escaparHTML(l.operadorNome) || "Sistema"}${l.alvoNome ? ` <span class="material-symbols-outlined align-middle text-[16px] mx-0.5" aria-hidden="true">arrow_forward</span><span class="sr-only">sobre</span> ${escaparHTML(l.alvoNome)}` : ""}</p>
         </div>
         <span class="registro-data">${l.criadoEm ? formatarDataHora(l.criadoEm) : "agora"}</span>
       </li>`;
