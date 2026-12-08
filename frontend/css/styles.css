@@ -3707,3 +3707,23 @@ html.movimento-pausado .cartao-cota::after { animation: none !important; }
   @starting-style { #modal-contrato-empresarial.flex .painel-contrato { transform: none; } }
 }
 .ce-titulo { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+
+/* ===== Fase 4: Painel de gestão ===== */
+.fundo-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem 1.5rem; margin: 0; }
+.fundo-numeros dt { font-size: 0.8125rem; color: rgb(255 255 255 / 0.72); }
+.fundo-numeros dd { margin: 0.125rem 0 0; font-weight: 600; font-size: 1.125rem; color: #fff; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+.atalhos-grupo + .atalhos-grupo { margin-top: 1.25rem; }
+.atalhos-grupo-titulo { font-size: 0.8125rem; font-weight: 600; color: var(--color-on-surface-variant, #5f6368); margin-bottom: 0.5rem; }
+.atalhos-grupo:not(:has(.acao-rapida:not(.hidden))) { display: none; }
+
+.status-contratos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin: 0; }
+.status-contratos-item { padding: 0.75rem; border-radius: 0.75rem; background: rgb(0 0 0 / 0.03); }
+.status-contratos-item dt { font-size: 0.8125rem; color: var(--color-on-surface-variant, #5f6368); }
+.status-contratos-item dd { margin: 0.25rem 0 0; font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.status-contratos-movimento { margin-top: 0.75rem; font-size: 0.875rem; color: var(--color-on-surface-variant, #5f6368); }
+.status-contratos-movimento strong { color: var(--color-on-surface, #1f1f1f); font-variant-numeric: tabular-nums; }
+.status-contratos-link { display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.75rem; font-size: 0.875rem; font-weight: 500; color: var(--color-primary, #0b5d3b); transition: gap var(--mola-rapida); }
+.status-contratos-link .material-symbols-outlined { font-size: 1rem; }
+.status-contratos-link:hover { gap: 0.5rem; }
+@media (prefers-reduced-motion: reduce) { .status-contratos-link { transition: none; } }

@@ -142,12 +142,15 @@ function renderFundoCard() {
   el.classList.remove("skeleton", "w-40", "h-9");
   rolarValor(el, formatarMoeda(state.fundo.saldoDisponivel));
   const ativos = state.contratosEmpresariais.filter((c) => c.status === "ativo").length;
-  const distribuido = formatarMoeda(state.distribuicao.totalDistribuido);
   const { totalPerdido } = state.distribuicao;
-  const perdido = totalPerdido > 0
-    ? ` · Recolhido ao subfundo (punições e desligamentos): ${formatarMoeda(totalPerdido)}`
-    : "";
-  document.getElementById("fundo-detalhe").textContent = `${ativos} ${ativos === 1 ? "contrato ativo" : "contratos ativos"} · Exercício ${ANO_EXERCICIO} · Soma das cotas: ${distribuido}${perdido}`;
+  const numeros = [
+    [ativos === 1 ? "Contrato ativo" : "Contratos ativos", String(ativos)],
+    ["Soma das cotas", formatarMoeda(state.distribuicao.totalDistribuido)],
+    ...(totalPerdido > 0 ? [["Recolhido ao subfundo", formatarMoeda(totalPerdido)]] : []),
+    ["Exercício", String(ANO_EXERCICIO)]
+  ];
+  document.getElementById("fundo-detalhe").innerHTML = numeros
+    .map(([rotulo, valor]) => `<div><dt>${rotulo}</dt><dd>${escaparHTML(valor)}</dd></div>`).join("");
   renderEventosPunicao();
 }
 
@@ -157,7 +160,7 @@ function renderEventosPunicao() {
   document.getElementById("fundo-eventos").classList.toggle("hidden", !eventos.length);
   document.getElementById("fundo-eventos-lista").innerHTML = eventos.map((e) => {
     const nome = state.usuarios.find((u) => u.uid === e.uid)?.nome || "—";
-    return `<li class="flex justify-between gap-3"><span>${formatarData(e.data)} · ${escaparHTML(nome)} · ${escaparHTML(e.rotulo)}</span><span class="shrink-0">-${formatarMoeda(e.valor)}</span></li>`;
+    return `<li class="flex justify-between gap-3"><span><strong class="font-semibold">${escaparHTML(nome)}</strong>, ${escaparHTML(e.rotulo)} <span class="opacity-75">em ${formatarData(e.data)}</span></span><span class="shrink-0 tabular-nums">-${formatarMoeda(e.valor)}</span></li>`;
   }).join("");
 }
 
@@ -246,7 +249,7 @@ function renderDiretorio() {
         ${celulaOcorrencia("Faltas", oc.faltas)}
         ${celulaOcorrencia("Pontos de atraso", oc.atrasos, `${oc.totalAtrasos} atraso(s) em ${ANO_EXERCICIO}; 6 no mesmo mês = 1 ponto`)}
         ${celulaOcorrencia("Advertências", oc.advertencias)}
-        <td data-rotulo="Participação" class="cel-participacao centro" title="${tituloParticipacao(resultado)}">${participacaoNoFundo(resultado).toFixed(1)}%</td>
+        <td data-rotulo="Participação" class="cel-participacao centro" title="${tituloParticipacao(resultado)}">${formatarPercentual(participacaoNoFundo(resultado))}</td>
         <td data-rotulo="Cota estimada" class="cel-cota num ${resultado.elegivel ? "text-on-surface" : "text-christmas-red"}">${cotaLabel}</td>
         <td class="celula-acoes"><div class="acoes-linha">
           ${PODE_VER_PERFIL() ? botao("data-ver-perfil-uid", "person", "Ver perfil") : ""}
@@ -264,12 +267,18 @@ function renderDiretorio() {
    participação de cada linha já renderizada precisam de um novo valor. Se uma busca estiver
    filtrando a tabela, linhas fora do filtro simplesmente não têm `tr[data-uid]` no DOM e são
    ignoradas — o full-render (renderDiretorio) continua sendo quem decide QUAIS linhas aparecem. */
+/** 12.5 vira "12,5%" (vírgula decimal, como no resto do sistema). */
+function formatarPercentual(valor) {
+  return `${valor.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+}
+
 function participacaoNoFundo(resultado) {
   return state.fundo.saldoDisponivel > 0 ? (resultado.cotaFinal / state.fundo.saldoDisponivel) * 100 : 0;
 }
 
 function tituloParticipacao(resultado) {
-  return `Peso bruto: ${resultado.pesoIndividual.toFixed(3)} de ${state.fundo.somaPesos.toFixed(3)} · ${!resultado.elegivel ? "inelegível" : resultado.punido ? "com punição: sem bônus de boa conduta" : "com direito ao bônus de boa conduta"}`;
+  const peso = (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  return `Peso bruto: ${peso(resultado.pesoIndividual)} de ${peso(state.fundo.somaPesos)}. ${!resultado.elegivel ? "Inelegível" : resultado.punido ? "Com punição: sem bônus de boa conduta" : "Com direito ao bônus de boa conduta"}`;
 }
 
 function patchDiretorio() {
@@ -286,7 +295,7 @@ function patchDiretorio() {
     celCota.classList.toggle("text-christmas-red", !resultado.elegivel);
 
     const celParticipacao = linha.querySelector(".cel-participacao");
-    celParticipacao.textContent = `${participacaoPct.toFixed(1)}%`;
+    celParticipacao.textContent = formatarPercentual(participacaoPct);
     celParticipacao.title = tituloParticipacao(resultado);
   }
 }
@@ -305,22 +314,14 @@ function renderContratosResumo() {
   );
 
   document.getElementById("resumo-contratos").innerHTML = `
-    <div class="flex justify-between items-center p-3 border border-outline-variant rounded-lg">
-      <div>
-        <p class="font-body font-bold text-on-surface">Contratos ativos</p>
-        <p class="font-body text-label-sm text-on-surface-variant">Contribuindo com o fundo${pausados ? ` · ${pausados} pausado(s)` : ""}</p>
-      </div>
-      <span class="font-display text-headline-md text-primary">${ativos}</span>
-    </div>
-    <div class="flex justify-between items-center p-3 border border-outline-variant rounded-lg">
-      <div>
-        <p class="font-body font-bold text-on-surface">Contratos encerrados</p>
-        <p class="font-body text-label-sm text-on-surface-variant">Movimentado no fundo ${ANO_EXERCICIO}: ${formatarMoeda(totalCreditadoEmp)}</p>
-      </div>
-      <span class="font-display text-headline-md text-christmas-red">${encerrados}</span>
-    </div>
-    <a href="/contratos" class="block text-center font-body text-label-sm text-primary hover:underline pt-1">
-      ${perfil.role === "admin" ? "Ver planilha de contratos" : "Ver contratos"} <span class="material-symbols-outlined text-xs align-middle" aria-hidden="true">arrow_forward</span>
+    <dl class="status-contratos">
+      <div class="status-contratos-item"><dt>Ativos</dt><dd class="text-primary">${ativos}</dd></div>
+      <div class="status-contratos-item"><dt>Pausados</dt><dd>${pausados}</dd></div>
+      <div class="status-contratos-item"><dt>Encerrados</dt><dd class="text-christmas-red">${encerrados}</dd></div>
+    </dl>
+    <p class="status-contratos-movimento">Movimentado no fundo em ${ANO_EXERCICIO}: <strong>${formatarMoeda(totalCreditadoEmp)}</strong></p>
+    <a href="/contratos" class="status-contratos-link">
+      ${perfil.role === "admin" ? "Ver planilha de contratos" : "Ver contratos"}<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
     </a>`;
 }
 
