@@ -1,39 +1,38 @@
-// Shinatal — Avaliação de desempenho (Seção 11): acesso ao Firestore e as contas do processo.
+// Shinatal — Avaliação de desempenho (Seção 11, novo esquema de 12/2026): acesso ao Firestore.
 //
 // Fluxo (cada passo é validado de verdade em backend/firestore.rules):
-//   1. O Presidente ou o Admin abre o ciclo do ano (configuracoes/avaliacaoDesempenho).
-//   2. O colaborador escolhe outro para avaliá-lo (cria ciclosAvaliacao/{ano}_{uid}); o
-//      avaliador fixo vem da tabela oficial (configuracoes/avaliadoresFixos).
-//   3. O avaliador fixo e o colaborador escolhido respondem 5 perguntas, notas de 0 a 5, mais um
-//      parecer (respostasAvaliacao/{ano}_{uid}_{papel}), junto com a marcação em ciclo.concluidas.
-//   4. Com as duas concluídas, o colaborador lê as avaliações e envia uma resposta que só o
-//      Presidente lê (respostasAoPresidente/{ano}_{uid}).
-//   5. O Presidente dá o "ok": média e conceito vão para o ciclo e para avaliacoes/{id}, que o
-//      motor de cálculo (calculo-shinatal.js, TABELA_AVALIACAO) já transforma em percentual.
+//   1. O Presidente ou o Admin abre o ciclo do ano, com prazo final e os quatro formulários
+//      (configuracoes/avaliacaoDesempenho).
+//   2. Cada pessoa da tabela de gestores (configuracoes/avaliadoresFixos) tem o ciclo
+//      ciclosAvaliacao/{ano}_{uid}, criado por ela ou pelo gestor dela, e escolhe um colega.
+//   3. Gestor, colega e a própria pessoa avaliam (respostasAvaliacao/{ano}_{uid}_{papel}), cada
+//      envio junto com a marcação em ciclo.concluidas.
+//   4. Com as três, a nota fecha (70/20/10): a própria pessoa (ao abrir a página) ou o Presidente
+//      grava nota e conceito no ciclo e cria avaliacoes/desempenho_{ano}_{uid}, que o motor de
+//      cálculo (calculo-shinatal.js, TABELA_AVALIACAO) já transforma em percentual.
+//   5. A pessoa lê o resultado e pode escrever a devolutiva ao gestor (devolutivas/{ano}_{uid}).
 import { db } from "./firebase-init.js";
 import {
-  doc, getDoc, setDoc, updateDoc, addDoc, collection, query, where, onSnapshot,
-  writeBatch, runTransaction, serverTimestamp
+  doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, onSnapshot,
+  writeBatch, runTransaction, serverTimestamp, Timestamp
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import {
-  calcularMedia, conceitoPorMedia, formatarNota, avaliacoesConcluidas, passosDoCiclo,
-  progressoDosPassos, calcularPendencias, NOTA_MAXIMA
+  calcularNotaFinal, mediaDaAvaliacao, mediaParcial, conceitoPorMedia, formatarNota, avaliacoesConcluidas,
+  quantasConcluidas, passosDoCiclo, progressoDosPassos, etapaDoCiclo, calcularPendencias, NOTA_MAXIMA, PESOS
 } from "./avaliacao-calculo.js";
+import {
+  PAPEIS, ROTULOS_PAPEL, MODELOS, ROTULOS_MODELO, DESCRICAO_MODELO, PERGUNTAS_PADRAO, NOTAS_POR_MODELO,
+  TEXTO_MINIMO, TEXTO_MAXIMO, PERGUNTA_MAXIMA, modeloDoPapel, perguntasDoModelo, partesDaPergunta, ehPerguntaDeTexto
+} from "./avaliacao-modelos.js";
 
-/** Textos provisórios até a definição das perguntas oficiais (editáveis por Presidente e Admin). */
-const PERGUNTAS_PADRAO = [
-  "Qualidade e cuidado na entrega do trabalho",
-  "Pontualidade e cumprimento de prazos",
-  "Trabalho em equipe e colaboração com os colegas",
-  "Comunicação e postura profissional",
-  "Iniciativa e comprometimento com a Shine Rio"
-];
-
-const PAPEIS_AVALIADOR = ["fixo", "escolhido"];
-const ROTULOS_PAPEL_AVALIADOR = { fixo: "Avaliador fixo", escolhido: "Colaborador escolhido" };
 const ROTULOS_CONCEITO = { excelente: "Excelente", bom: "Bom", regular: "Regular", insatisfatorio: "Insatisfatório" };
-const PERCENTUAL_CONCEITO = { excelente: "+2%", bom: "0%", regular: "−5%", insatisfatorio: "−15%" };
-const COMENTARIO_MINIMO = 20;
+/** Efeito de cada conceito na cota (Regulamento 2026): bônus pelo subfundo ou desconto. */
+const EFEITO_CONCEITO = {
+  excelente: "Bônus pelo subfundo",
+  bom: "Bônus pelo subfundo",
+  regular: "Desconto de 5%",
+  insatisfatorio: "Desconto de 15%"
+};
 
 /* ------------------------------------------------------------------ */
 /* Firestore                                                           */
@@ -43,11 +42,26 @@ const refConfig = () => doc(db, "configuracoes", "avaliacaoDesempenho");
 const idCiclo = (ano, uid) => `${ano}_${uid}`;
 const refCiclo = (ano, uid) => doc(db, "ciclosAvaliacao", idCiclo(ano, uid));
 const refResposta = (ano, uid, papel) => doc(db, "respostasAvaliacao", `${ano}_${uid}_${papel}`);
-const refRespostaAoPresidente = (ano, uid) => doc(db, "respostasAoPresidente", idCiclo(ano, uid));
-const comId = (snap) => ({ id: snap.id, ...snap.data() });
+const refDevolutiva = (ano, uid) => doc(db, "devolutivas", idCiclo(ano, uid));
+// Com escrita local pendente, serverTimestamp() viria null; a estimativa evita que a tela ache que
+// o passo ainda não aconteceu e tente gravar de novo (a regra recusaria).
+const comId = (snap) => ({ id: snap.id, ...snap.data({ serverTimestamps: "estimate" }) });
 
 function avisarErro(contexto) {
   return (erro) => console.error(`[Shinatal] Falha ao ler ${contexto} (as regras do Firestore foram publicadas?):`, erro);
+}
+
+/** O ciclo aceita avaliações agora (ativo, do ano certo e dentro do prazo)? */
+function cicloEstaAberto(config, ano = config?.ano) {
+  if (!config?.ativo || config.ano !== ano) return false;
+  const prazo = config.prazoFim?.toDate?.();
+  return !prazo || Date.now() <= prazo.getTime();
+}
+
+/** O prazo já passou (ou o ciclo foi desativado depois de aberto)? */
+function prazoEncerrado(config) {
+  const prazo = config?.prazoFim?.toDate?.();
+  return !!prazo && Date.now() > prazo.getTime();
 }
 
 /** Configuração do processo; `null` quando nunca foi criada (processo fechado). */
@@ -58,19 +72,41 @@ function assinarConfig(cb) {
   });
 }
 
-async function salvarConfig({ ativo, ano, perguntas }, uid) {
-  await setDoc(refConfig(), { ativo, ano, perguntas, atualizadoPor: uid, atualizadoEm: serverTimestamp() });
+/**
+ * Grava a configuração. `prazo` é a data final no formato AAAA-MM-DD (o ciclo aceita envios até
+ * 23h59 desse dia, horário de Brasília) ou null para sem prazo.
+ */
+async function salvarConfig({ ativo, ano, modelos, prazo }, uid) {
+  const dados = { ativo, ano, modelos, atualizadoPor: uid, atualizadoEm: serverTimestamp() };
+  if (prazo) dados.prazoFim = Timestamp.fromDate(new Date(`${prazo}T23:59:59-03:00`));
+  await setDoc(refConfig(), dados);
 }
 
-/** Tabela oficial avaliado → avaliador fixo ({} quando ainda não foi gravada pelo script). */
-function assinarAvaliadoresFixos(cb) {
-  return onSnapshot(doc(db, "configuracoes", "avaliadoresFixos"), (snap) => cb(snap.exists() ? snap.data().pares || {} : {}), (erro) => {
-    avisarErro("a tabela de avaliadores fixos")(erro);
-    cb({});
+/** Prazo da configuração como AAAA-MM-DD (para o campo de data), ou "". */
+function prazoComoData(config) {
+  const d = config?.prazoFim?.toDate?.();
+  if (!d) return "";
+  const brasilia = new Date(d.getTime() - 3 * 3600 * 1000);
+  return brasilia.toISOString().slice(0, 10);
+}
+
+/** Tabela oficial: { pares: { avaliado: gestor }, modelos: { avaliado: "lideranca"|"liderado" } }. */
+function assinarTabelaGestores(cb) {
+  return onSnapshot(doc(db, "configuracoes", "avaliadoresFixos"), (snap) => {
+    const d = snap.exists() ? snap.data() : {};
+    cb({ pares: d.pares || {}, modelos: d.modelos || {} });
+  }, (erro) => {
+    avisarErro("a tabela de gestores")(erro);
+    cb({ pares: {}, modelos: {} });
   });
 }
 
-/** O próprio ciclo do ano (ou `null` enquanto o avaliador não foi escolhido). */
+/** Quem a pessoa avalia como gestora, pela tabela. */
+function lideradosDe(tabela, uid) {
+  return Object.entries(tabela?.pares || {}).filter(([, gestor]) => gestor === uid).map(([avaliado]) => avaliado);
+}
+
+/** O próprio ciclo do ano (ou `null` enquanto ainda não existe). */
 function assinarMeuCiclo(ano, uid, cb) {
   return onSnapshot(refCiclo(ano, uid), (snap) => cb(snap.exists() ? comId(snap) : null), (erro) => {
     avisarErro("o seu ciclo de avaliação")(erro);
@@ -79,8 +115,8 @@ function assinarMeuCiclo(ano, uid, cb) {
 }
 
 /**
- * Presidente: todos os ciclos do ano. Demais: os ciclos em que são o avaliador fixo ou o colaborador
- * escolhido (duas consultas só de igualdade, sem índice composto, unidas aqui).
+ * Presidente: todos os ciclos do ano. Demais: o próprio ciclo e os ciclos em que são gestor ou
+ * colega escolhido (consultas só de igualdade, sem índice composto, unidas aqui).
  */
 function assinarCiclosVisiveis(ano, papel, uid, cb) {
   const ciclos = collection(db, "ciclosAvaliacao");
@@ -88,10 +124,10 @@ function assinarCiclosVisiveis(ano, papel, uid, cb) {
   if (papel === "presidente") {
     return onSnapshot(query(ciclos, where("ano", "==", ano)), (snap) => cb(snap.docs.map(comId)), erro);
   }
-  const partes = { fixo: null, escolhido: null };
+  const partes = { fixo: null, escolhido: null, meu: null };
   const emitir = () => {
-    if (!partes.fixo || !partes.escolhido) return;
-    const porId = new Map([...partes.fixo, ...partes.escolhido].map((c) => [c.id, c]));
+    if (!partes.fixo || !partes.escolhido || !partes.meu) return;
+    const porId = new Map([...partes.fixo, ...partes.escolhido, ...partes.meu].map((c) => [c.id, c]));
     cb([...porId.values()]);
   };
   const cancelar = ["fixo", "escolhido"].map((parte) => onSnapshot(
@@ -99,57 +135,67 @@ function assinarCiclosVisiveis(ano, papel, uid, cb) {
     (snap) => { partes[parte] = snap.docs.map(comId); emitir(); },
     erro
   ));
+  cancelar.push(assinarMeuCiclo(ano, uid, (c) => { partes.meu = c ? [c] : []; emitir(); }));
   return () => cancelar.forEach((c) => c());
 }
 
-/** Cria o ciclo (primeira escolha) ou troca o colaborador enquanto ele ainda não avaliou. */
-async function escolherAvaliador({ ano, uid, avaliadorFixoUid, avaliadorEscolhidoUid, cicloExiste }) {
-  if (cicloExiste) {
-    await updateDoc(refCiclo(ano, uid), { avaliadorEscolhidoUid, atualizadoEm: serverTimestamp() });
+function cicloNovo(ano, uid, tabela, escolhidoUid = null) {
+  return {
+    uid, ano,
+    avaliadorFixoUid: tabela.pares[uid],
+    avaliadorEscolhidoUid: escolhidoUid,
+    modeloGestor: tabela.modelos[uid] === "lideranca" ? "lideranca" : "liderado",
+    concluidas: { fixo: false, escolhido: false, auto: false },
+    notaFechadaEm: null, media: null, conceito: null, resultadoLidoEm: null, devolutivaEm: null,
+    criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp()
+  };
+}
+
+/** Cria o ciclo de `uid` se ainda não existe (pela própria pessoa ou pelo gestor). Devolve o ciclo. */
+async function garantirCiclo(ano, uid, tabela) {
+  if (!tabela?.pares?.[uid]) throw new Error("Esta pessoa não está na tabela de gestores.");
+  const ref = refCiclo(ano, uid);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) tx.set(ref, cicloNovo(ano, uid, tabela));
+  });
+  const snap = await getDoc(ref);
+  return comId(snap);
+}
+
+/** A pessoa escolhe ou troca o colega (enquanto ele ainda não avaliou). */
+async function escolherColega({ ano, uid, tabela, escolhidoUid, ciclo }) {
+  if (ciclo) {
+    await updateDoc(refCiclo(ano, uid), { avaliadorEscolhidoUid: escolhidoUid, atualizadoEm: serverTimestamp() });
     return;
   }
-  await setDoc(refCiclo(ano, uid), {
-    uid, ano, avaliadorFixoUid, avaliadorEscolhidoUid,
-    concluidas: { fixo: false, escolhido: false },
-    respostaEnviadaEm: null, okPresidenteEm: null, media: null, conceito: null,
-    criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp()
-  });
+  await setDoc(refCiclo(ano, uid), cicloNovo(ano, uid, tabela, escolhidoUid));
 }
 
-/** Resposta + marcação no ciclo numa única escrita em lote: a regra exige as duas juntas. */
-async function enviarResposta({ ciclo, papel, avaliadorUid, perguntas, notas, comentario }) {
+/**
+ * Envia uma avaliação: resposta + marcação no ciclo numa única escrita em lote (a regra exige as
+ * duas juntas). Cria o ciclo antes, se o gestor ou a própria pessoa chegam primeiro.
+ */
+async function enviarAvaliacao({ ano, avaliadoUid, papel, tabela, avaliadorUid, perguntas, notas, comentario }) {
+  const ciclo = await garantirCiclo(ano, avaliadoUid, tabela);
   const lote = writeBatch(db);
-  lote.set(refResposta(ciclo.ano, ciclo.uid, papel), {
-    ano: ciclo.ano, avaliadoUid: ciclo.uid, avaliadorUid, papel, perguntas, notas, comentario,
-    criadoEm: serverTimestamp()
+  lote.set(refResposta(ano, avaliadoUid, papel), {
+    ano, avaliadoUid, avaliadorUid, papel, modelo: modeloDoPapel(papel, ciclo),
+    perguntas, notas, comentario, criadoEm: serverTimestamp()
   });
-  lote.update(refCiclo(ciclo.ano, ciclo.uid), { [`concluidas.${papel}`]: true, atualizadoEm: serverTimestamp() });
+  lote.update(refCiclo(ano, avaliadoUid), { [`concluidas.${papel}`]: true, atualizadoEm: serverTimestamp() });
   await lote.commit();
 }
 
-/** As avaliações sobre um ciclo (Presidente, ou o próprio avaliado depois das duas). */
+/** As avaliações sobre um ciclo que quem está logado pode ler (Presidente, ou o avaliado depois das três). */
 async function buscarRespostas(ciclo) {
-  const snaps = await Promise.all(PAPEIS_AVALIADOR.map((p) => getDoc(refResposta(ciclo.ano, ciclo.uid, p))));
-  return Object.fromEntries(PAPEIS_AVALIADOR.map((p, i) => [p, snaps[i].exists() ? snaps[i].data() : null]));
+  const snaps = await Promise.all(PAPEIS.map((p) => getDoc(refResposta(ciclo.ano, ciclo.uid, p)).catch(() => null)));
+  return Object.fromEntries(PAPEIS.map((p, i) => [p, snaps[i]?.exists() ? snaps[i].data() : null]));
 }
 
-/** Respostas que a própria pessoa escreveu (para reabrir o que já enviou e para a LGPD). */
+/** Uma avaliação que a própria pessoa escreveu (para reabrir o que já enviou). */
 async function buscarMinhaResposta(ciclo, papel) {
   const snap = await getDoc(refResposta(ciclo.ano, ciclo.uid, papel));
-  return snap.exists() ? snap.data() : null;
-}
-
-/** Resposta do avaliado ao Presidente + marca no ciclo, na mesma escrita (a regra amarra as duas). */
-async function enviarRespostaAoPresidente(ciclo, texto) {
-  const lote = writeBatch(db);
-  lote.set(refRespostaAoPresidente(ciclo.ano, ciclo.uid), { uid: ciclo.uid, ano: ciclo.ano, texto, criadoEm: serverTimestamp() });
-  lote.update(refCiclo(ciclo.ano, ciclo.uid), { respostaEnviadaEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
-  await lote.commit();
-}
-
-/** A resposta ao Presidente (só o próprio avaliado e o Presidente conseguem ler). */
-async function buscarRespostaAoPresidente(ciclo) {
-  const snap = await getDoc(refRespostaAoPresidente(ciclo.ano, ciclo.uid));
   return snap.exists() ? snap.data() : null;
 }
 
@@ -159,57 +205,88 @@ function hojeISO() {
 }
 
 /**
- * "Ok" final do Presidente. Lê as respostas DENTRO da transação (nada de média vinda da tela),
- * grava média e conceito no ciclo e cria a avaliação que o motor de cálculo usa. O id da
- * avaliação é fixo por ano e pessoa, então um clique duplo não gera dois lançamentos.
- * @returns {Promise<{media:number, conceito:string}>}
+ * Fecha a nota de um ciclo com as três avaliações. Lê as respostas DENTRO da transação (nada de
+ * nota vinda da tela), grava nota e conceito no ciclo e cria a avaliação que o motor de cálculo
+ * usa. Idempotente: se outra aba ou o Presidente já fechou, só devolve o que está gravado.
+ * @param {object} ciclo
+ * @param {{uid:string, nome?:string, email?:string}} operador a própria pessoa ou o Presidente
+ * @returns {Promise<{media:number, conceito:string, jaEstava:boolean}>}
  */
-async function darOk(ciclo, presidente, alvoNome = null) {
+async function fecharNota(ciclo, operador, alvoNome = null) {
   const resultado = await runTransaction(db, async (tx) => {
-    const snaps = await Promise.all(PAPEIS_AVALIADOR.map((p) => tx.get(refResposta(ciclo.ano, ciclo.uid, p))));
+    const refC = refCiclo(ciclo.ano, ciclo.uid);
+    const atual = await tx.get(refC);
+    const dados = atual.data();
+    if (dados.notaFechadaEm) return { media: dados.media, conceito: dados.conceito, jaEstava: true };
+    if (!avaliacoesConcluidas(dados)) throw new Error("Avaliações incompletas.");
+    const snaps = await Promise.all(PAPEIS.map((p) => tx.get(refResposta(ciclo.ano, ciclo.uid, p))));
     if (snaps.some((s) => !s.exists())) throw new Error("Avaliações incompletas.");
-    const media = calcularMedia(snaps.map((s) => s.data()));
+    const respostas = Object.fromEntries(PAPEIS.map((p, i) => [p, snaps[i].data()]));
+    const media = calcularNotaFinal(respostas);
     const conceito = conceitoPorMedia(media);
-    tx.update(refCiclo(ciclo.ano, ciclo.uid), {
-      okPresidenteEm: serverTimestamp(), media, conceito, atualizadoEm: serverTimestamp()
-    });
+    tx.update(refC, { notaFechadaEm: serverTimestamp(), media, conceito, atualizadoEm: serverTimestamp() });
     tx.set(doc(db, "avaliacoes", `desempenho_${ciclo.ano}_${ciclo.uid}`), {
       uid: ciclo.uid, data: hojeISO(), ano: ciclo.ano, conceito,
-      justificativa: `Média ${formatarNota(media)} na Avaliação de desempenho ${ciclo.ano}`,
-      validadoRH: true, avaliadoPor: presidente.uid, criadoEm: serverTimestamp()
+      justificativa: `Nota ${formatarNota(media)} na Avaliação de desempenho ${ciclo.ano} (gestor, colega e autoavaliação)`,
+      validadoRH: true, avaliadoPor: operador.uid, criadoEm: serverTimestamp()
     });
-    return { media, conceito };
+    return { media, conceito, jaEstava: false };
   });
-  try {
-    await addDoc(collection(db, "logs"), {
-      tipo: "avaliacao",
-      descricao: `Avaliação de desempenho ${ciclo.ano} finalizada: média ${formatarNota(resultado.media)} (${ROTULOS_CONCEITO[resultado.conceito]})`,
-      alvoUid: ciclo.uid, alvoNome,
-      operadorUid: presidente.uid, operadorNome: presidente.nome || presidente.email,
-      criadoEm: serverTimestamp()
-    });
-  } catch (erro) {
-    console.error("[Shinatal] Falha ao registrar log:", erro);
+  if (!resultado.jaEstava) {
+    try {
+      await addDoc(collection(db, "logs"), {
+        tipo: "avaliacao",
+        descricao: `Avaliação de desempenho ${ciclo.ano}: nota fechada em ${formatarNota(resultado.media)} (${ROTULOS_CONCEITO[resultado.conceito]})`,
+        alvoUid: ciclo.uid, alvoNome,
+        operadorUid: operador.uid, operadorNome: operador.nome || operador.email || null,
+        criadoEm: serverTimestamp()
+      });
+    } catch (erro) {
+      console.error("[Shinatal] Falha ao registrar log:", erro);
+    }
   }
   return resultado;
 }
 
+async function marcarResultadoLido(ciclo) {
+  await updateDoc(refCiclo(ciclo.ano, ciclo.uid), { resultadoLidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
+}
+
+/** Devolutiva ao gestor + marca no ciclo, na mesma escrita (a regra amarra as duas). */
+async function enviarDevolutiva(ciclo, texto) {
+  const lote = writeBatch(db);
+  lote.set(refDevolutiva(ciclo.ano, ciclo.uid), {
+    uid: ciclo.uid, ano: ciclo.ano, gestorUid: ciclo.avaliadorFixoUid, texto, criadoEm: serverTimestamp()
+  });
+  lote.update(refCiclo(ciclo.ano, ciclo.uid), { devolutivaEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
+  await lote.commit();
+}
+
+/** A devolutiva de `uid` (autor, gestor e Presidente leem). */
+async function buscarDevolutiva(ano, uid) {
+  const snap = await getDoc(refDevolutiva(ano, uid));
+  return snap.exists() ? snap.data() : null;
+}
+
 /**
  * Pendências ao vivo de quem está logado (alimenta o contador da navegação e os avisos).
- * Segue o ano da configuração; sem configuração, o ano corrente.
+ * Segue o ano da configuração; sem configuração, o ano corrente. Fora do prazo, nada é pendência.
  * @returns {() => void} cancela as assinaturas
  */
 function assinarPendencias(papel, uid, cb) {
   let cancelarCiclos = () => {};
   let config = null;
+  let tabela = null;
   let anoAtual = null;
   let ultimosCiclos = null;
-  // Avaliar só vale com o ciclo aberto (a regra recusa fora dele); o "ok" vale sempre.
   const emitir = () => {
-    if (!ultimosCiclos) return;
-    const aberto = !!config?.ativo && config.ano === anoAtual;
-    cb(calcularPendencias(papel, uid, ultimosCiclos).filter((p) => p.tipo === "ok" || aberto), ultimosCiclos, config);
+    if (!ultimosCiclos || !tabela) return;
+    const pendencias = cicloEstaAberto(config, anoAtual)
+      ? calcularPendencias(uid, ultimosCiclos, { liderados: lideradosDe(tabela, uid), naTabela: !!tabela.pares[uid] })
+      : [];
+    cb(pendencias, ultimosCiclos, config, tabela);
   };
+  const cancelarTabela = assinarTabelaGestores((t) => { tabela = t; emitir(); });
   const cancelarConfig = assinarConfig((c) => {
     config = c;
     const ano = c?.ano ?? new Date().getFullYear();
@@ -221,13 +298,32 @@ function assinarPendencias(papel, uid, cb) {
     }
     emitir();
   });
-  return () => { cancelarConfig(); cancelarCiclos(); };
+  return () => { cancelarConfig(); cancelarTabela(); cancelarCiclos(); };
+}
+
+/**
+ * TEMPORÁRIO (fase de testes, 12/2026): apaga tudo da avaliação de `uid` no ano (ciclo, as três
+ * respostas, a devolutiva e o lançamento da nota), para a pessoa refazer do zero. Só o Presidente.
+ * Tirar junto com a regra cancelamentoDeTeste() antes da versão final.
+ */
+async function cancelarAvaliacao(ano, uid) {
+  const lote = writeBatch(db);
+  PAPEIS.forEach((p) => lote.delete(refResposta(ano, uid, p)));
+  lote.delete(refDevolutiva(ano, uid));
+  lote.delete(doc(db, "avaliacoes", `desempenho_${ano}_${uid}`));
+  lote.delete(refCiclo(ano, uid));
+  await lote.commit();
 }
 
 export {
-  PERGUNTAS_PADRAO, PAPEIS_AVALIADOR, ROTULOS_PAPEL_AVALIADOR, ROTULOS_CONCEITO, PERCENTUAL_CONCEITO, COMENTARIO_MINIMO,
-  calcularMedia, conceitoPorMedia, formatarNota, avaliacoesConcluidas, passosDoCiclo, progressoDosPassos, calcularPendencias, NOTA_MAXIMA,
-  assinarConfig, salvarConfig, assinarAvaliadoresFixos, assinarMeuCiclo, assinarCiclosVisiveis, escolherAvaliador,
-  enviarResposta, buscarRespostas, buscarMinhaResposta, enviarRespostaAoPresidente, buscarRespostaAoPresidente,
-  darOk, assinarPendencias
+  PAPEIS, ROTULOS_PAPEL, MODELOS, ROTULOS_MODELO, DESCRICAO_MODELO, PERGUNTAS_PADRAO, NOTAS_POR_MODELO,
+  TEXTO_MINIMO, TEXTO_MAXIMO, PERGUNTA_MAXIMA, ROTULOS_CONCEITO, EFEITO_CONCEITO,
+  modeloDoPapel, perguntasDoModelo, partesDaPergunta, ehPerguntaDeTexto,
+  calcularNotaFinal, mediaDaAvaliacao, mediaParcial, conceitoPorMedia, formatarNota, avaliacoesConcluidas, quantasConcluidas,
+  passosDoCiclo, progressoDosPassos, etapaDoCiclo, calcularPendencias, NOTA_MAXIMA, PESOS,
+  cicloEstaAberto, prazoEncerrado, prazoComoData, lideradosDe,
+  assinarConfig, salvarConfig, assinarTabelaGestores, assinarMeuCiclo, assinarCiclosVisiveis,
+  garantirCiclo, escolherColega, enviarAvaliacao, buscarRespostas, buscarMinhaResposta,
+  fecharNota, marcarResultadoLido, enviarDevolutiva, buscarDevolutiva, assinarPendencias,
+  cancelarAvaliacao
 };

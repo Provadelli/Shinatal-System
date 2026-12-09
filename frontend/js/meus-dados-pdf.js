@@ -22,12 +22,12 @@ const ROTULOS = {
   votosQueVoceDeu: "Votos que você deu", contagemRecebidaAnonima: "Contagem recebida (anônima)", id: "Código",
   uid: "Identificador", avaliadorUid: "Avaliador", avaliadoUid: "Avaliado", fotoBase64: "Foto cadastrada",
   ciclos: "Seus ciclos", respostasRecebidas: "Respostas recebidas", respostasQueVoceDeu: "Avaliações que você fez",
-  notas: "Notas (0 a 5)", comentario: "Parecer do avaliador", media: "Média", conceito: "Conceito",
-  papel: "Papel do avaliador", perguntas: "Perguntas", okPresidenteEm: "Ok do Presidente em",
-  respostasAoPresidente: "Sua resposta ao Presidente", texto: "Texto", respostaEnviadaEm: "Resposta enviada em",
-  avaliadorFixoUid: "Avaliador fixo", avaliadorEscolhidoUid: "Colaborador escolhido", concluidas: "Etapas concluídas",
+  notas: "Notas (0 a 5)", comentario: "Texto da avaliação", media: "Nota final", conceito: "Conceito",
+  papel: "Papel do avaliador", perguntas: "Perguntas", notaFechadaEm: "Nota fechada em", modelo: "Formulário", modeloGestor: "Formulário do gestor",
+  devolutivas: "Sua devolutiva ao gestor", texto: "Texto", devolutivaEm: "Devolutiva enviada em", resultadoLidoEm: "Resultado lido em", gestorUid: "Gestor",
+  avaliadorFixoUid: "Gestor", avaliadorEscolhidoUid: "Colega escolhido", concluidas: "Etapas concluídas",
   base: "Cota do rateio", perdas: "Perdas por punições", recebido: "Valor recebido", final: "Cota final",
-  fixo: "Avaliador fixo", escolhido: "Colaborador escolhido"
+  fixo: "Gestor", escolhido: "Colega escolhido", auto: "Autoavaliação"
 };
 
 const SECOES = [

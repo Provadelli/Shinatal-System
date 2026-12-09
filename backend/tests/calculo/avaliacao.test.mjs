@@ -1,36 +1,74 @@
-// Avaliação de desempenho — média, faixas do conceito, linha do tempo, pendências
-// (frontend/js/avaliacao-calculo.js) e a resolução da tabela de avaliadores fixos
-// (backend/scripts/lib/avaliadores-fixos.mjs). A média e as faixas são refeitas pela regra do
-// Firestore no "ok" do Presidente (mediaConfere/conceitoDaMedia): estes casos valem para as duas.
+// Avaliação de desempenho (novo esquema, 12/2026) — nota final 70/20/10, faixas do conceito,
+// linha do tempo de 7 marcos, etapas, pendências (frontend/js/avaliacao-calculo.js), formulários
+// (frontend/js/avaliacao-modelos.js) e a tabela de gestores (backend/scripts/lib/avaliadores-fixos.mjs).
+// A nota final e as faixas são refeitas pela regra do Firestore no fechamento
+// (notaFinalConfere/conceitoDaMedia): estes casos valem para as duas.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  calcularMedia, conceitoPorMedia, passosDoCiclo, progressoDosPassos, calcularPendencias, avaliacoesConcluidas, NOTA_MAXIMA
+  calcularNotaFinal, mediaDaAvaliacao, mediaParcial, conceitoPorMedia, passosDoCiclo, progressoDosPassos,
+  calcularPendencias, avaliacoesConcluidas, etapaDoCiclo, NOTA_MAXIMA, PESOS
 } from "../../../frontend/js/avaliacao-calculo.js";
+import {
+  PERGUNTAS_PADRAO, NOTAS_POR_MODELO, MODELOS, modeloDoPapel, perguntasDoModelo, partesDaPergunta, ehPerguntaDeTexto
+} from "../../../frontend/js/avaliacao-modelos.js";
 import { resolverTabela, normalizarNome, TABELA_AVALIADORES_FIXOS } from "../../scripts/lib/avaliadores-fixos.mjs";
 
-const r = (...notas) => ({ notas });
+const g = (...notas) => ({ notas }); // gestor: 6 notas
+const tres = (fixo, escolhido, auto) => ({ fixo: { notas: fixo }, escolhido: { notas: escolhido }, auto: { notas: auto } });
+const seis = (n) => Array(6).fill(n);
+const cinco = (n) => Array(5).fill(n);
 
-test("escala de 0 a 5", () => {
+test("escala de 0 a 5 e pesos 70/20/10", () => {
   assert.equal(NOTA_MAXIMA, 5);
+  assert.deepEqual(PESOS, { fixo: 0.7, escolhido: 0.2, auto: 0.1 });
 });
 
-test("média de duas avaliações: as 10 notas pesam igual", () => {
-  assert.equal(calcularMedia([r(5, 5, 5, 5, 5), r(3, 3, 3, 3, 3)]), 4); // 40/10
-  assert.equal(calcularMedia([r(5, 4, 3, 2, 1), r(0, 0, 0, 0, 0)]), 1.5); // 15/10
+test("nota final: 70% gestor, 20% colega, 10% autoavaliação", () => {
+  assert.equal(calcularNotaFinal(tres(seis(5), cinco(5), cinco(5))), 5);
+  assert.equal(calcularNotaFinal(tres(seis(0), cinco(0), cinco(0))), 0);
+  assert.equal(calcularNotaFinal(tres(seis(4), cinco(5), cinco(5))), 4.3); // 2,8 + 1,0 + 0,5
+  assert.equal(calcularNotaFinal(tres(seis(3), cinco(5), cinco(5))), 3.6); // 2,1 + 1,0 + 0,5
+  assert.equal(calcularNotaFinal(tres(seis(5), cinco(0), cinco(0))), 3.5);
 });
 
-test("média arredonda a 1 casa (meio para cima)", () => {
-  assert.equal(calcularMedia([r(5, 5, 5, 5, 5), r(5, 5, 5, 5, 4)]), 4.9); // 49/10
-  assert.equal(calcularMedia([r(4, 4, 4, 4, 4), r(4, 4, 4, 4, 3)]), 3.9); // 39/10
-  assert.equal(calcularMedia([r(5, 5, 5, 5, 5)]), 5);
-  assert.equal(calcularMedia([r(4, 4, 4, 4, 5), r(5, 5, 5, 5, 5), r(5, 5, 5, 5, 5)]), 4.7); // 71/15 = 4,733…
-  assert.equal(calcularMedia([r(4, 4, 4, 4, 5), r(4, 4, 4, 4, 5), r(5, 5, 5, 5, 5)]), 4.5); // 67/15 = 4,466…
+test("proteção do peso: com colega e auto em 5, Excelente só com gestor 4,3 ou mais", () => {
+  // Soma 26 no gestor = média 4,33: 3,03 + 1,0 + 0,5 = 4,53 → 4,5 (Excelente).
+  const g26 = [5, 5, 4, 4, 4, 4];
+  assert.equal(calcularNotaFinal(tres(g26, cinco(5), cinco(5))), 4.5);
+  assert.equal(conceitoPorMedia(calcularNotaFinal(tres(g26, cinco(5), cinco(5)))), "excelente");
+  // Soma 25 no gestor = 4,17: 2,92 + 1,0 + 0,5 = 4,42 → 4,4 (Bom).
+  const g25 = [5, 4, 4, 4, 4, 4];
+  assert.equal(calcularNotaFinal(tres(g25, cinco(5), cinco(5))), 4.4);
+  assert.equal(conceitoPorMedia(4.4), "bom");
 });
 
-test("respostas ausentes são ignoradas; sem notas não há média", () => {
-  assert.equal(calcularMedia([r(5, 5, 5, 5, 5), null]), 5);
-  assert.equal(calcularMedia([]), null);
+test("arredondamento em inteiros, igual à regra do Firestore (meio para cima)", () => {
+  // total = 35·sG + 12·sC + 6·sA; nota = round(total / 30) / 10
+  for (let sG = 0; sG <= 30; sG += 1) {
+    for (const sC of [0, 7, 13, 25]) {
+      for (const sA of [0, 9, 25]) {
+        const fixo = Array.from({ length: 6 }, (_, i) => Math.min(5, Math.max(0, sG - 5 * i)));
+        const col = Array.from({ length: 5 }, (_, i) => Math.min(5, Math.max(0, sC - 5 * i)));
+        const aut = Array.from({ length: 5 }, (_, i) => Math.min(5, Math.max(0, sA - 5 * i)));
+        const esperado = Math.round((35 * sG + 12 * sC + 6 * sA) / 30) / 10;
+        assert.equal(calcularNotaFinal(tres(fixo, col, aut)), esperado);
+      }
+    }
+  }
+});
+
+test("sem as três avaliações, ou com quantidade errada de notas, não há nota", () => {
+  assert.equal(calcularNotaFinal({ fixo: g(...seis(5)), escolhido: g(...cinco(5)) }), null);
+  assert.equal(calcularNotaFinal(tres(cinco(5), cinco(5), cinco(5))), null);
+  assert.equal(calcularNotaFinal(null), null);
+});
+
+test("média de cada avaliação e prévia ao vivo", () => {
+  assert.equal(mediaDaAvaliacao(g(5, 4, 4, 4, 4, 4)), 4.2);
+  assert.equal(mediaDaAvaliacao(null), null);
+  assert.equal(mediaParcial([5, null, 3, undefined]), 4);
+  assert.equal(mediaParcial([null, null]), null);
 });
 
 test("faixas do conceito nos limites (0 a 5)", () => {
@@ -44,47 +82,88 @@ test("faixas do conceito nos limites (0 a 5)", () => {
   assert.equal(conceitoPorMedia(0), "insatisfatorio");
 });
 
-const ciclo = (extra = {}) => ({
-  uid: "ana", ano: 2026, avaliadorFixoUid: "pres", avaliadorEscolhidoUid: "bruno",
-  concluidas: { fixo: false, escolhido: false }, respostaEnviadaEm: null, okPresidenteEm: null, ...extra
+test("quatro formulários de 6 perguntas; a 6ª da auto e do colega é texto", () => {
+  assert.deepEqual(MODELOS, ["lideranca", "liderado", "auto", "colega"]);
+  for (const m of MODELOS) assert.equal(PERGUNTAS_PADRAO[m].length, 6);
+  for (const m of MODELOS) for (const p of PERGUNTAS_PADRAO[m]) assert.ok(p.length <= 400);
+  assert.deepEqual(NOTAS_POR_MODELO, { lideranca: 6, liderado: 6, auto: 5, colega: 5 });
+  assert.equal(ehPerguntaDeTexto("auto", 5), true);
+  assert.equal(ehPerguntaDeTexto("colega", 5), true);
+  assert.equal(ehPerguntaDeTexto("liderado", 5), false);
 });
 
-test("linha do tempo: 5 marcos; o fio só avança na sequência contínua", () => {
-  assert.equal(passosDoCiclo(null).length, 5);
+test("formulário de cada papel e perguntas editadas", () => {
+  assert.equal(modeloDoPapel("fixo", { modeloGestor: "lideranca" }), "lideranca");
+  assert.equal(modeloDoPapel("fixo", { modeloGestor: "liderado" }), "liderado");
+  assert.equal(modeloDoPapel("escolhido", {}), "colega");
+  assert.equal(modeloDoPapel("auto", {}), "auto");
+  const editadas = [...PERGUNTAS_PADRAO.auto.slice(0, 5), "Nova pergunta de texto?"];
+  assert.equal(perguntasDoModelo({ modelos: { auto: editadas } }, "auto")[5], "Nova pergunta de texto?");
+  assert.deepEqual(perguntasDoModelo({ modelos: { auto: ["curta"] } }, "auto"), PERGUNTAS_PADRAO.auto);
+  assert.deepEqual(perguntasDoModelo(null, "colega"), PERGUNTAS_PADRAO.colega);
+});
+
+test("título e texto da pergunta", () => {
+  assert.deepEqual(partesDaPergunta("Produtividade e agilidade: Executa suas atividades?"),
+    { titulo: "Produtividade e agilidade", texto: "Executa suas atividades?" });
+  assert.equal(partesDaPergunta(PERGUNTAS_PADRAO.auto[0]).titulo, null);
+});
+
+const ciclo = (extra = {}) => ({
+  uid: "ana", ano: 2026, avaliadorFixoUid: "pres", avaliadorEscolhidoUid: "bruno", modeloGestor: "liderado",
+  concluidas: { fixo: false, escolhido: false, auto: false }, notaFechadaEm: null, resultadoLidoEm: null, devolutivaEm: null, ...extra
+});
+
+test("linha do tempo: 7 marcos; o fio só avança na sequência contínua", () => {
+  assert.equal(passosDoCiclo(null).length, 7);
   assert.equal(progressoDosPassos(passosDoCiclo(null)), 0);
-  assert.equal(progressoDosPassos(passosDoCiclo(ciclo())), 0); // só a escolha: fio no 1º marco
-  // O colaborador avaliou antes do fixo: marco marcado, mas o fio fica na escolha.
-  const foraDeOrdem = passosDoCiclo(ciclo({ concluidas: { fixo: false, escolhido: true } }));
+  assert.equal(progressoDosPassos(passosDoCiclo(ciclo())), 0);
+  const foraDeOrdem = passosDoCiclo(ciclo({ concluidas: { fixo: false, escolhido: true, auto: true } }));
   assert.equal(foraDeOrdem[2].feito, true);
   assert.equal(progressoDosPassos(foraDeOrdem), 0);
-  const duasFeitas = passosDoCiclo(ciclo({ concluidas: { fixo: true, escolhido: true } }));
-  assert.equal(progressoDosPassos(duasFeitas), 2 / 4);
-  const final = passosDoCiclo(ciclo({ concluidas: { fixo: true, escolhido: true }, respostaEnviadaEm: 1, okPresidenteEm: 1 }));
-  assert.equal(progressoDosPassos(final), 1);
+  const tresFeitas = passosDoCiclo(ciclo({ concluidas: { fixo: true, escolhido: true, auto: true } }));
+  assert.equal(progressoDosPassos(tresFeitas), 3 / 6);
+  const fechada = passosDoCiclo(ciclo({ concluidas: { fixo: true, escolhido: true, auto: true }, notaFechadaEm: 1 }));
+  assert.equal(progressoDosPassos(fechada), 4 / 6);
+  const tudo = passosDoCiclo(ciclo({ concluidas: { fixo: true, escolhido: true, auto: true }, notaFechadaEm: 1, resultadoLidoEm: 1, devolutivaEm: 1 }));
+  assert.equal(progressoDosPassos(tudo), 1);
+  assert.equal(tudo[6].opcional, true);
 });
 
-test("avaliações concluídas só com o fixo e o escolhido", () => {
-  assert.equal(avaliacoesConcluidas(ciclo({ concluidas: { fixo: true, escolhido: false } })), false);
-  assert.equal(avaliacoesConcluidas(ciclo({ concluidas: { fixo: true, escolhido: true } })), true);
+test("concluídas só com as três", () => {
+  assert.equal(avaliacoesConcluidas(ciclo({ concluidas: { fixo: true, escolhido: true, auto: false } })), false);
+  assert.equal(avaliacoesConcluidas(ciclo({ concluidas: { fixo: true, escolhido: true, auto: true } })), true);
   assert.equal(avaliacoesConcluidas(null), false);
 });
 
-test("pendências: fixo e escolhido avaliam; o Presidente dá o ok depois da resposta", () => {
-  const aberto = ciclo();
-  assert.deepEqual(calcularPendencias("presidente", "pres", [aberto]).map((p) => p.papel), ["fixo"]);
-  assert.deepEqual(calcularPendencias("colaborador", "bruno", [aberto]).map((p) => p.papel), ["escolhido"]);
-  assert.equal(calcularPendencias("colaborador", "outro", [aberto]).length, 0);
-  // RH não tem mais pendência automática.
-  assert.equal(calcularPendencias("rh", "rh1", [aberto]).length, 0);
-  // Fixo que não é o Presidente (ex.: Erickson avalia o Kleber).
-  const kleber = ciclo({ uid: "kleber", avaliadorFixoUid: "erickson" });
-  assert.deepEqual(calcularPendencias("colaborador", "erickson", [kleber]).map((p) => p.papel), ["fixo"]);
-  // Avaliações feitas, sem resposta: o Presidente ainda não tem ok a dar.
-  const avaliado = ciclo({ concluidas: { fixo: true, escolhido: true } });
-  assert.equal(calcularPendencias("presidente", "pres", [avaliado]).length, 0);
-  const respondido = ciclo({ concluidas: { fixo: true, escolhido: true }, respostaEnviadaEm: 1 });
-  assert.deepEqual(calcularPendencias("presidente", "pres", [respondido]).map((p) => p.tipo), ["ok"]);
-  assert.equal(calcularPendencias("presidente", "pres", [{ ...respondido, okPresidenteEm: 1 }]).length, 0);
+test("etapa no painel do Presidente", () => {
+  assert.equal(etapaDoCiclo(null).chave, "aguardando");
+  assert.equal(etapaDoCiclo(ciclo()).rotulo, "Em avaliação (0/3)");
+  assert.equal(etapaDoCiclo(ciclo({ concluidas: { fixo: true, escolhido: false, auto: true } })).rotulo, "Em avaliação (2/3)");
+  assert.equal(etapaDoCiclo(ciclo({ notaFechadaEm: 1 })).chave, "nota");
+  assert.equal(etapaDoCiclo(ciclo({ notaFechadaEm: 1, devolutivaEm: 1 })).chave, "devolutiva");
+  assert.equal(etapaDoCiclo(ciclo(), true).chave, "sem_nota");
+  assert.equal(etapaDoCiclo(null, true).chave, "sem_nota");
+});
+
+test("pendências: gestor avalia cada liderado, mesmo sem ciclo; colega; escolha e autoavaliação", () => {
+  // Gestor com dois liderados, um ainda sem ciclo.
+  const davi = ciclo({ uid: "davi", avaliadorFixoUid: "mar" });
+  const doGestor = calcularPendencias("mar", [davi], { liderados: ["davi", "maria"] });
+  assert.deepEqual(doGestor.map((p) => [p.papel, p.avaliadoUid]), [["fixo", "davi"], ["fixo", "maria"]]);
+  assert.equal(doGestor[1].ciclo, null);
+  // Gestor que já avaliou não tem pendência.
+  const avaliado = ciclo({ uid: "davi", avaliadorFixoUid: "mar", concluidas: { fixo: true, escolhido: false, auto: false } });
+  assert.equal(calcularPendencias("mar", [avaliado], { liderados: ["davi"] }).length, 0);
+  // Colega escolhido.
+  assert.deepEqual(calcularPendencias("bruno", [ciclo()]).map((p) => p.papel), ["escolhido"]);
+  // A própria pessoa, sem ciclo: escolher e se autoavaliar.
+  assert.deepEqual(calcularPendencias("ana", [], { naTabela: true }).map((p) => p.tipo + ":" + (p.papel || "")), ["escolher:", "avaliar:auto"]);
+  // Com colega escolhido e auto feita: nada.
+  const pronta = ciclo({ concluidas: { fixo: false, escolhido: false, auto: true } });
+  assert.equal(calcularPendencias("ana", [pronta], { naTabela: true }).length, 0);
+  // Quem não está na tabela não escolhe nem se autoavalia.
+  assert.equal(calcularPendencias("pres", [], { naTabela: false }).length, 0);
 });
 
 /* ---------------- Tabela de avaliadores fixos ---------------- */
@@ -92,21 +171,29 @@ test("pendências: fixo e escolhido avaliam; o Presidente dá o ok depois da res
 const u = (uid, nome, extra = {}) => ({ uid, nome, role: "colaborador", status: "ativo", ...extra });
 const CADASTROS = [
   u("edu", "Eduardo Lima", { role: "presidente" }), u("nat", "Nathália Rocha"), u("gui", "Guido Alves"),
-  u("dan", "Danilo Reis"), u("ped", "Pedro Lucas Mota"), u("mar", "Marcelo Dias"), u("dav", "David Melo"),
+  u("dan", "Danilo Reis"), u("ped", "Pedro Lucas Mota"), u("mae", "Maria Eduarda Lopes"), u("mar", "Marcelo Dias"), u("dav", "David Melo"),
   u("day", "Dayane Costa"), u("eri", "Erickson Paz"), u("jul", "Juliana Freitas"), u("kle", "Kleber Nunes"),
   u("anj", "Ana Júlia Prado"), u("ana2", "Ana Souza"), u("pedro2", "Pedro Henrique")
 ];
 
-test("tabela oficial resolve as 11 linhas, sem acento nem sobrenome", () => {
-  const { pares, erros } = resolverTabela(TABELA_AVALIADORES_FIXOS, CADASTROS);
+test("tabela oficial: 12 avaliados, gestor e formulário de cada um", () => {
+  const cadastros = CADASTROS.filter((c) => c.uid !== "pedro2"); // "Pedro" sozinho seria ambíguo
+  const { pares, modelos, erros } = resolverTabela(TABELA_AVALIADORES_FIXOS, cadastros);
   assert.deepEqual(erros, []);
-  assert.equal(Object.keys(pares).length, 11);
+  assert.equal(Object.keys(pares).length, 12);
   assert.equal(pares.nat, "edu");
   assert.equal(pares.kle, "eri");
   assert.equal(pares.anj, "day");
   assert.equal(pares.ped, "edu");
-  assert.equal(pares.pedro2, undefined); // "Pedro Lucas" não casa com "Pedro Henrique"
+  assert.equal(pares.mae, "mar"); // Maria Eduarda, liderada do Marcelo
+  assert.equal(pares.gui, "edu"); // Guido agora é avaliado pelo Eduardo
   assert.equal(pares.edu, undefined); // o Presidente não é avaliado
+  for (const lider of ["day", "mar", "eri", "gui"]) assert.equal(modelos[lider], "lideranca");
+  for (const liderado of ["nat", "jul", "ped", "dan", "anj", "kle", "dav", "mae"]) assert.equal(modelos[liderado], "liderado");
+});
+
+test("nome que casa com dois cadastros bloqueia em vez de adivinhar", () => {
+  assert.match(resolverTabela([{ avaliado: "Pedro", avaliador: "Eduardo" }], CADASTROS).erros[0], /2 cadastros/);
 });
 
 test("nome sem cadastro fica de fora sem bloquear; ambíguo bloqueia (nada é adivinhado)", () => {

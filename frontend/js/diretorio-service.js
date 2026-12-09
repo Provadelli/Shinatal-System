@@ -1,7 +1,7 @@
 // Shinatal — diretório público de colaboradores (diretorioPublico/{uid}): primeiro nome, cargo e papel
 // de cada pessoa, legível por qualquer colaborador. Serve para o colaborador comum escolher quem
 // vai avaliá-lo na Avaliação de desempenho sem precisar ler usuarios/{uid} de terceiros.
-// O Presidente não entra no diretório. Ver backend/firestore.rules para a validação real.
+// Desde 12/2026 o Presidente também entra (pode ser escolhido como colega). Ver backend/firestore.rules para a validação real.
 import { db } from "./firebase-init.js";
 import { doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
@@ -9,10 +9,8 @@ import { doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gsta
  * diretório é legível por todo colaborador, por isso não guarda o nome completo).
  * Chamada tanto pelo próprio usuário (ao carregar a página) quanto por Admin/Presidente em nome
  * de qualquer colaborador (criar/editar/trocar papel) — a regra do Firestore valida os 3 campos
- * contra o usuarios/{uid} real, então não há como gravar um valor inventado. Nunca deve ser
- * chamada para o Presidente (a regra também bloqueia). */
+ * contra o usuarios/{uid} real, então não há como gravar um valor inventado. */
 async function sincronizarDiretorio({ uid, nome, cargo, role }) {
-  if (role === "presidente") return;
   // Mesma derivação da regra (`nome.split(' ')[0]`). `cargo` só entra se existir no perfil: a
   // regra compara com o campo real, e perfil sem cargo tem de virar entrada sem cargo.
   const entrada = { primeiroNome: (nome || "").split(" ")[0], role };

@@ -512,8 +512,8 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------
-    // avaliacoes/{id} — Seção 11. Desde 11/2026 nasce do "ok" do Presidente no fim da Avaliação
-    // de desempenho (ciclosAvaliacao, no fim deste arquivo) — só o Presidente grava. Pedidos
+    // avaliacoes/{id} — Seção 11. Desde 12/2026 nasce do fechamento da nota da Avaliação de
+    // desempenho (ciclosAvaliacao, no fim deste arquivo); fora dele, só o Presidente grava. Pedidos
     // antigos da fila de solicitações ainda podem ser aprovados. Apagar um lançamento já existente (por engano) continua
     // liberado a quem participa do tópico (DP e RH), mas nunca a própria avaliação — ver
     // lancamentoDeTerceiro() acima.
@@ -531,11 +531,29 @@ service cloud.firestore {
         && d.get('validadoRH', false) is bool;
     }
 
+    // Lançamento criado no fechamento da nota da Avaliação de desempenho (ciclosAvaliacao, mais
+    // abaixo): pela própria pessoa ou pelo Presidente, na mesma escrita que fecha o ciclo, com o
+    // conceito que a regra do ciclo conferiu.
+    function fechamentoDeDesempenho(id) {
+      let d = request.resource.data;
+      let c = getAfter(caminhoCiclo(d.ano, d.uid)).data;
+      return avaliacaoValida()
+        && id == "desempenho_" + string(d.ano) + "_" + d.uid
+        && (request.auth.uid == d.uid || (ehPresidente() && estaAtivo()))
+        && c.notaFechadaEm == request.time
+        && d.conceito == c.conceito
+        && d.get("validadoRH", false) == true
+        && d.get("avaliadoPor", null) == request.auth.uid
+        && d.get("criadoEm", null) == request.time;
+    }
+
     match /avaliacoes/{id} {
       allow read: if emailVerificado() && (gestorAtivo() || resource.data.uid == request.auth.uid);
       // `avaliadoPor` não é fixado em request.auth.uid: uma avaliação aprovada pela fila é
       // gravada pelo Presidente, carregando o uid de quem pediu.
-      allow create, update: if operadorValido() && ehPresidente() && avaliacaoValida() && alvoInalterado();
+      allow create: if (operadorValido() && ehPresidente() && avaliacaoValida() && alvoInalterado())
+        || (operadorValido() && fechamentoDeDesempenho(id));
+      allow update: if operadorValido() && ehPresidente() && avaliacaoValida() && alvoInalterado();
       allow delete: if operadorValido() && podeAvaliar() && lancamentoDeTerceiro();
     }
 
@@ -764,6 +782,8 @@ service cloud.firestore {
     // valor é derivado do nome real (split no primeiro espaço), então o cliente não pode inventar
     // um apelido.
     //
+    // Desde 12/2026 o Presidente também entra: ele pode ser escolhido como colega na Avaliação.
+    //
     // `get('cargo', null)`: o acesso direto a `.cargo` fazia a regra ERRAR num perfil legado sem
     // esse campo, negando a sincronia, e aquela pessoa nunca aparecia na lista.
     match /diretorioPublico/{uid} {
@@ -771,7 +791,6 @@ service cloud.firestore {
       allow write: if emailVerificado()
         && (request.auth.uid == uid || (ehAdminOuPresidente() && estaAtivo()))
         && request.resource.data.keys().hasOnly(['primeiroNome', 'cargo', 'role'])
-        && request.resource.data.role != 'presidente'
         && request.resource.data.role == perfilDe(uid).role
         && request.resource.data.primeiroNome == perfilDe(uid).nome.split(' ')[0]
         && request.resource.data.get('cargo', null) == perfilDe(uid).get('cargo', null);
@@ -795,39 +814,49 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------
-    // Avaliação de desempenho (Seção 11) — processo anual com dois avaliadores.
+    // Avaliação de desempenho (Seção 11) — novo esquema de 12/2026: três avaliações por pessoa.
     //
-    //   1. O Presidente ou o Admin abre o ciclo do ano (configuracoes/avaliacaoDesempenho).
-    //   2. Cada colaborador da tabela de avaliadores fixos (configuracoes/avaliadoresFixos,
-    //      gravada só pelo script backend/scripts/avaliadores-fixos.mjs) cria o PRÓPRIO ciclo
-    //      (ciclosAvaliacao/{ano}_{uid}) com o fixo da tabela e outro colaborador que ele escolhe —
-    //      pessoa ativa que não é o Presidente, ele mesmo nem o próprio avaliador fixo.
-    //   3. O fixo e o escolhido respondem 5 perguntas com notas inteiras de 0 a 5 e um parecer
-    //      (respostasAvaliacao/{ano}_{avaliado}_{papel}, papel fixo|escolhido, id determinístico,
+    //   1. O Presidente ou o Admin abre o ciclo do ano (configuracoes/avaliacaoDesempenho), com
+    //      prazo final (`prazoFim`) e o texto dos quatro formulários (`modelos`).
+    //   2. Cada pessoa da tabela de gestores (configuracoes/avaliadoresFixos, gravada só pelo
+    //      script backend/scripts/avaliadores-fixos.mjs) tem um ciclo (ciclosAvaliacao/{ano}_{uid}),
+    //      criado por ela ou pelo gestor dela. O gestor ("fixo") e o formulário dele (Liderança
+    //      ou Liderado, `modeloGestor`) vêm da tabela; o colega ("escolhido") é escolhido pela
+    //      própria pessoa: qualquer pessoa ativa, menos ela mesma e o gestor dela.
+    //   3. Gestor (6 notas), colega (5 notas + texto) e a própria pessoa (5 notas + texto)
+    //      respondem em respostasAvaliacao/{ano}_{avaliado}_{papel} (papel fixo|escolhido|auto,
     //      imutável). A resposta e a marcação em `ciclo.concluidas` andam juntas na mesma escrita
-    //      em lote (getAfter/existsAfter amarram uma à outra).
-    //   4. Com as duas concluídas, o avaliado lê as respostas e escreve UMA resposta endereçada
-    //      só ao Presidente (respostasAoPresidente/{ano}_{uid}). O texto fica fora do ciclo,
-    //      porque os avaliadores leem o ciclo; o ciclo guarda só `respostaEnviadaEm`.
-    //   5. O Presidente dá o "ok": grava média e conceito no ciclo e cria a avaliacoes/{id} que o
-    //      motor de cálculo já lê. A REGRA recalcula a média a partir das respostas gravadas e
-    //      confere a faixa do conceito — ninguém consegue gravar um conceito diferente da nota.
+    //      em lote (getAfter/existsAfter amarram uma à outra). Nada é aceito depois do prazo.
+    //   4. Com as três concluídas, a NOTA FECHA: a própria pessoa (ao abrir a página) ou o
+    //      Presidente grava nota e conceito no ciclo e cria a avaliacoes/{id} que o motor de
+    //      cálculo já lê. A REGRA refaz a nota 70/20/10 a partir das respostas gravadas e confere
+    //      a faixa do conceito — ninguém consegue gravar uma nota diferente da calculada.
+    //   5. Depois da nota, a pessoa pode marcar o resultado como lido e escrever uma devolutiva
+    //      ao gestor (devolutivas/{ano}_{uid}). Opcional, sem efeito na nota.
     //
-    // Sigilo: só o Presidente lê todas as avaliações e a resposta do avaliado. O avaliado só lê
-    // as avaliações sobre ele depois que as duas foram concluídas. Cada avaliador lê a própria.
+    // Sigilo: o Presidente lê tudo. Cada avaliador lê a própria avaliação. O avaliado lê as três
+    // depois de concluídas (a tela não mostra o nome do colega). O gestor não lê a autoavaliação.
+    // A devolutiva: autor, gestor dele e Presidente.
     // -------------------------------------------------------------
     function configAvaliacao() {
       return get(/databases/$(database)/documents/configuracoes/avaliacaoDesempenho).data;
     }
     // Se a configuração nunca foi criada, get() falha e a regra nega: o processo nasce fechado
-    // até o Presidente abri-lo.
+    // até o Presidente abri-lo. Depois de `prazoFim`, nada novo é aceito.
     function cicloAberto(ano) {
       let c = configAvaliacao();
-      return c.ativo == true && c.ano == ano;
+      return c.ativo == true && c.ano == ano
+        && (c.get('prazoFim', null) == null || request.time <= c.prazoFim);
     }
-    // Avaliador fixo de `uid` pela tabela oficial (null se a pessoa não está nela).
+    function tabelaGestores() {
+      return get(/databases/$(database)/documents/configuracoes/avaliadoresFixos).data;
+    }
+    // Gestor de `uid` pela tabela oficial (null se a pessoa não está nela).
     function fixoDe(uid) {
-      return get(/databases/$(database)/documents/configuracoes/avaliadoresFixos).data.pares.get(uid, null);
+      return tabelaGestores().pares.get(uid, null);
+    }
+    function modeloGestorDe(uid) {
+      return tabelaGestores().get('modelos', {}).get(uid, 'liderado');
     }
     function caminhoCiclo(ano, uid) {
       return /databases/$(database)/documents/ciclosAvaliacao/$(string(ano) + '_' + uid);
@@ -835,56 +864,75 @@ service cloud.firestore {
     function caminhoResposta(ano, uid, papelAvaliador) {
       return /databases/$(database)/documents/respostasAvaliacao/$(string(ano) + '_' + uid + '_' + papelAvaliador);
     }
-    function caminhoRespostaAoPresidente(ano, uid) {
-      return /databases/$(database)/documents/respostasAoPresidente/$(string(ano) + '_' + uid);
+    function caminhoDevolutiva(ano, uid) {
+      return /databases/$(database)/documents/devolutivas/$(string(ano) + '_' + uid);
+    }
+    function caminhoAvaliacaoDesempenho(ano, uid) {
+      return /databases/$(database)/documents/avaliacoes/$('desempenho_' + string(ano) + '_' + uid);
     }
 
-    function textoPergunta(v) { return v is string && v.size() >= 3 && v.size() <= 300; }
+    // Mesmos limites de frontend/js/avaliacao-modelos.js.
+    function textoPergunta(v) { return v is string && v.size() >= 3 && v.size() <= 400; }
     function perguntasValidas(p) {
-      return p is list && p.size() == 5
+      return p is list && p.size() == 6
         && textoPergunta(p[0]) && textoPergunta(p[1]) && textoPergunta(p[2])
-        && textoPergunta(p[3]) && textoPergunta(p[4]);
+        && textoPergunta(p[3]) && textoPergunta(p[4]) && textoPergunta(p[5]);
+    }
+    function modelosValidos(m) {
+      return m is map
+        && m.keys().hasAll(['lideranca', 'liderado', 'auto', 'colega'])
+        && m.keys().hasOnly(['lideranca', 'liderado', 'auto', 'colega'])
+        && perguntasValidas(m.lideranca) && perguntasValidas(m.liderado)
+        && perguntasValidas(m.auto) && perguntasValidas(m.colega);
     }
     function notaValida(v) { return v is int && v >= 0 && v <= 5; }
-    function notasValidas(n) {
-      return n is list && n.size() == 5
+    // Gestor: 6 notas. Colega e autoavaliação: 5 notas (a 6ª pergunta é de texto).
+    function notasDoPapel(papelAvaliador) { return papelAvaliador == 'fixo' ? 6 : 5; }
+    function notasValidas(n, qtd) {
+      return n is list && n.size() == qtd
         && notaValida(n[0]) && notaValida(n[1]) && notaValida(n[2])
-        && notaValida(n[3]) && notaValida(n[4]);
+        && notaValida(n[3]) && notaValida(n[4])
+        && (qtd == 5 || notaValida(n[5]));
     }
-    function somaNotas(n) { return n[0] + n[1] + n[2] + n[3] + n[4]; }
+    function somaCinco(n) { return n[0] + n[1] + n[2] + n[3] + n[4]; }
 
     // Mesmas faixas de conceitoPorMedia() em frontend/js/avaliacao-calculo.js.
     function conceitoDaMedia(m) {
       return m >= 4.5 ? 'excelente' : m >= 3.5 ? 'bom' : m >= 2.5 ? 'regular' : 'insatisfatorio';
     }
 
-    // Média das 10 notas (2 avaliações × 5), arredondada a 1 casa — a mesma conta de
-    // calcularMedia() no cliente.
-    function mediaConfere(c, media) {
+    // Nota final 70/20/10, a mesma conta inteira de calcularNotaFinal() no cliente:
+    // (35·soma do gestor + 12·soma do colega + 6·soma da autoavaliação) / 300, a 1 casa.
+    function notaFinalConfere(c, media) {
       let f = get(caminhoResposta(c.ano, c.uid, 'fixo')).data.notas;
       let e = get(caminhoResposta(c.ano, c.uid, 'escolhido')).data.notas;
-      let esperada = math.round((somaNotas(f) + somaNotas(e)) * 10.0 / 10) / 10.0;
+      let a = get(caminhoResposta(c.ano, c.uid, 'auto')).data.notas;
+      let total = 35 * (somaCinco(f) + f[5]) + 12 * somaCinco(e) + 6 * somaCinco(a);
+      let esperada = math.round(total / 30.0) / 10.0;
       return media is number && math.abs(media - esperada) < 0.001;
     }
 
     function avaliacoesConcluidas(c) {
-      return c.concluidas.fixo == true && c.concluidas.escolhido == true;
+      return c.concluidas.fixo == true && c.concluidas.escolhido == true && c.concluidas.auto == true;
     }
 
-    // O papel com que quem está logado avalia o ciclo `c` (ou null). Sem ambiguidade: o colaborador
-    // escolhido nunca é o avaliador fixo (escolhidoPermitido).
+    // O papel com que quem está logado avalia o ciclo `c` (ou null). Sem ambiguidade: o colega
+    // nunca é o gestor nem a própria pessoa (escolhidoPermitido), e ninguém é gestor de si mesmo.
     function papelDoAvaliador(c) {
-      return request.auth.uid == c.avaliadorFixoUid ? 'fixo'
+      return request.auth.uid == c.uid ? 'auto'
+        : request.auth.uid == c.avaliadorFixoUid ? 'fixo'
         : request.auth.uid == c.avaliadorEscolhidoUid ? 'escolhido'
         : null;
     }
+    function modeloDoPapel(c, papelAvaliador) {
+      return papelAvaliador == 'fixo' ? c.modeloGestor : papelAvaliador == 'escolhido' ? 'colega' : 'auto';
+    }
 
-    // Colaborador escolhido: pessoa ativa (o RH inclusive) que não é o Presidente, nem o próprio
-    // avaliado, nem o avaliador fixo dele.
+    // Colega escolhido: pessoa ativa (o Presidente inclusive) que não é a própria pessoa nem o
+    // gestor dela.
     function escolhidoPermitido(escolhidoUid, avaliadoUid, fixoUid) {
       let p = perfilDe(escolhidoUid);
       return escolhidoUid is string && escolhidoUid != avaliadoUid && escolhidoUid != fixoUid
-        && p.get('role', 'colaborador') != 'presidente'
         && p.get('status', 'ativo') == 'ativo'
         && p.get('motivoPerdaIntegral', null) == null;
     }
@@ -894,75 +942,92 @@ service cloud.firestore {
     function soMarcaPapel(papelAvaliador) {
       let antes = resource.data.concluidas;
       let depois = request.resource.data.concluidas;
-      return depois.keys().hasOnly(['fixo', 'escolhido'])
+      return depois.keys().hasOnly(['fixo', 'escolhido', 'auto'])
         && antes[papelAvaliador] == false && depois[papelAvaliador] == true
         && (papelAvaliador == 'fixo' || depois.fixo == antes.fixo)
         && (papelAvaliador == 'escolhido' || depois.escolhido == antes.escolhido)
+        && (papelAvaliador == 'auto' || depois.auto == antes.auto)
         && existsAfter(caminhoResposta(resource.data.ano, resource.data.uid, papelAvaliador));
     }
 
     function camposCiclo() {
-      return ['uid', 'ano', 'avaliadorFixoUid', 'avaliadorEscolhidoUid', 'concluidas', 'respostaEnviadaEm',
-              'okPresidenteEm', 'media', 'conceito', 'criadoEm', 'atualizadoEm'];
+      return ['uid', 'ano', 'avaliadorFixoUid', 'avaliadorEscolhidoUid', 'modeloGestor', 'concluidas',
+              'notaFechadaEm', 'media', 'conceito', 'resultadoLidoEm', 'devolutivaEm', 'criadoEm', 'atualizadoEm'];
     }
+    function donoDoCicloId(cicloId) { return cicloId.split('_')[1]; }
 
-    // Configuração do processo. Presidente e Admin abrem/fecham o ciclo, escolhem o ano e editam
-    // o texto das perguntas.
+    // Configuração do processo. Presidente e Admin abrem/fecham o ciclo, escolhem o ano e o prazo
+    // e editam o texto das perguntas dos quatro formulários.
     match /configuracoes/avaliacaoDesempenho {
       allow read: if emailVerificado();
       allow create, update: if operadorValido() && ehAdminOuPresidente()
-        && request.resource.data.keys().hasAll(['ativo', 'ano', 'perguntas', 'atualizadoPor', 'atualizadoEm'])
-        && request.resource.data.keys().hasOnly(['ativo', 'ano', 'perguntas', 'atualizadoPor', 'atualizadoEm'])
+        && request.resource.data.keys().hasAll(['ativo', 'ano', 'modelos', 'atualizadoPor', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['ativo', 'ano', 'modelos', 'prazoFim', 'atualizadoPor', 'atualizadoEm'])
         && request.resource.data.ativo is bool
         && request.resource.data.ano is int
         && request.resource.data.ano >= request.time.year() - 1
         && request.resource.data.ano <= request.time.year() + 1
-        && perguntasValidas(request.resource.data.perguntas)
+        && (request.resource.data.get('prazoFim', null) == null || request.resource.data.prazoFim is timestamp)
+        && modelosValidos(request.resource.data.modelos)
         && request.resource.data.atualizadoPor == request.auth.uid
         && request.resource.data.atualizadoEm == request.time;
       allow delete: if false;
     }
 
-    // Tabela oficial avaliado → avaliador fixo. Fica no código (backend/scripts/avaliadores-fixos.mjs),
-    // que a grava com o Admin SDK; nenhum cliente altera.
+    // Tabela oficial avaliado → gestor e formulário. Fica no código
+    // (backend/scripts/avaliadores-fixos.mjs), que a grava com o Admin SDK; nenhum cliente altera.
     match /configuracoes/avaliadoresFixos {
       allow read: if emailVerificado();
       allow write: if false;
     }
 
+    // TEMPORÁRIO (fase de testes, 12/2026): o Presidente cancela a avaliação de uma pessoa,
+    // apagando ciclo, respostas e devolutiva, para refazer do zero. Tirar antes da versão final.
+    function cancelamentoDeTeste() {
+      return operadorValido() && ehPresidente();
+    }
+
     match /ciclosAvaliacao/{cicloId} {
-      // Ler o próprio ciclo antes de ele existir (o listener da página) não pode virar erro.
+      // Ler um ciclo antes de ele existir (o listener da página e a criação pelo gestor) não pode
+      // virar erro: vale para o próprio ciclo e para o ciclo de quem a pessoa é gestora.
       allow read: if emailVerificado() && (
         resource == null
-          ? cicloId.matches('^[0-9]{4}_' + request.auth.uid + '$')
+          ? (cicloId.matches('^[0-9]{4}_' + request.auth.uid + '$')
+              || (cicloId.matches('^[0-9]{4}_[^_]+$') && fixoDe(donoDoCicloId(cicloId)) == request.auth.uid))
           : (resource.data.uid == request.auth.uid
               || resource.data.avaliadorFixoUid == request.auth.uid
               || resource.data.avaliadorEscolhidoUid == request.auth.uid
               || (ehPresidente() && estaAtivo()))
       );
 
+      // Nasce vazio, criado pela própria pessoa (que pode já trazer o colega) ou pelo gestor dela.
       allow create: if operadorValido()
         && request.resource.data.keys().hasAll(camposCiclo())
         && request.resource.data.keys().hasOnly(camposCiclo())
-        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.uid is string
         && request.resource.data.ano is int
-        && cicloId == string(request.resource.data.ano) + '_' + request.auth.uid
+        && cicloId == string(request.resource.data.ano) + '_' + request.resource.data.uid
         && cicloAberto(request.resource.data.ano)
-        && fixoDe(request.auth.uid) != null
-        && request.resource.data.avaliadorFixoUid == fixoDe(request.auth.uid)
-        && escolhidoPermitido(request.resource.data.avaliadorEscolhidoUid, request.auth.uid, fixoDe(request.auth.uid))
-        && request.resource.data.concluidas == {'fixo': false, 'escolhido': false}
-        && request.resource.data.respostaEnviadaEm == null
-        && request.resource.data.okPresidenteEm == null
+        && fixoDe(request.resource.data.uid) != null
+        && (request.auth.uid == request.resource.data.uid || request.auth.uid == fixoDe(request.resource.data.uid))
+        && request.resource.data.avaliadorFixoUid == fixoDe(request.resource.data.uid)
+        && request.resource.data.modeloGestor == modeloGestorDe(request.resource.data.uid)
+        && (request.resource.data.avaliadorEscolhidoUid == null
+            || (request.auth.uid == request.resource.data.uid
+                && escolhidoPermitido(request.resource.data.avaliadorEscolhidoUid, request.resource.data.uid, request.resource.data.avaliadorFixoUid)))
+        && request.resource.data.concluidas == {'fixo': false, 'escolhido': false, 'auto': false}
+        && request.resource.data.notaFechadaEm == null
         && request.resource.data.media == null
         && request.resource.data.conceito == null
+        && request.resource.data.resultadoLidoEm == null
+        && request.resource.data.devolutivaEm == null
         && request.resource.data.criadoEm == request.time
         && request.resource.data.atualizadoEm == request.time;
 
       allow update: if operadorValido()
         && request.resource.data.atualizadoEm == request.time
         && (
-          // 1. O avaliado troca o colaborador escolhido enquanto ele ainda não avaliou.
+          // 1. A pessoa escolhe ou troca o colega enquanto ele ainda não avaliou.
           (request.auth.uid == resource.data.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avaliadorEscolhidoUid', 'atualizadoEm'])
             && resource.data.concluidas.escolhido == false
@@ -974,44 +1039,54 @@ service cloud.firestore {
             && papelDoAvaliador(resource.data) != null
             && soMarcaPapel(papelDoAvaliador(resource.data)))
           ||
-          // 3. O avaliado envia (uma vez) a resposta ao Presidente, depois das duas avaliações.
-          (request.auth.uid == resource.data.uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['respostaEnviadaEm', 'atualizadoEm'])
-            && resource.data.respostaEnviadaEm == null
+          // 3. Fechamento da nota, com as três concluídas: nota refeita aqui e conceito pela faixa,
+          //    junto com o lançamento lido pelo motor de cálculo.
+          ((request.auth.uid == resource.data.uid || (ehPresidente() && estaAtivo()))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notaFechadaEm', 'media', 'conceito', 'atualizadoEm'])
+            && resource.data.notaFechadaEm == null
             && avaliacoesConcluidas(resource.data)
-            && request.resource.data.respostaEnviadaEm == request.time
-            && existsAfter(caminhoRespostaAoPresidente(resource.data.ano, resource.data.uid)))
+            && request.resource.data.notaFechadaEm == request.time
+            && notaFinalConfere(resource.data, request.resource.data.media)
+            && request.resource.data.conceito == conceitoDaMedia(request.resource.data.media)
+            && existsAfter(caminhoAvaliacaoDesempenho(resource.data.ano, resource.data.uid)))
           ||
-          // 4. "Ok" do Presidente: média recalculada aqui e conceito conferido pela faixa.
-          (ehPresidente()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['okPresidenteEm', 'media', 'conceito', 'atualizadoEm'])
-            && resource.data.respostaEnviadaEm != null
-            && resource.data.okPresidenteEm == null
-            && request.resource.data.okPresidenteEm == request.time
-            && mediaConfere(resource.data, request.resource.data.media)
-            && request.resource.data.conceito == conceitoDaMedia(request.resource.data.media))
+          // 4. A pessoa marca o resultado como lido (uma vez, depois da nota).
+          (request.auth.uid == resource.data.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resultadoLidoEm', 'atualizadoEm'])
+            && resource.data.notaFechadaEm != null
+            && resource.data.resultadoLidoEm == null
+            && request.resource.data.resultadoLidoEm == request.time)
+          ||
+          // 5. A pessoa envia (uma vez) a devolutiva ao gestor, depois da nota.
+          (request.auth.uid == resource.data.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['devolutivaEm', 'atualizadoEm'])
+            && resource.data.notaFechadaEm != null
+            && resource.data.devolutivaEm == null
+            && request.resource.data.devolutivaEm == request.time
+            && existsAfter(caminhoDevolutiva(resource.data.ano, resource.data.uid)))
         );
 
-      allow delete: if false;
+      allow delete: if cancelamentoDeTeste();
     }
 
     function respostaValida(respostaId) {
       let d = request.resource.data;
       let ciclo = get(caminhoCiclo(d.ano, d.avaliadoUid)).data;
-      return d.keys().hasAll(['ano', 'avaliadoUid', 'avaliadorUid', 'papel', 'perguntas', 'notas', 'comentario', 'criadoEm'])
-        && d.keys().hasOnly(['ano', 'avaliadoUid', 'avaliadorUid', 'papel', 'perguntas', 'notas', 'comentario', 'criadoEm'])
+      return d.keys().hasAll(['ano', 'avaliadoUid', 'avaliadorUid', 'papel', 'modelo', 'perguntas', 'notas', 'comentario', 'criadoEm'])
+        && d.keys().hasOnly(['ano', 'avaliadoUid', 'avaliadorUid', 'papel', 'modelo', 'perguntas', 'notas', 'comentario', 'criadoEm'])
         && d.avaliadorUid == request.auth.uid
         && d.ano is int
         && d.avaliadoUid is string
-        && d.avaliadoUid != request.auth.uid
-        && d.papel in ['fixo', 'escolhido']
+        && d.papel in ['fixo', 'escolhido', 'auto']
+        && (d.papel == 'auto') == (d.avaliadoUid == request.auth.uid)
         && respostaId == string(d.ano) + '_' + d.avaliadoUid + '_' + d.papel
         && cicloAberto(d.ano)
         && d.papel == papelDoAvaliador(ciclo)
+        && d.modelo == modeloDoPapel(ciclo, d.papel)
         && getAfter(caminhoCiclo(d.ano, d.avaliadoUid)).data.concluidas[d.papel] == true
         && perguntasValidas(d.perguntas)
-        && notasValidas(d.notas)
-        // Parecer do avaliador: obrigatório para os dois papéis.
+        && notasValidas(d.notas, notasDoPapel(d.papel))
+        // Parecer do gestor, ou a resposta escrita (6ª pergunta) do colega e da autoavaliação.
         && d.comentario is string
         && d.comentario.size() >= 20
         && d.comentario.size() <= 2000
@@ -1026,30 +1101,35 @@ service cloud.firestore {
             && avaliacoesConcluidas(get(caminhoCiclo(resource.data.ano, resource.data.avaliadoUid)).data))
       );
       allow create: if operadorValido() && respostaValida(respostaId);
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if cancelamentoDeTeste();
     }
 
-    // Resposta do avaliado, endereçada só ao Presidente. Nem o avaliador fixo nem o colaborador
-    // escolhido leem (quando o fixo é o Presidente, ele lê por ser o Presidente).
-    match /respostasAoPresidente/{respostaId} {
+    // Devolutiva do avaliado ao próprio gestor, depois da nota fechada. Opcional e imutável.
+    // Leem: o autor, o gestor dele e o Presidente.
+    match /devolutivas/{devolutivaId} {
       allow read: if emailVerificado() && (
         resource == null
-          ? respostaId.matches('^[0-9]{4}_' + request.auth.uid + '$')
-          : (resource.data.uid == request.auth.uid || (ehPresidente() && estaAtivo()))
+          ? devolutivaId.matches('^[0-9]{4}_' + request.auth.uid + '$')
+          : (resource.data.uid == request.auth.uid
+              || resource.data.gestorUid == request.auth.uid
+              || (ehPresidente() && estaAtivo()))
       );
       allow create: if operadorValido()
-        && request.resource.data.keys().hasAll(['uid', 'ano', 'texto', 'criadoEm'])
-        && request.resource.data.keys().hasOnly(['uid', 'ano', 'texto', 'criadoEm'])
+        && request.resource.data.keys().hasAll(['uid', 'ano', 'gestorUid', 'texto', 'criadoEm'])
+        && request.resource.data.keys().hasOnly(['uid', 'ano', 'gestorUid', 'texto', 'criadoEm'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.ano is int
-        && respostaId == string(request.resource.data.ano) + '_' + request.auth.uid
+        && devolutivaId == string(request.resource.data.ano) + '_' + request.auth.uid
+        && request.resource.data.gestorUid == get(caminhoCiclo(request.resource.data.ano, request.auth.uid)).data.avaliadorFixoUid
+        && get(caminhoCiclo(request.resource.data.ano, request.auth.uid)).data.notaFechadaEm != null
         && request.resource.data.texto is string
         && request.resource.data.texto.size() >= 1
         && request.resource.data.texto.size() <= 2000
         && request.resource.data.criadoEm == request.time
-        && avaliacoesConcluidas(get(caminhoCiclo(request.resource.data.ano, request.auth.uid)).data)
-        && getAfter(caminhoCiclo(request.resource.data.ano, request.auth.uid)).data.respostaEnviadaEm == request.time;
-      allow update, delete: if false;
+        && getAfter(caminhoCiclo(request.resource.data.ano, request.auth.uid)).data.devolutivaEm == request.time;
+      allow update: if false;
+      allow delete: if cancelamentoDeTeste();
     }
     // -------------------------------------------------------------
     // Subfundo das punições (decisão da direção, 12/2026). O que cada um perde por punição ou

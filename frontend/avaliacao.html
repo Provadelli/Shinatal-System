@@ -101,7 +101,7 @@
     <div>
       <p class="rotulo"><span class="rotulo-numero" aria-hidden="true">04</span><span class="fio-natal" aria-hidden="true"></span><span>Desempenho</span></p>
       <h1>Avaliação de desempenho</h1>
-      <p class="titulo-pagina-texto">Duas pessoas avaliam o seu ano: o seu avaliador fixo e um colaborador que você escolhe. Cada uma dá notas de 0 a 5 em 5 perguntas e escreve um parecer. A média final define o percentual da Seção 11 no seu Shinatal.</p>
+      <p class="titulo-pagina-texto">Três avaliações formam a sua nota: a do seu gestor, a de um colega que você escolhe e a sua autoavaliação. As notas vão de 0 a 5, e a nota final define o conceito da Seção 11 no seu Shinatal.</p>
     </div>
     <span id="selo-ciclo" class="badge badge-neutro" hidden></span>
   </header>
@@ -109,19 +109,20 @@
   <div class="avaliacao-pilha">
     <section id="secao-avisos" class="cartao aviso-avaliacao" aria-labelledby="avisos-titulo" hidden>
       <div class="cartao-cabecalho">
-        <h2 id="avisos-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>Avisos</h2>
+        <h2 id="avisos-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>Para fazer</h2>
         <span id="avisos-total" class="badge badge-atencao"></span>
       </div>
+      <p id="avisos-prazo" class="cartao-corpo !py-0 registro-detalhe" hidden></p>
       <ul id="lista-avisos" class="lista-registros" aria-live="polite"></ul>
     </section>
 
     <section id="secao-processo" class="cartao" aria-labelledby="processo-titulo" hidden>
       <div class="cartao-cabecalho">
-        <h2 id="processo-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">timeline</span>Meu processo</h2>
+        <h2 id="processo-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">timeline</span>Minha avaliação</h2>
         <span id="processo-ano" class="registro-data"></span>
       </div>
       <div class="cartao-corpo">
-        <ol id="linha-processo" class="linha-processo" aria-label="Etapas da sua avaliação"></ol>
+        <ol id="linha-processo" class="linha-processo" style="--passos: 7" aria-label="Etapas da sua avaliação"></ol>
         <div id="processo-conteudo" class="processo-conteudo" aria-live="polite">
           <div class="skeleton h-5 w-2/3"></div>
           <div class="skeleton h-11 w-full mt-3"></div>
@@ -129,73 +130,91 @@
       </div>
     </section>
 
+    <section id="secao-equipe" class="cartao" aria-labelledby="equipe-titulo" hidden>
+      <div class="cartao-cabecalho">
+        <h2 id="equipe-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">diversity_3</span>Minha equipe</h2>
+        <span id="equipe-resumo" class="registro-data"></span>
+      </div>
+      <ul id="lista-equipe" class="lista-equipe"></ul>
+    </section>
+
     <section id="secao-gestao" class="cartao" aria-labelledby="gestao-titulo" hidden>
       <div class="cartao-cabecalho flex-wrap">
-        <h2 id="gestao-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">groups</span>Colaboradores</h2>
+        <h2 id="gestao-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">groups</span>Acompanhamento</h2>
         <div class="relative w-full sm:max-w-xs">
           <span class="material-symbols-outlined campo-icone" aria-hidden="true">search</span>
-          <input id="busca-gestao" type="search" class="input-shinatal !py-2" placeholder="Buscar colaborador" aria-label="Buscar colaborador por nome ou cargo" />
+          <input id="busca-gestao" type="search" class="input-shinatal !py-2" placeholder="Buscar pessoa" aria-label="Buscar pessoa por nome ou cargo" />
         </div>
       </div>
       <div id="gestao-ciclo" class="cartao-corpo gestao-ciclo"></div>
+      <div class="cartao-corpo !pb-0">
+        <div id="filtros-gestao" class="segmentado" role="group" aria-label="Filtrar pessoas">
+          <button type="button" class="segmentado-opcao" data-filtro="todos" aria-pressed="true">Todos</button>
+          <button type="button" class="segmentado-opcao" data-filtro="faltando" aria-pressed="false">Faltando</button>
+          <button type="button" class="segmentado-opcao" data-filtro="fechadas" aria-pressed="false">Nota fechada</button>
+        </div>
+      </div>
       <div class="overflow-x-auto">
-        <table class="tabela tabela-empilhada">
-          <caption class="sr-only">Situação da avaliação de cada colaborador</caption>
-          <thead><tr><th scope="col">Colaborador</th><th scope="col">Avaliadores</th><th scope="col">Etapa</th><th scope="col" class="num">Média</th><th scope="col"><span class="sr-only">Ações</span></th></tr></thead>
+        <table class="tabela tabela-empilhada tabela-avaliacao">
+          <caption class="sr-only">Situação da avaliação de cada pessoa</caption>
+          <thead><tr><th scope="col">Pessoa</th><th scope="col">Avaliações</th><th scope="col">Etapa</th><th scope="col" class="num">Nota</th><th scope="col"><span class="sr-only">Ações</span></th></tr></thead>
           <tbody id="corpo-gestao"><tr><td colspan="5"><div class="skeleton h-5 w-full"></div></td></tr></tbody>
         </table>
       </div>
     </section>
 
     <section id="secao-perguntas" class="cartao" aria-labelledby="perguntas-titulo" hidden>
-      <div class="cartao-cabecalho">
-        <h2 id="perguntas-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">edit_note</span>Perguntas da avaliação</h2>
+      <div class="cartao-cabecalho flex-wrap">
+        <h2 id="perguntas-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">edit_note</span>Formulários</h2>
         <div id="ciclo-admin" class="shrink-0"></div>
       </div>
-      <form id="form-perguntas" class="cartao-corpo space-y-4" novalidate>
-        <p class="registro-detalhe !mt-0">As mudanças valem só para as próximas avaliações. As já enviadas mantêm as perguntas da época.</p>
-        <ol id="lista-perguntas" class="space-y-3"></ol>
-        <div class="flex justify-end">
-          <button type="submit" class="btn-pilula btn-pilula--solido btn-pilula--compacto"><span class="material-symbols-outlined" aria-hidden="true">save</span>Salvar perguntas</button>
-        </div>
-      </form>
+      <div class="cartao-corpo space-y-4">
+        <div id="abas-modelos" class="segmentado" role="tablist" aria-label="Formulário"></div>
+        <p id="modelo-descricao" class="registro-detalhe !mt-0"></p>
+        <ol id="lista-perguntas" class="lista-perguntas" role="tabpanel" aria-labelledby="perguntas-titulo"></ol>
+        <p class="registro-detalhe">Use o lápis para editar uma pergunta. A mudança vale para as próximas avaliações; as já enviadas guardam o texto da época.</p>
+      </div>
     </section>
   </div>
 </main>
 
-<!-- ===== Modal: responder a avaliação ===== -->
+<!-- ===== Modal: formulário guiado ===== -->
 <div id="modal-avaliar" role="dialog" aria-modal="true" aria-labelledby="avaliar-titulo" class="hidden fixed inset-0 z-50 items-center justify-center p-4" data-fundo>
-  <div class="glass-card-active !bg-white rounded-xl w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden">
-    <div class="flex justify-between items-start gap-4 p-5 border-b border-outline-variant/30 shrink-0">
-      <div class="min-w-0">
-        <p id="avaliar-papel" class="rotulo"></p>
-        <h2 id="avaliar-titulo" class="font-display text-headline-md text-on-surface mt-2">Avaliar</h2>
+  <div class="glass-card-active !bg-white rounded-xl w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden modal-avaliar-caixa">
+    <div class="p-5 pb-4 border-b border-outline-variant/30 shrink-0">
+      <div class="flex justify-between items-start gap-4">
+        <div class="min-w-0">
+          <p id="avaliar-papel" class="rotulo"></p>
+          <h2 id="avaliar-titulo" class="font-display text-headline-md text-on-surface mt-2">Avaliar</h2>
+        </div>
+        <button type="button" data-fechar-modal aria-label="Fechar" class="btn-icone"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
       </div>
-      <button type="button" data-fechar-modal aria-label="Fechar" class="text-on-surface-variant"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+      <div class="guia-progresso" aria-hidden="true"><span id="guia-progresso-barra"></span></div>
+      <div class="flex items-center justify-between gap-3 mt-2">
+        <p id="guia-passo" class="registro-detalhe !mt-0" aria-live="polite"></p>
+        <p id="avaliar-media-previa" class="guia-media" aria-live="polite"></p>
+      </div>
     </div>
     <form id="form-avaliar" class="flex flex-col min-h-0 flex-1" novalidate>
-      <div id="avaliar-perguntas" class="p-5 overflow-y-auto space-y-6 flex-1"></div>
-      <div class="p-5 border-t border-outline-variant/30 shrink-0 space-y-4 avaliar-rodape">
-        <div>
-          <label for="avaliar-comentario" id="avaliar-comentario-rotulo" class="label-shinatal">Seu parecer</label>
-          <textarea id="avaliar-comentario" class="input-shinatal !pl-3" rows="3" maxlength="2000" aria-describedby="avaliar-comentario-ajuda"></textarea>
-          <p id="avaliar-comentario-ajuda" class="registro-detalhe"></p>
-        </div>
-        <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
-          <p id="avaliar-media-previa" class="registro-detalhe !mt-0" aria-live="polite"></p>
-          <button type="submit" class="btn-pilula btn-pilula--solido"><span class="material-symbols-outlined" aria-hidden="true">send</span>Enviar avaliação</button>
+      <div id="avaliar-perguntas" class="guia-palco p-5 overflow-y-auto flex-1"></div>
+      <div class="p-4 sm:p-5 border-t border-outline-variant/30 shrink-0 avaliar-rodape">
+        <div class="flex items-center justify-between gap-3">
+          <button type="button" id="guia-voltar" class="btn-pilula btn-pilula--vidro btn-pilula--compacto"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Anterior</button>
+          <label class="guia-auto registro-detalhe !mt-0"><input type="checkbox" id="guia-auto-avancar" checked /> Avançar ao escolher</label>
+          <button type="button" id="guia-avancar" class="btn-pilula btn-pilula--solido btn-pilula--compacto">Próxima<span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></button>
+          <button type="submit" id="guia-enviar" class="btn-pilula btn-pilula--solido btn-pilula--compacto" hidden><span class="material-symbols-outlined" aria-hidden="true">send</span>Enviar avaliação</button>
         </div>
       </div>
     </form>
   </div>
 </div>
 
-<!-- ===== Painel lateral: respostas sobre um colaborador (Presidente) ===== -->
+<!-- ===== Painel lateral: respostas (Presidente) e devolutiva (gestor) ===== -->
 <div id="modal-respostas" role="dialog" aria-modal="true" aria-labelledby="respostas-titulo" class="hidden fixed inset-0 z-50" data-painel-lateral data-fundo>
   <div class="painel-lateral">
     <div class="painel-lateral-cabecalho">
       <h2 id="respostas-titulo" class="font-display text-headline-md text-on-surface">Respostas</h2>
-      <button type="button" data-fechar-modal aria-label="Fechar" class="text-on-surface-variant"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+      <button type="button" data-fechar-modal aria-label="Fechar" class="btn-icone"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
     </div>
     <div id="respostas-corpo" class="painel-lateral-corpo"></div>
     <div id="respostas-rodape" class="painel-lateral-rodape" hidden></div>
