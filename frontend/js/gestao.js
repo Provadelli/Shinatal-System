@@ -28,7 +28,7 @@ const perfil = await exigirAutenticacao(["admin", "dp", "rh", "presidente"]);
 ativarRevelacaoAoRolar();
 sincronizarAlturaHeader();
 document.getElementById("fundo-titulo").textContent = `Fundo do Shinatal ${ANO_EXERCICIO}`;
-sincronizarDiretorio(perfil); // não faz nada para o Presidente (fica fora do diretório)
+sincronizarDiretorio(perfil); // o Presidente também entra (pode ser escolhido como colega)
 
 
 /* Busca, filtro e ordem do diretório ficam aqui para sobreviver a cada lançamento. */
@@ -53,7 +53,7 @@ try {
   // colaborador comum (dashboard.js, que não pode ler usuarios/{uid} de terceiros) ficaria com
   // uma lista incompleta até cada um logar pelo menos uma vez.
   await Promise.all(
-    state.usuarios.filter((u) => u.role !== "presidente").map((u) => sincronizarDiretorio(u))
+    state.usuarios.map((u) => sincronizarDiretorio(u))
   );
 } catch (erro) {
   console.error("[Shinatal] Falha ao carregar o painel de gestão:", erro);

@@ -3852,3 +3852,209 @@ html.movimento-pausado .cartao-cota::after { animation: none !important; }
   .sf-tabela .sf-botao { width: auto; }
   .sf-tabela .sf-botao--perigo { margin-left: auto; }
 }
+
+/* =====================================================================
+   Avaliação de desempenho, novo esquema (12/2026): formulário guiado,
+   três avaliações, equipe, acompanhamento e formulários com o lápis.
+   Movimento discreto: só transform e opacity, de 120 a 600 ms, sem loop
+   (fora o anel da etapa atual, que já existia), e tudo vira troca de
+   opacidade com "reduzir movimento".
+   ===================================================================== */
+.segmentado-opcao[aria-pressed="true"],
+.segmentado-opcao[aria-selected="true"] {
+  background: #fff;
+  color: var(--shinatal-primary);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(35, 32, 27, 0.1), inset 0 -2px 0 var(--shinatal-gold);
+}
+.segmentado-opcao { min-height: 2.75rem; }
+
+/* Cartões e linhas que respondem ao mouse: sobem 2 px com sombra um pouco mais funda. */
+.cartao-vivo {
+  transition: transform 200ms var(--mola), box-shadow 200ms var(--mola), border-color 200ms var(--mola);
+}
+@media (hover: hover) {
+  .cartao-vivo:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -20px rgba(14, 59, 46, 0.45); }
+  .linha-viva { transition: background-color 180ms var(--mola); }
+  .linha-viva:hover { background: rgba(232, 217, 174, 0.14); }
+}
+.btn-pilula:active:not(:disabled) { transform: scale(0.97); }
+
+/* Linha do tempo com 7 marcos: rótulos mais compactos no desktop. */
+.linha-processo-opcional { display: block; font-size: 0.6875rem; color: var(--shinatal-ink-muted); font-weight: 400; }
+@media (min-width: 640px) { .linha-processo[style*="--passos: 7"] .linha-processo-rotulo { font-size: 0.75rem; } }
+
+/* As três avaliações da pessoa */
+.tres-cartoes { display: grid; gap: 0.75rem; margin-top: 1rem; }
+@media (min-width: 640px) { .tres-cartoes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tres-cartao {
+  display: grid;
+  align-content: start;
+  gap: 0.2rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--shinatal-borda);
+  border-radius: var(--raio-painel);
+  background: var(--shinatal-surface);
+  transition: transform 200ms var(--mola), box-shadow 200ms var(--mola), border-color 200ms var(--mola);
+}
+@media (hover: hover) { .tres-cartao:hover { transform: translateY(-2px); border-color: rgba(201, 160, 72, 0.55); box-shadow: 0 14px 28px -22px rgba(122, 92, 34, 0.5); } }
+.tres-cartao--feito { background: linear-gradient(180deg, rgba(155, 208, 172, 0.14), transparent 70%), var(--shinatal-surface); }
+.tres-cartao-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.35rem; }
+.tres-cartao-peso { font-family: "Space Grotesk", "Inter", sans-serif; font-weight: 700; font-size: 1.125rem; color: var(--shinatal-ouro-texto); font-variant-numeric: tabular-nums; }
+.tres-ok { color: var(--natal-pinheiro); }
+.tres-espera { color: var(--shinatal-ink-muted); }
+.tres-cartao-estado { font-size: 0.8125rem; color: var(--shinatal-ink-muted); }
+.tres-cartao .link-trocar { justify-self: start; margin-left: 0; min-height: 44px; }
+.tres-cartoes + .escolha-avaliador { margin-top: 1.25rem; }
+
+.fechando-nota { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; color: var(--shinatal-ink); }
+.fechando-nota-ponto { width: 0.6rem; height: 0.6rem; border-radius: 9999px; background: var(--shinatal-gold); animation: fechando-pulso 1s ease-in-out infinite alternate; }
+@keyframes fechando-pulso { from { opacity: 0.35; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+
+/* O momento especial: a nota fechada aparece com leve subida, uma única vez. */
+.nota-revelada { animation: nota-revelar 600ms var(--mola) both; }
+.nota-revelada .badge { animation: nota-revelar 600ms var(--mola) 180ms both; }
+@keyframes nota-revelar { from { opacity: 0; transform: translateY(10px); } }
+.respostas-grade--tres { grid-template-columns: minmax(0, 1fr); }
+
+/* Formulário guiado */
+.modal-avaliar-caixa { --origem-x: 0px; --origem-y: 0px; }
+[role="dialog"].flex > .modal-avaliar-caixa { animation: modal-da-origem 280ms var(--mola) both; }
+@keyframes modal-da-origem {
+  from { opacity: 0; transform: translate(calc(var(--origem-x) * 0.18), calc(var(--origem-y) * 0.18)) scale(0.94); }
+}
+.guia-progresso { position: relative; height: 4px; margin-top: 1rem; border-radius: 9999px; background: #ECEAE4; overflow: hidden; }
+.guia-progresso > span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--shinatal-gold), var(--natal-pinheiro));
+  transform: scaleX(var(--fracao, 0));
+  transform-origin: left;
+  transition: transform 300ms var(--mola);
+}
+.guia-media { font-size: 0.875rem; color: var(--shinatal-ink-muted); font-variant-numeric: tabular-nums; }
+.guia-media b { font-family: "Space Grotesk", "Inter", sans-serif; color: var(--natal-pinheiro); font-size: 1rem; }
+.guia-palco { overflow-x: hidden; }
+.guia-passo { transition: opacity 260ms var(--mola), transform 260ms var(--mola); }
+.guia-passo[data-entrada="frente"] { opacity: 0; transform: translateX(12px); transition: none; }
+.guia-passo[data-entrada="tras"] { opacity: 0; transform: translateX(-12px); transition: none; }
+.guia-passo[data-saida="frente"] { opacity: 0; transform: translateX(-12px); transition-duration: 140ms; }
+.guia-passo[data-saida="tras"] { opacity: 0; transform: translateX(12px); transition-duration: 140ms; }
+.guia-passo legend, .pergunta-avaliacao-legenda { display: flex; gap: 0.75rem; align-items: baseline; font-size: 1.0625rem; font-weight: 500; line-height: 1.5; color: var(--shinatal-ink); text-wrap: pretty; }
+.guia-passo legend strong, .pergunta-avaliacao-legenda strong { font-weight: 700; }
+.escala-nota--grande { margin-top: 1.25rem; gap: 0.45rem; }
+.escala-nota--grande .escala-opcao > span { min-height: 4.75rem; }
+.escala-nota--grande .rostinho { width: clamp(2rem, 8vw, 2.75rem); }
+/* Escolher a nota: a carinha "assenta" com um pulso único; as outras ficam mais apagadas. */
+.escala-nota:has(input:checked) .escala-opcao > span { opacity: 0.62; }
+.escala-nota:has(input:checked) .escala-opcao input:checked + span { opacity: 1; }
+@media (hover: hover) { .escala-nota:has(input:checked) .escala-opcao:hover > span { opacity: 1; } }
+.escala-opcao input:checked + span .rostinho { animation: carinha-assenta 240ms var(--mola); }
+@keyframes carinha-assenta { 0% { transform: scale(1); } 55% { transform: scale(1.22); } 100% { transform: scale(1.14); } }
+.guia-auto { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+.guia-auto input { width: 1.1rem; height: 1.1rem; accent-color: var(--shinatal-verde-escuro); }
+@media (max-width: 539px) { .guia-auto { display: none; } }
+.nota-valor--editar { min-height: 44px; padding-inline: 0.4rem; border-radius: var(--raio-controle); transition: background-color 160ms var(--mola); }
+@media (hover: hover) { .nota-valor--editar:hover { background: rgba(232, 217, 174, 0.3); } }
+.aviso-envio { display: flex; align-items: center; gap: 0.5rem; margin-top: 1rem; font-size: 0.875rem; color: var(--shinatal-ink-muted); }
+.aviso-envio .material-symbols-outlined { font-size: 1.1rem; }
+
+/* Minha equipe */
+.lista-equipe { display: grid; gap: 0.5rem; padding: 0 1.25rem 1.25rem; }
+.equipe-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--shinatal-borda);
+  border-radius: var(--raio-painel);
+  background: var(--shinatal-surface);
+  animation: entrada-surgir 0.45s var(--mola) both;
+  animation-delay: calc(min(var(--i, 0), 5) * 40ms);
+}
+
+/* Acompanhamento */
+.pontos-avaliacao { display: inline-flex; gap: 0.3rem; }
+.ponto-avaliacao {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 9999px;
+  border: 1px dashed var(--shinatal-borda);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--shinatal-ink-muted);
+}
+.ponto-avaliacao--feito { border-style: solid; border-color: var(--natal-pinheiro); background: var(--natal-pinheiro); color: #fff; }
+.nota-tabela { font-family: "Space Grotesk", "Inter", sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tabela-avaliacao tbody tr { animation: entrada-surgir 0.4s var(--mola) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.controles-ciclo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
+.controles-ciclo-prazo { display: grid; }
+.controles-ciclo-prazo input { min-height: 2.75rem; }
+.comparacao-auto { margin-block: 1rem; padding: 0.9rem 1rem; border: 1px solid var(--shinatal-borda); border-radius: var(--raio-painel); background: var(--shinatal-bg); }
+.comparacao-barras { display: grid; grid-template-columns: auto minmax(0, 1fr) 2.5rem; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.5rem; font-size: 0.875rem; }
+.comparacao-barras b { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Formulários com o lápis */
+.lista-perguntas { display: grid; gap: 0.5rem; }
+.pergunta-editavel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.75rem;
+  padding: 0.75rem 0.5rem 0.75rem 0.9rem;
+  border: 1px solid var(--shinatal-borda);
+  border-radius: var(--raio-painel);
+  background: var(--shinatal-surface);
+  transition: border-color 200ms var(--mola), box-shadow 200ms var(--mola);
+}
+.pergunta-editavel .pergunta-numero { padding-top: 0.2rem; }
+.pergunta-editavel-texto { display: grid; gap: 0.35rem; font-size: 0.9375rem; line-height: 1.5; color: var(--shinatal-ink); }
+.pergunta-tipo { justify-self: start; font-size: 0.75rem; color: var(--shinatal-ink-muted); }
+.pergunta-editavel-acoes { display: flex; justify-content: flex-end; gap: 0.5rem; animation: entrada-surgir 180ms var(--mola) both; }
+.pergunta-editavel--ativa { border-color: var(--shinatal-gold); box-shadow: 0 0 0 3px rgba(201, 160, 72, 0.16); }
+.pergunta-editavel--salva { animation: pergunta-salva 700ms var(--mola); }
+@keyframes pergunta-salva { from { box-shadow: 0 0 0 3px rgba(31, 107, 74, 0.28); } to { box-shadow: 0 0 0 3px rgba(31, 107, 74, 0); } }
+.btn-lapis { width: 44px; height: 44px; transition: opacity 180ms var(--mola), background-color 160ms var(--mola); }
+@media (hover: hover) {
+  .pergunta-editavel .btn-lapis { opacity: 0.35; }
+  .pergunta-editavel:hover .btn-lapis, .btn-lapis:focus-visible { opacity: 1; }
+  .pergunta-editavel:hover { border-color: rgba(201, 160, 72, 0.5); }
+}
+
+/* Reduzir movimento: nada desliza nem cresce; as mudanças viram troca de opacidade. */
+@media (prefers-reduced-motion: reduce) {
+  .cartao-vivo, .tres-cartao, .guia-passo, .guia-progresso > span, .btn-lapis { transition: opacity 150ms linear !important; transform: none !important; }
+  .cartao-vivo:hover, .tres-cartao:hover { transform: none !important; }
+  .guia-passo[data-entrada], .guia-passo[data-saida] { transform: none !important; }
+  .nota-revelada, .nota-revelada .badge, .equipe-item, .tabela-avaliacao tbody tr, .pergunta-editavel-acoes, .pergunta-editavel--salva { animation: none !important; }
+  .escala-opcao input:checked + span .rostinho, .fechando-nota-ponto { animation: none !important; }
+  [role="dialog"].flex > .modal-avaliar-caixa { animation: modal-fundo 150ms linear both !important; }
+  .btn-pilula:active:not(:disabled) { transform: none; }
+}
+html.movimento-pausado .cartao-vivo, html.movimento-pausado .tres-cartao, html.movimento-pausado .guia-passo { transition: none !important; transform: none !important; }
+html.movimento-pausado .nota-revelada, html.movimento-pausado .escala-opcao input:checked + span .rostinho { animation: none !important; }
+/* Botões do formulário guiado que trocam com o passo: o display do .btn-pilula não pode vencer o hidden. */
+.avaliar-rodape [hidden] { display: none !important; }
+
+/* Acompanhamento no celular: cada pessoa vira um cartão que nunca passa da largura da tela. */
+@media (max-width: 767px) {
+  .tabela-avaliacao, .tabela-avaliacao tbody { display: block; width: 100%; min-width: 0 !important; }
+  .tabela-avaliacao td { min-width: 0; flex-wrap: wrap; align-items: center; }
+  .tabela-avaliacao td > * { min-width: 0; max-width: 100%; }
+  .tabela-avaliacao td[data-rotulo="Avaliações"] { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; text-align: left; }
+  .tabela-avaliacao td[data-rotulo="Avaliações"] .pontos-avaliacao { justify-self: end; }
+  .tabela-avaliacao td[data-rotulo="Avaliações"] > p { grid-column: 1 / -1; white-space: normal; text-align: right; }
+  .tabela-avaliacao .badge { white-space: normal; text-align: left; }
+  .tabela-avaliacao td.celula-acoes > div { flex-wrap: wrap; }
+  .controles-ciclo > * { flex: 1 1 100%; }
+  .controles-ciclo .btn-pilula { justify-content: center; }
+  .gestao-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+/* Telas muito estreitas (320 px): escala de notas em duas linhas de 3, alvos de toque mantidos. */
+@media (max-width: 359px) {
+  .escala-nota--grande { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .tres-cartoes { grid-template-columns: minmax(0, 1fr); }
+}

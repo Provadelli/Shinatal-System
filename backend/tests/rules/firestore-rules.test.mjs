@@ -899,19 +899,21 @@ describe("diretorioPublico/{uid}", () => {
     }));
   });
 
-  it("presidente NÃO cria a própria entrada (não participa da função)", async () => {
+  it("o Presidente entra no diretório (pode ser escolhido como colega na Avaliação)", async () => {
     await seedUsuario("pres1", "presidente", { nome: "Paula Lima", cargo: "Diretoria" });
-    const db = ctx("pres1").firestore();
-    await assertFails(setDoc(doc(db, "diretorioPublico", "pres1"), {
+    await assertSucceeds(setDoc(doc(ctx("pres1").firestore(), "diretorioPublico", "pres1"), {
       primeiroNome: "Paula", cargo: "Diretoria", role: "presidente"
+    }));
+    // Papel ou nome inventados continuam bloqueados.
+    await assertFails(setDoc(doc(ctx("pres1").firestore(), "diretorioPublico", "pres1"), {
+      primeiroNome: "Paula", cargo: "Diretoria", role: "admin"
     }));
   });
 
-  it("admin também NÃO consegue criar entrada para o Presidente", async () => {
+  it("admin cria a entrada do Presidente com os dados reais", async () => {
     await seedUsuario("admin1", "admin");
     await seedUsuario("pres1", "presidente", { nome: "Paula Lima", cargo: "Diretoria" });
-    const db = ctx("admin1").firestore();
-    await assertFails(setDoc(doc(db, "diretorioPublico", "pres1"), {
+    await assertSucceeds(setDoc(doc(ctx("admin1").firestore(), "diretorioPublico", "pres1"), {
       primeiroNome: "Paula", cargo: "Diretoria", role: "presidente"
     }));
   });
@@ -962,35 +964,44 @@ describe("legado: votosConduta e condutaContagem", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Avaliação de desempenho — configuração, tabela de fixos, ciclos, avaliações e resposta ao
-// Presidente. Cenário: colabA é avaliada pelo fixo `fixoA` (colaborador) e escolhe colabB;
-// colabP tem o Presidente como fixo; colabC é um terceiro; rh1 é do RH.
+// Avaliação de desempenho (novo esquema, 12/2026) — configuração, tabela de gestores, ciclos,
+// três avaliações, fechamento da nota 70/20/10 e devolutiva.
+// Cenário: colabA tem o gestor `fixoA` (formulário Liderado) e escolhe colabB; liderL é líder
+// e tem o Presidente como gestor (formulário Liderança); colabC é um terceiro; rh1 é do RH.
 // ---------------------------------------------------------------------------
 const ANO = new Date().getFullYear();
-const PERGUNTAS = ["Pergunta um", "Pergunta dois", "Pergunta três", "Pergunta quatro", "Pergunta cinco"];
+const seisPerguntas = (rotulo) => Array.from({ length: 6 }, (_, i) => `${rotulo} pergunta ${i + 1}?`);
+const MODELOS = {
+  lideranca: seisPerguntas("Liderança"), liderado: seisPerguntas("Liderado"),
+  auto: seisPerguntas("Auto"), colega: seisPerguntas("Colega")
+};
 const PARECER = "Parecer com mais de vinte caracteres.";
+const NO_FUTURO = () => Timestamp.fromMillis(Date.now() + 86400000);
+const NO_PASSADO = () => Timestamp.fromMillis(Date.now() - 60000);
 
-async function definirConfig({ ativo = true, ano = ANO } = {}) {
+async function definirConfig({ ativo = true, ano = ANO, prazoFim = NO_FUTURO() } = {}) {
   await semRegras((db) => setDoc(doc(db, "configuracoes", "avaliacaoDesempenho"),
-    { ativo, ano, perguntas: PERGUNTAS, atualizadoPor: "pres1", atualizadoEm: Timestamp.now() }));
+    { ativo, ano, modelos: MODELOS, prazoFim, atualizadoPor: "pres1", atualizadoEm: Timestamp.now() }));
 }
 
-async function cenarioAvaliacao({ ativo = true } = {}) {
+async function cenarioAvaliacao({ ativo = true, prazoFim } = {}) {
   for (const [uid, role] of [["pres1", "presidente"], ["rh1", "rh"], ["fixoA", "colaborador"], ["colabA", "colaborador"],
-    ["colabB", "colaborador"], ["colabC", "colaborador"], ["colabP", "colaborador"]]) {
+    ["colabB", "colaborador"], ["colabC", "colaborador"], ["liderL", "colaborador"]]) {
     await seedUsuario(uid, role);
   }
-  await definirConfig({ ativo });
-  await semRegras((db) => setDoc(doc(db, "configuracoes", "avaliadoresFixos"),
-    { pares: { colabA: "fixoA", colabP: "pres1", rh1: "fixoA" } }));
+  await definirConfig({ ativo, ...(prazoFim ? { prazoFim } : {}) });
+  await semRegras((db) => setDoc(doc(db, "configuracoes", "avaliadoresFixos"), {
+    pares: { colabA: "fixoA", liderL: "pres1", rh1: "fixoA" },
+    modelos: { colabA: "liderado", liderL: "lideranca", rh1: "liderado" }
+  }));
 }
 
-/** Payload de escolherAvaliador() (frontend/js/avaliacao-service.js) na criação do ciclo. */
-function novoCiclo(uid, avaliadorFixoUid, avaliadorEscolhidoUid, extra = {}) {
+/** Payload de garantirCiclo()/escolherColega() (frontend/js/avaliacao-service.js) na criação. */
+function novoCiclo(uid, avaliadorFixoUid, avaliadorEscolhidoUid = null, extra = {}) {
   return {
-    uid, ano: ANO, avaliadorFixoUid, avaliadorEscolhidoUid,
-    concluidas: { fixo: false, escolhido: false },
-    respostaEnviadaEm: null, okPresidenteEm: null, media: null, conceito: null,
+    uid, ano: ANO, avaliadorFixoUid, avaliadorEscolhidoUid, modeloGestor: uid === "liderL" ? "lideranca" : "liderado",
+    concluidas: { fixo: false, escolhido: false, auto: false },
+    notaFechadaEm: null, media: null, conceito: null, resultadoLidoEm: null, devolutivaEm: null,
     criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp(), ...extra
   };
 }
@@ -998,13 +1009,16 @@ async function semearCiclo(uid, fixo, escolhido, extra = {}) {
   await semRegras((db) => setDoc(doc(db, "ciclosAvaliacao", `${ANO}_${uid}`),
     { ...novoCiclo(uid, fixo, escolhido), criadoEm: Timestamp.now(), atualizadoEm: Timestamp.now(), ...extra }));
 }
+const MODELO_DO_PAPEL = { fixo: "liderado", escolhido: "colega", auto: "auto" };
+const NOTAS_PADRAO = { fixo: [4, 4, 4, 4, 4, 4], escolhido: [4, 4, 4, 4, 4], auto: [4, 4, 4, 4, 4] };
 function respostaDe(avaliadorUid, papel, avaliadoUid = "colabA", extra = {}) {
+  const modelo = papel === "fixo" && avaliadoUid === "liderL" ? "lideranca" : MODELO_DO_PAPEL[papel];
   return {
-    ano: ANO, avaliadoUid, avaliadorUid, papel, perguntas: PERGUNTAS,
-    notas: [4, 4, 4, 4, 4], comentario: PARECER, criadoEm: serverTimestamp(), ...extra
+    ano: ANO, avaliadoUid, avaliadorUid, papel, modelo, perguntas: MODELOS[modelo] || MODELOS.colega,
+    notas: NOTAS_PADRAO[papel] || [4, 4, 4, 4, 4], comentario: PARECER, criadoEm: serverTimestamp(), ...extra
   };
 }
-/** Mesma escrita em lote de enviarResposta(): avaliação + marcação no ciclo. */
+/** Mesma escrita em lote de enviarAvaliacao(): avaliação + marcação no ciclo. */
 function responder(db, papel, resposta, avaliadoUid = "colabA") {
   const lote = writeBatch(db);
   lote.set(doc(db, "respostasAvaliacao", `${ANO}_${avaliadoUid}_${papel}`), resposta);
@@ -1015,54 +1029,55 @@ async function semearResposta(papel, avaliadorUid, notas, avaliadoUid = "colabA"
   await semRegras((db) => setDoc(doc(db, "respostasAvaliacao", `${ANO}_${avaliadoUid}_${papel}`),
     { ...respostaDe(avaliadorUid, papel, avaliadoUid, { notas }), criadoEm: Timestamp.now() }));
 }
-/** As duas avaliações feitas (escala de 0 a 5): médias 5 e 3 → média 4,0 → "bom". */
-async function semearCicloConcluido(extra = {}) {
-  await semearCiclo("colabA", "fixoA", "colabB", { concluidas: { fixo: true, escolhido: true }, ...extra });
-  await semearResposta("fixo", "fixoA", [5, 5, 5, 5, 5]);
-  await semearResposta("escolhido", "colabB", [3, 3, 3, 3, 3]);
+/**
+ * As três avaliações feitas. Padrão: gestor 6×5, colega 5×3, auto 5×3:
+ * (35·30 + 12·15 + 6·15) / 300 = 1320/300 = 4,4 → "bom".
+ */
+async function semearCicloConcluido(extra = {}, notas = {}) {
+  await semearCiclo("colabA", "fixoA", "colabB", { concluidas: { fixo: true, escolhido: true, auto: true }, ...extra });
+  await semearResposta("fixo", "fixoA", notas.fixo || [5, 5, 5, 5, 5, 5]);
+  await semearResposta("escolhido", "colabB", notas.escolhido || [3, 3, 3, 3, 3]);
+  await semearResposta("auto", "colabA", notas.auto || [3, 3, 3, 3, 3]);
 }
-/** Mesma escrita de enviarRespostaAoPresidente(). */
-function enviarAoPresidente(db, texto = "Concordo com as avaliações.", uid = "colabA") {
+/** Mesmas escritas de fecharNota(): fecha o ciclo e cria a avaliação lida pelo motor de cálculo. */
+function fecharNota(db, { media, conceito, operador = "colabA", conceitoLancado = conceito, uid = "colabA" }) {
   const lote = writeBatch(db);
-  lote.set(doc(db, "respostasAoPresidente", `${ANO}_${uid}`), { uid, ano: ANO, texto, criadoEm: serverTimestamp() });
-  lote.update(doc(db, "ciclosAvaliacao", `${ANO}_${uid}`), { respostaEnviadaEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
-  return lote.commit();
-}
-async function semearRespostaAoPresidente(uid = "colabA") {
-  await semRegras((db) => setDoc(doc(db, "respostasAoPresidente", `${ANO}_${uid}`),
-    { uid, ano: ANO, texto: "Concordo.", criadoEm: Timestamp.now() }));
-}
-/** Mesmas escritas de darOk(): fecha o ciclo e cria a avaliação lida pelo motor de cálculo. */
-function darOk(db, { media, conceito }) {
-  const lote = writeBatch(db);
-  lote.update(doc(db, "ciclosAvaliacao", `${ANO}_colabA`),
-    { okPresidenteEm: serverTimestamp(), media, conceito, atualizadoEm: serverTimestamp() });
-  lote.set(doc(db, "avaliacoes", `desempenho_${ANO}_colabA`), {
-    uid: "colabA", data: `${ANO}-11-27`, ano: ANO, conceito,
-    justificativa: `Média ${media} na Avaliação de desempenho ${ANO}`, validadoRH: true, avaliadoPor: "pres1",
+  lote.update(doc(db, "ciclosAvaliacao", `${ANO}_${uid}`),
+    { notaFechadaEm: serverTimestamp(), media, conceito, atualizadoEm: serverTimestamp() });
+  lote.set(doc(db, "avaliacoes", `desempenho_${ANO}_${uid}`), {
+    uid, data: `${ANO}-12-14`, ano: ANO, conceito: conceitoLancado,
+    justificativa: `Nota ${media} na Avaliação de desempenho ${ANO}`, validadoRH: true, avaliadoPor: operador,
     criadoEm: serverTimestamp()
   });
   return lote.commit();
 }
+/** Mesma escrita de enviarDevolutiva(). */
+function enviarDevolutiva(db, { texto = "Obrigada pela avaliação, vou melhorar.", gestorUid = "fixoA", uid = "colabA" } = {}) {
+  const lote = writeBatch(db);
+  lote.set(doc(db, "devolutivas", `${ANO}_${uid}`), { uid, ano: ANO, gestorUid, texto, criadoEm: serverTimestamp() });
+  lote.update(doc(db, "ciclosAvaliacao", `${ANO}_${uid}`), { devolutivaEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
+  return lote.commit();
+}
 
 describe("configuracoes/avaliacaoDesempenho", () => {
-  const config = (uid, extra = {}) => ({ ativo: true, ano: ANO, perguntas: PERGUNTAS, atualizadoPor: uid, atualizadoEm: serverTimestamp(), ...extra });
+  const config = (uid, extra = {}) => ({ ativo: true, ano: ANO, modelos: MODELOS, prazoFim: NO_FUTURO(), atualizadoPor: uid, atualizadoEm: serverTimestamp(), ...extra });
 
-  it("Presidente abre e fecha o ciclo", async () => {
+  it("Presidente abre e fecha o ciclo, com ou sem prazo", async () => {
     await seedUsuario("pres1", "presidente");
     const ref = doc(ctx("pres1").firestore(), "configuracoes", "avaliacaoDesempenho");
     await assertSucceeds(setDoc(ref, config("pres1")));
     await assertSucceeds(setDoc(ref, config("pres1", { ativo: false })));
+    const { prazoFim, ...semPrazo } = config("pres1");
+    await assertSucceeds(setDoc(ref, semPrazo));
   });
 
-  it("Admin também abre e fecha o ciclo, troca o ano e edita as perguntas", async () => {
+  it("Admin também abre, troca o ano e edita uma pergunta de um formulário", async () => {
     await seedUsuario("admin1", "admin");
     const ref = doc(ctx("admin1").firestore(), "configuracoes", "avaliacaoDesempenho");
     await assertSucceeds(setDoc(ref, config("admin1")));
-    await assertSucceeds(setDoc(ref, config("admin1", { ativo: false })));
-    await assertSucceeds(setDoc(ref, config("admin1", { ativo: false, perguntas: [...PERGUNTAS.slice(0, 4), "Nova pergunta"] })));
+    const editado = { ...MODELOS, auto: [...MODELOS.auto.slice(0, 5), "Nova pergunta de texto?"] };
+    await assertSucceeds(setDoc(ref, config("admin1", { modelos: editado })));
     await assertSucceeds(setDoc(ref, config("admin1", { ativo: true, ano: ANO + 1 })));
-    // Admin desligado não mexe mais.
     await seedUsuario("admin1", "admin", { status: "demitido", motivoPerdaIntegral: "demitido" });
     await assertFails(setDoc(ref, config("admin1", { ativo: false })));
   });
@@ -1076,11 +1091,16 @@ describe("configuracoes/avaliacaoDesempenho", () => {
     await assertSucceeds(getDoc(doc(ctx("colabA").firestore(), "configuracoes", "avaliacaoDesempenho")));
   });
 
-  it("perguntas fora do formato, autoria forjada, ano distante e campo extra falham", async () => {
+  it("formulários fora do formato, autoria forjada, prazo inválido, ano distante e campo extra falham", async () => {
     await seedUsuario("pres1", "presidente");
     const ref = doc(ctx("pres1").firestore(), "configuracoes", "avaliacaoDesempenho");
-    await assertFails(setDoc(ref, config("pres1", { perguntas: PERGUNTAS.slice(0, 4) })));
-    await assertFails(setDoc(ref, config("pres1", { perguntas: [...PERGUNTAS.slice(0, 4), ""] })));
+    await assertFails(setDoc(ref, config("pres1", { modelos: { ...MODELOS, auto: MODELOS.auto.slice(0, 5) } })));
+    await assertFails(setDoc(ref, config("pres1", { modelos: { ...MODELOS, colega: [...MODELOS.colega.slice(0, 5), ""] } })));
+    const { colega, ...semColega } = MODELOS;
+    await assertFails(setDoc(ref, config("pres1", { modelos: semColega })));
+    await assertFails(setDoc(ref, config("pres1", { modelos: { ...MODELOS, extra: MODELOS.auto } })));
+    await assertFails(setDoc(ref, config("pres1", { perguntas: MODELOS.auto })));
+    await assertFails(setDoc(ref, config("pres1", { prazoFim: "2026-12-14" })));
     await assertFails(setDoc(ref, config("pres1", { atualizadoPor: "outro" })));
     await assertFails(setDoc(ref, config("pres1", { extra: 1 })));
     await assertFails(setDoc(ref, config("pres1", { ano: ANO + 5 })));
@@ -1097,51 +1117,47 @@ describe("configuracoes/avaliadoresFixos", () => {
   });
 });
 
-describe("ciclosAvaliacao: fixo da tabela e escolha do colaborador", () => {
-  it("colaborador da tabela cria o próprio ciclo com o fixo e um colaborador", async () => {
+describe("ciclosAvaliacao: criação e escolha do colega", () => {
+  it("a pessoa cria o próprio ciclo, com ou sem o colega", async () => {
     await cenarioAvaliacao();
     await assertSucceeds(setDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), novoCiclo("colabA", "fixoA", "colabB")));
+    await assertSucceeds(setDoc(doc(ctx("liderL").firestore(), "ciclosAvaliacao", `${ANO}_liderL`), novoCiclo("liderL", "pres1")));
   });
 
-  it("o Presidente pode ser o fixo", async () => {
+  it("o gestor cria o ciclo do liderado, sem escolher o colega por ele", async () => {
     await cenarioAvaliacao();
-    await assertSucceeds(setDoc(doc(ctx("colabP").firestore(), "ciclosAvaliacao", `${ANO}_colabP`), novoCiclo("colabP", "pres1", "colabB")));
+    const ref = doc(ctx("fixoA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`);
+    await assertSucceeds(getDoc(ref)); // a leitura antes de existir (transação) não falha
+    await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "colabB")));
+    await assertSucceeds(setDoc(ref, novoCiclo("colabA", "fixoA")));
+    // Terceiro não cria nem "lê" o ciclo inexistente de outra pessoa.
+    await assertFails(getDoc(doc(ctx("colabC").firestore(), "ciclosAvaliacao", `${ANO}_liderL`)));
+    await assertFails(setDoc(doc(ctx("colabC").firestore(), "ciclosAvaliacao", `${ANO}_liderL`), novoCiclo("liderL", "pres1")));
   });
 
-  it("fixo diferente da tabela falha", async () => {
+  it("gestor e formulário vêm da tabela", async () => {
     await cenarioAvaliacao();
     const ref = doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`);
     await assertFails(setDoc(ref, novoCiclo("colabA", "colabC", "colabB")));
-    await assertFails(setDoc(ref, novoCiclo("colabA", "pres1", "colabB")));
+    await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "colabB", { modeloGestor: "lideranca" })));
+    const refL = doc(ctx("liderL").firestore(), "ciclosAvaliacao", `${ANO}_liderL`);
+    await assertFails(setDoc(refL, novoCiclo("liderL", "pres1", null, { modeloGestor: "liderado" })));
   });
 
-  it("quem não está na tabela não cria ciclo", async () => {
+  it("quem não está na tabela não tem ciclo", async () => {
     await cenarioAvaliacao();
     await assertFails(setDoc(doc(ctx("colabC").firestore(), "ciclosAvaliacao", `${ANO}_colabC`), novoCiclo("colabC", "fixoA", "colabB")));
   });
 
-  it("o escolhido não pode ser o Presidente, a própria pessoa nem o próprio fixo", async () => {
+  it("colega: não pode ser a própria pessoa nem o gestor; o Presidente pode", async () => {
     await cenarioAvaliacao();
     const ref = doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`);
-    for (const alvo of ["pres1", "colabA", "fixoA"]) await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", alvo)));
+    for (const alvo of ["colabA", "fixoA"]) await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", alvo)));
+    await assertSucceeds(setDoc(ref, novoCiclo("colabA", "fixoA", "pres1")));
+    await assertSucceeds(responder(ctx("pres1").firestore(), "escolhido", respostaDe("pres1", "escolhido")));
   });
 
-  it("o RH pode ser escolhido e avalia; não na própria avaliação nem quando já é o fixo", async () => {
-    await cenarioAvaliacao();
-    await assertSucceeds(setDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), novoCiclo("colabA", "fixoA", "rh1")));
-    await assertSucceeds(responder(ctx("rh1").firestore(), "escolhido", respostaDe("rh1", "escolhido")));
-    await assertFails(setDoc(doc(ctx("rh1").firestore(), "ciclosAvaliacao", `${ANO}_rh1`), novoCiclo("rh1", "fixoA", "rh1")));
-    await semRegras((db) => setDoc(doc(db, "configuracoes", "avaliadoresFixos"), { pares: { colabB: "rh1" } }));
-    await assertFails(setDoc(doc(ctx("colabB").firestore(), "ciclosAvaliacao", `${ANO}_colabB`), novoCiclo("colabB", "rh1", "rh1")));
-  });
-
-  it("RH desligado não pode ser escolhido", async () => {
-    await cenarioAvaliacao();
-    await seedUsuario("rh1", "rh", { status: "demitido", motivoPerdaIntegral: "demitido" });
-    await assertFails(setDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), novoCiclo("colabA", "fixoA", "rh1")));
-  });
-
-  it("não pode escolher colaborador desligado nem inexistente", async () => {
+  it("não pode escolher pessoa desligada nem inexistente", async () => {
     await cenarioAvaliacao();
     await seedUsuario("colabD", "colaborador", { status: "demitido", motivoPerdaIntegral: "demitido" });
     const ref = doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`);
@@ -1149,113 +1165,116 @@ describe("ciclosAvaliacao: fixo da tabela e escolha do colaborador", () => {
     await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "fantasma")));
   });
 
-  it("com o ciclo fechado, ninguém escolhe", async () => {
+  it("com o ciclo desativado ou depois do prazo, ninguém cria nem escolhe", async () => {
     await cenarioAvaliacao({ ativo: false });
     await assertFails(setDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), novoCiclo("colabA", "fixoA", "colabB")));
+    await cenarioAvaliacao({ prazoFim: NO_PASSADO() });
+    await assertFails(setDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), novoCiclo("colabA", "fixoA", "colabB")));
+    await semearCiclo("colabA", "fixoA", null);
+    await assertFails(updateDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), { avaliadorEscolhidoUid: "colabB", atualizadoEm: serverTimestamp() }));
   });
 
-  it("não cria o ciclo de outra pessoa nem nasce com etapas concluídas ou nota", async () => {
+  it("não nasce com etapas concluídas, nota, devolutiva nem campos extras", async () => {
     await cenarioAvaliacao();
-    const db = ctx("colabA").firestore();
-    await assertFails(setDoc(doc(db, "ciclosAvaliacao", `${ANO}_colabP`), novoCiclo("colabP", "pres1", "colabB")));
-    const ref = doc(db, "ciclosAvaliacao", `${ANO}_colabA`);
-    await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "colabB", { concluidas: { fixo: true, escolhido: true } })));
-    await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "colabB", { media: 5, conceito: "excelente" })));
-    await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "colabB", { rhDispensado: false })));
-  });
-
-  it("troca o colaborador só enquanto ele ainda não avaliou; o fixo não se troca", async () => {
-    await cenarioAvaliacao();
-    await semearCiclo("colabA", "fixoA", "colabB");
     const ref = doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`);
+    await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "colabB", { concluidas: { fixo: false, escolhido: false, auto: true } })));
+    await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "colabB", { concluidas: { fixo: false, escolhido: false } })));
+    await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "colabB", { media: 5, conceito: "excelente" })));
+    await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "colabB", { devolutivaEm: serverTimestamp() })));
+    await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "colabB", { respostaEnviadaEm: null })));
+  });
+
+  it("escolhe depois e troca o colega só enquanto ele ainda não avaliou; o gestor não se troca", async () => {
+    await cenarioAvaliacao();
+    await semearCiclo("colabA", "fixoA", null);
+    const ref = doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`);
+    await assertSucceeds(updateDoc(ref, { avaliadorEscolhidoUid: "colabB", atualizadoEm: serverTimestamp() }));
     await assertFails(updateDoc(ref, { avaliadorFixoUid: "colabC", atualizadoEm: serverTimestamp() }));
     await assertFails(updateDoc(ref, { avaliadorEscolhidoUid: "fixoA", atualizadoEm: serverTimestamp() }));
     await assertSucceeds(updateDoc(ref, { avaliadorEscolhidoUid: "colabC", atualizadoEm: serverTimestamp() }));
-    await semearCiclo("colabA", "fixoA", "colabC", { concluidas: { fixo: false, escolhido: true } });
+    // O gestor não escolhe o colega pelo liderado.
+    await assertFails(updateDoc(doc(ctx("fixoA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), { avaliadorEscolhidoUid: "colabB", atualizadoEm: serverTimestamp() }));
+    await semearCiclo("colabA", "fixoA", "colabC", { concluidas: { fixo: false, escolhido: true, auto: false } });
     await assertFails(updateDoc(ref, { avaliadorEscolhidoUid: "colabB", atualizadoEm: serverTimestamp() }));
   });
 });
 
-describe("Admin na avaliação: participa como qualquer colaborador", () => {
-  it("o Admin pode ser escolhido como colaborador e avalia", async () => {
-    await cenarioAvaliacao();
-    await seedUsuario("admin1", "admin");
-    await assertSucceeds(setDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), novoCiclo("colabA", "fixoA", "admin1")));
-    await assertSucceeds(responder(ctx("admin1").firestore(), "escolhido", respostaDe("admin1", "escolhido")));
-  });
-
-  it("o Admin da tabela é avaliado; fora da tabela, não", async () => {
-    await cenarioAvaliacao();
-    await seedUsuario("admin1", "admin");
-    await seedUsuario("admin2", "admin");
-    await semRegras((db) => setDoc(doc(db, "configuracoes", "avaliadoresFixos"), { pares: { colabA: "fixoA", admin1: "pres1" } }));
-    await assertSucceeds(setDoc(doc(ctx("admin1").firestore(), "ciclosAvaliacao", `${ANO}_admin1`), novoCiclo("admin1", "pres1", "colabB")));
-    await assertFails(setDoc(doc(ctx("admin2").firestore(), "ciclosAvaliacao", `${ANO}_admin2`), novoCiclo("admin2", "pres1", "colabB")));
-  });
-
-  it("o Admin não lê ciclos, avaliações nem respostas de outras pessoas e não dá o ok", async () => {
-    await cenarioAvaliacao();
-    await seedUsuario("admin1", "admin");
-    await semearCicloConcluido({ respostaEnviadaEm: Timestamp.now() });
-    await semearRespostaAoPresidente();
-    const db = ctx("admin1").firestore();
-    await assertFails(getDoc(doc(db, "ciclosAvaliacao", `${ANO}_colabA`)));
-    await assertFails(getDoc(doc(db, "respostasAvaliacao", `${ANO}_colabA_fixo`)));
-    await assertFails(getDoc(doc(db, "respostasAoPresidente", `${ANO}_colabA`)));
-    await assertFails(getDocs(query(collection(db, "ciclosAvaliacao"), where("ano", "==", ANO))));
-    await assertFails(darOk(db, { media: 4, conceito: "bom" }));
-  });
-});
-
-describe("respostasAvaliacao: envio", () => {
-  it("o fixo e o colaborador escolhido avaliam com parecer", async () => {
+describe("respostasAvaliacao: as três avaliações", () => {
+  it("gestor (6 notas), colega (5) e a própria pessoa (5) avaliam", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
     await assertSucceeds(responder(ctx("fixoA").firestore(), "fixo", respostaDe("fixoA", "fixo")));
     await assertSucceeds(responder(ctx("colabB").firestore(), "escolhido", respostaDe("colabB", "escolhido")));
+    await assertSucceeds(responder(ctx("colabA").firestore(), "auto", respostaDe("colabA", "auto")));
   });
 
-  it("o Presidente avalia como fixo de quem está com ele na tabela", async () => {
+  it("o gestor avalia antes de o colega ser escolhido", async () => {
     await cenarioAvaliacao();
-    await semearCiclo("colabP", "pres1", "colabB");
-    await assertSucceeds(responder(ctx("pres1").firestore(), "fixo", respostaDe("pres1", "fixo", "colabP"), "colabP"));
+    await semearCiclo("colabA", "fixoA", null);
+    await assertSucceeds(responder(ctx("fixoA").firestore(), "fixo", respostaDe("fixoA", "fixo")));
   });
 
-  it("parecer obrigatório para os dois papéis (mínimo de 20 caracteres)", async () => {
+  it("o Presidente avalia o líder no formulário de Liderança, não no de Liderado", async () => {
+    await cenarioAvaliacao();
+    await semearCiclo("liderL", "pres1", "colabB", { modeloGestor: "lideranca" });
+    const db = ctx("pres1").firestore();
+    await assertFails(responder(db, "fixo", respostaDe("pres1", "fixo", "liderL", { modelo: "liderado" }), "liderL"));
+    await assertSucceeds(responder(db, "fixo", respostaDe("pres1", "fixo", "liderL"), "liderL"));
+  });
+
+  it("texto obrigatório nos três papéis (mínimo de 20 caracteres)", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
     for (const comentario of ["", "curto demais"]) {
       await assertFails(responder(ctx("colabB").firestore(), "escolhido", respostaDe("colabB", "escolhido", "colabA", { comentario })));
       await assertFails(responder(ctx("fixoA").firestore(), "fixo", respostaDe("fixoA", "fixo", "colabA", { comentario })));
+      await assertFails(responder(ctx("colabA").firestore(), "auto", respostaDe("colabA", "auto", "colabA", { comentario })));
     }
   });
 
-  it("ninguém avalia no papel do outro; Presidente e RH não avaliam quem não é deles", async () => {
+  it("ninguém avalia no papel do outro; terceiros, Presidente e RH não avaliam quem não é deles", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
     await assertFails(responder(ctx("colabB").firestore(), "fixo", respostaDe("colabB", "fixo")));
     await assertFails(responder(ctx("fixoA").firestore(), "escolhido", respostaDe("fixoA", "escolhido")));
+    await assertFails(responder(ctx("fixoA").firestore(), "auto", respostaDe("fixoA", "auto")));
+    await assertFails(responder(ctx("colabA").firestore(), "fixo", respostaDe("colabA", "fixo")));
     await assertFails(responder(ctx("colabC").firestore(), "escolhido", respostaDe("colabC", "escolhido")));
     await assertFails(responder(ctx("pres1").firestore(), "fixo", respostaDe("pres1", "fixo")));
     await assertFails(responder(ctx("rh1").firestore(), "fixo", respostaDe("rh1", "fixo")));
   });
 
-  it("papéis antigos (presidente/rh/par) não existem mais", async () => {
+  it("formulário errado para o papel falha", async () => {
+    await cenarioAvaliacao();
+    await semearCiclo("colabA", "fixoA", "colabB");
+    await assertFails(responder(ctx("colabB").firestore(), "escolhido", respostaDe("colabB", "escolhido", "colabA", { modelo: "auto" })));
+    await assertFails(responder(ctx("colabA").firestore(), "auto", respostaDe("colabA", "auto", "colabA", { modelo: "colega" })));
+  });
+
+  it("papéis antigos (presidente/rh/par) não existem", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
     const db = ctx("colabB").firestore();
     const lote = writeBatch(db);
-    lote.set(doc(db, "respostasAvaliacao", `${ANO}_colabA_par`), respostaDe("colabB", "par"));
+    lote.set(doc(db, "respostasAvaliacao", `${ANO}_colabA_par`), respostaDe("colabB", "par", "colabA", { modelo: "colega" }));
     await assertFails(lote.commit());
   });
 
-  it("notas: exatamente 5 inteiros de 0 a 5", async () => {
+  it("notas: gestor exatamente 6 e colega exatamente 5, inteiros de 0 a 5", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
-    const db = ctx("colabB").firestore();
-    for (const notas of [[4, 4, 4, 4, 6], [4, 4, 4, 4, 10], [4, 4, 4, 4, -1], [4, 4, 4, 4, 3.5], [4, 4, 4, 4], [4, 4, 4, 4, "4"]]) {
-      await assertFails(responder(db, "escolhido", respostaDe("colabB", "escolhido", "colabA", { notas })));
+    for (const notas of [[4, 4, 4, 4, 6], [4, 4, 4, 4, -1], [4, 4, 4, 4, 3.5], [4, 4, 4, 4], [4, 4, 4, 4, "4"], [4, 4, 4, 4, 4, 4]]) {
+      await assertFails(responder(ctx("colabB").firestore(), "escolhido", respostaDe("colabB", "escolhido", "colabA", { notas })));
     }
+    for (const notas of [[4, 4, 4, 4, 4], [4, 4, 4, 4, 4, 9], [4, 4, 4, 4, 4, 4, 4]]) {
+      await assertFails(responder(ctx("fixoA").firestore(), "fixo", respostaDe("fixoA", "fixo", "colabA", { notas })));
+    }
+  });
+
+  it("perguntas: exatamente 6", async () => {
+    await cenarioAvaliacao();
+    await semearCiclo("colabA", "fixoA", "colabB");
+    await assertFails(responder(ctx("colabA").firestore(), "auto", respostaDe("colabA", "auto", "colabA", { perguntas: MODELOS.auto.slice(0, 5) })));
   });
 
   it("avaliação e marcação no ciclo só passam juntas", async () => {
@@ -1264,17 +1283,18 @@ describe("respostasAvaliacao: envio", () => {
     const db = ctx("colabB").firestore();
     await assertFails(setDoc(doc(db, "respostasAvaliacao", `${ANO}_colabA_escolhido`), respostaDe("colabB", "escolhido")));
     await assertFails(updateDoc(doc(db, "ciclosAvaliacao", `${ANO}_colabA`), { "concluidas.escolhido": true, atualizadoEm: serverTimestamp() }));
-    // Marcar a etapa do outro avaliador junto com a própria avaliação também falha.
     const lote = writeBatch(db);
     lote.set(doc(db, "respostasAvaliacao", `${ANO}_colabA_escolhido`), respostaDe("colabB", "escolhido"));
-    lote.update(doc(db, "ciclosAvaliacao", `${ANO}_colabA`), { "concluidas.escolhido": true, "concluidas.fixo": true, atualizadoEm: serverTimestamp() });
+    lote.update(doc(db, "ciclosAvaliacao", `${ANO}_colabA`), { "concluidas.escolhido": true, "concluidas.auto": true, atualizadoEm: serverTimestamp() });
     await assertFails(lote.commit());
   });
 
-  it("com o ciclo fechado não há novas avaliações", async () => {
+  it("com o ciclo desativado ou depois do prazo não há novas avaliações", async () => {
     await cenarioAvaliacao({ ativo: false });
     await semearCiclo("colabA", "fixoA", "colabB");
     await assertFails(responder(ctx("colabB").firestore(), "escolhido", respostaDe("colabB", "escolhido")));
+    await cenarioAvaliacao({ prazoFim: NO_PASSADO() });
+    await assertFails(responder(ctx("colabA").firestore(), "auto", respostaDe("colabA", "auto")));
   });
 
   it("avaliação enviada é imutável", async () => {
@@ -1283,46 +1303,47 @@ describe("respostasAvaliacao: envio", () => {
     const ref = (uid) => doc(ctx(uid).firestore(), "respostasAvaliacao", `${ANO}_colabA_escolhido`);
     await assertFails(updateDoc(ref("colabB"), { notas: [5, 5, 5, 5, 5] }));
     await assertFails(deleteDoc(ref("colabB")));
-    await assertFails(deleteDoc(ref("pres1")));
+    await assertFails(updateDoc(ref("pres1"), { notas: [5, 5, 5, 5, 5] }));
+    // O Presidente pode apagar só durante a fase de testes (cancelamentoDeTeste); ver o teste TEMPORÁRIO.
   });
 });
 
-describe("respostasAvaliacao e ciclosAvaliacao: leitura", () => {
-  it("o avaliado só lê as avaliações depois das duas", async () => {
+describe("respostasAvaliacao e ciclosAvaliacao: leitura e sigilo", () => {
+  it("o avaliado lê as três só depois de concluídas", async () => {
     await cenarioAvaliacao();
-    await semearCiclo("colabA", "fixoA", "colabB", { concluidas: { fixo: true, escolhido: false } });
-    await semearResposta("fixo", "fixoA", [4, 4, 4, 4, 4]);
+    await semearCiclo("colabA", "fixoA", "colabB", { concluidas: { fixo: true, escolhido: true, auto: false } });
+    await semearResposta("fixo", "fixoA", [4, 4, 4, 4, 4, 4]);
     const db = ctx("colabA").firestore();
     await assertFails(getDoc(doc(db, "respostasAvaliacao", `${ANO}_colabA_fixo`)));
     await semearCicloConcluido();
-    await assertSucceeds(getDoc(doc(db, "respostasAvaliacao", `${ANO}_colabA_fixo`)));
-    await assertSucceeds(getDoc(doc(db, "respostasAvaliacao", `${ANO}_colabA_escolhido`)));
+    for (const p of ["fixo", "escolhido", "auto"]) await assertSucceeds(getDoc(doc(db, "respostasAvaliacao", `${ANO}_colabA_${p}`)));
   });
 
-  it("só o Presidente lê as duas; cada avaliador lê a própria; RH e terceiros não leem", async () => {
+  it("Presidente lê as três; cada avaliador lê só a própria; o gestor não lê a autoavaliação", async () => {
     await cenarioAvaliacao();
     await semearCicloConcluido();
     const ler = (uid, papel) => getDoc(doc(ctx(uid).firestore(), "respostasAvaliacao", `${ANO}_colabA_${papel}`));
-    for (const p of ["fixo", "escolhido"]) await assertSucceeds(ler("pres1", p));
+    for (const p of ["fixo", "escolhido", "auto"]) await assertSucceeds(ler("pres1", p));
     await assertSucceeds(ler("fixoA", "fixo"));
     await assertFails(ler("fixoA", "escolhido"));
+    await assertFails(ler("fixoA", "auto"));
     await assertSucceeds(ler("colabB", "escolhido"));
     await assertFails(ler("colabB", "fixo"));
+    await assertFails(ler("colabB", "auto"));
     await assertFails(ler("rh1", "fixo"));
     await assertFails(ler("colabC", "escolhido"));
   });
 
-  it("ciclo: dono, fixo, escolhido e Presidente leem; RH e terceiro não", async () => {
+  it("ciclo: dono, gestor, colega e Presidente leem; RH e terceiro não", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
     const id = `${ANO}_colabA`;
     for (const uid of ["colabA", "fixoA", "colabB", "pres1"]) await assertSucceeds(getDoc(doc(ctx(uid).firestore(), "ciclosAvaliacao", id)));
     for (const uid of ["rh1", "colabC"]) await assertFails(getDoc(doc(ctx(uid).firestore(), "ciclosAvaliacao", id)));
-    // O próprio ciclo, antes de existir, pode ser "lido" (o listener da página não falha).
     await assertSucceeds(getDoc(doc(ctx("colabC").firestore(), "ciclosAvaliacao", `${ANO}_colabC`)));
   });
 
-  it("consultas da página: Presidente vê o ano; avaliadores veem onde são fixo ou escolhido", async () => {
+  it("consultas da página: Presidente vê o ano; gestor e colega veem os seus", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
     const ciclos = (uid) => collection(ctx(uid).firestore(), "ciclosAvaliacao");
@@ -1332,81 +1353,153 @@ describe("respostasAvaliacao e ciclosAvaliacao: leitura", () => {
     await assertSucceeds(getDocs(query(ciclos("fixoA"), where("ano", "==", ANO), where("avaliadorFixoUid", "==", "fixoA"))));
     await assertSucceeds(getDocs(query(ciclos("colabB"), where("ano", "==", ANO), where("avaliadorEscolhidoUid", "==", "colabB"))));
   });
+
+  it("o Admin não lê ciclos nem avaliações de outras pessoas e não fecha notas", async () => {
+    await cenarioAvaliacao();
+    await seedUsuario("admin1", "admin");
+    await semearCicloConcluido();
+    const db = ctx("admin1").firestore();
+    await assertFails(getDoc(doc(db, "ciclosAvaliacao", `${ANO}_colabA`)));
+    await assertFails(getDoc(doc(db, "respostasAvaliacao", `${ANO}_colabA_fixo`)));
+    await assertFails(getDocs(query(collection(db, "ciclosAvaliacao"), where("ano", "==", ANO))));
+    await assertFails(fecharNota(db, { media: 4.4, conceito: "bom", operador: "admin1" }));
+  });
 });
 
-describe("respostasAoPresidente e ok do Presidente", () => {
-  it("o avaliado responde só depois das duas avaliações, uma vez", async () => {
+describe("fechamento da nota (70/20/10)", () => {
+  it("a própria pessoa fecha com a nota e o conceito certos (4,4 → bom)", async () => {
     await cenarioAvaliacao();
-    await semearCiclo("colabA", "fixoA", "colabB", { concluidas: { fixo: true, escolhido: false } });
-    await assertFails(enviarAoPresidente(ctx("colabA").firestore()));
     await semearCicloConcluido();
-    await assertFails(enviarAoPresidente(ctx("colabA").firestore(), ""));
-    await assertSucceeds(enviarAoPresidente(ctx("colabA").firestore()));
-    await assertFails(enviarAoPresidente(ctx("colabA").firestore(), "Mudei de ideia."));
+    await assertSucceeds(fecharNota(ctx("colabA").firestore(), { media: 4.4, conceito: "bom" }));
   });
 
-  it("só o avaliado envia; resposta e marcação no ciclo só passam juntas", async () => {
+  it("o Presidente também fecha; gestor, colega, RH e terceiros não", async () => {
     await cenarioAvaliacao();
     await semearCicloConcluido();
-    await assertFails(enviarAoPresidente(ctx("colabB").firestore()));
+    for (const uid of ["fixoA", "colabB", "rh1", "colabC"]) {
+      await assertFails(fecharNota(ctx(uid).firestore(), { media: 4.4, conceito: "bom", operador: uid }));
+    }
+    await assertSucceeds(fecharNota(ctx("pres1").firestore(), { media: 4.4, conceito: "bom", operador: "pres1" }));
+  });
+
+  it("nota ou conceito adulterados falham, inclusive no lançamento", async () => {
+    await cenarioAvaliacao();
+    await semearCicloConcluido();
     const db = ctx("colabA").firestore();
-    await assertFails(setDoc(doc(db, "respostasAoPresidente", `${ANO}_colabA`), { uid: "colabA", ano: ANO, texto: "Oi.", criadoEm: serverTimestamp() }));
-    await assertFails(updateDoc(doc(db, "ciclosAvaliacao", `${ANO}_colabA`), { respostaEnviadaEm: serverTimestamp(), atualizadoEm: serverTimestamp() }));
+    await assertFails(fecharNota(db, { media: 4.4, conceito: "excelente" }));
+    await assertFails(fecharNota(db, { media: 4.5, conceito: "excelente" }));
+    await assertFails(fecharNota(db, { media: 4.4, conceito: "bom", conceitoLancado: "excelente" }));
+    await assertFails(fecharNota(db, { media: 4.4, conceito: "bom", operador: "pres1" }));
   });
 
-  it("a resposta vai só para o Presidente: avaliadores, RH e terceiros não leem", async () => {
+  it("sem as três avaliações não fecha; fechada, não fecha de novo", async () => {
     await cenarioAvaliacao();
-    await semearCicloConcluido({ respostaEnviadaEm: Timestamp.now() });
-    await semearRespostaAoPresidente();
-    const ler = (uid) => getDoc(doc(ctx(uid).firestore(), "respostasAoPresidente", `${ANO}_colabA`));
-    await assertSucceeds(ler("colabA"));
-    await assertSucceeds(ler("pres1"));
-    for (const uid of ["fixoA", "colabB", "rh1", "colabC"]) await assertFails(ler(uid));
+    await semearCicloConcluido({ concluidas: { fixo: true, escolhido: true, auto: false } });
+    await assertFails(fecharNota(ctx("colabA").firestore(), { media: 4.4, conceito: "bom" }));
+    await semearCicloConcluido();
+    await assertSucceeds(fecharNota(ctx("colabA").firestore(), { media: 4.4, conceito: "bom" }));
+    await assertFails(updateDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`),
+      { notaFechadaEm: serverTimestamp(), media: 5, conceito: "excelente", atualizadoEm: serverTimestamp() }));
   });
 
-  it("resposta ao Presidente é imutável", async () => {
+  it("o fechamento vale depois do prazo (as avaliações já estavam enviadas)", async () => {
+    await cenarioAvaliacao({ prazoFim: NO_PASSADO() });
+    await semearCicloConcluido();
+    await assertSucceeds(fecharNota(ctx("colabA").firestore(), { media: 4.4, conceito: "bom" }));
+  });
+
+  it("ciclo e lançamento só passam juntos", async () => {
     await cenarioAvaliacao();
-    await semearCicloConcluido({ respostaEnviadaEm: Timestamp.now() });
-    await semearRespostaAoPresidente();
-    const ref = doc(ctx("colabA").firestore(), "respostasAoPresidente", `${ANO}_colabA`);
+    await semearCicloConcluido();
+    const db = ctx("colabA").firestore();
+    await assertFails(updateDoc(doc(db, "ciclosAvaliacao", `${ANO}_colabA`),
+      { notaFechadaEm: serverTimestamp(), media: 4.4, conceito: "bom", atualizadoEm: serverTimestamp() }));
+    await assertFails(setDoc(doc(db, "avaliacoes", `desempenho_${ANO}_colabA`), {
+      uid: "colabA", data: `${ANO}-12-14`, ano: ANO, conceito: "excelente", justificativa: "x",
+      validadoRH: true, avaliadoPor: "colabA", criadoEm: serverTimestamp()
+    }));
+  });
+
+  it("proteção do peso: colega e auto em 5 com gestor somando 26 → 4,5 Excelente; 25 → 4,4 Bom", async () => {
+    await cenarioAvaliacao();
+    await semearCicloConcluido({}, { fixo: [5, 5, 4, 4, 4, 4], escolhido: [5, 5, 5, 5, 5], auto: [5, 5, 5, 5, 5] });
+    await assertFails(fecharNota(ctx("colabA").firestore(), { media: 4.4, conceito: "bom" }));
+    await assertSucceeds(fecharNota(ctx("colabA").firestore(), { media: 4.5, conceito: "excelente" }));
+    await semRegras((db) => deleteDoc(doc(db, "avaliacoes", `desempenho_${ANO}_colabA`)));
+    await cenarioAvaliacao();
+    await semearCicloConcluido({}, { fixo: [5, 4, 4, 4, 4, 4], escolhido: [5, 5, 5, 5, 5], auto: [5, 5, 5, 5, 5] });
+    await assertFails(fecharNota(ctx("colabA").firestore(), { media: 4.5, conceito: "excelente" }));
+    await assertSucceeds(fecharNota(ctx("colabA").firestore(), { media: 4.4, conceito: "bom" }));
+  });
+
+  it("arredondamento do meio para cima, igual ao cliente: total 105 → 0,4", async () => {
+    // Gestor soma 3, colega 0, auto 0: 35·3 = 105; 105/30 = 3,5 → 4 → 0,4.
+    await cenarioAvaliacao();
+    await semearCicloConcluido({}, { fixo: [3, 0, 0, 0, 0, 0], escolhido: [0, 0, 0, 0, 0], auto: [0, 0, 0, 0, 0] });
+    await assertFails(fecharNota(ctx("colabA").firestore(), { media: 0.3, conceito: "insatisfatorio" }));
+    await assertSucceeds(fecharNota(ctx("colabA").firestore(), { media: 0.4, conceito: "insatisfatorio" }));
+  });
+});
+
+describe("resultado lido e devolutiva", () => {
+  it("a pessoa marca o resultado como lido, só depois da nota e uma vez", async () => {
+    await cenarioAvaliacao();
+    await semearCicloConcluido();
+    const ref = doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`);
+    await assertFails(updateDoc(ref, { resultadoLidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() }));
+    await semearCicloConcluido({ notaFechadaEm: Timestamp.now(), media: 4.4, conceito: "bom" });
+    await assertFails(updateDoc(doc(ctx("fixoA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), { resultadoLidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref, { resultadoLidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { resultadoLidoEm: serverTimestamp(), atualizadoEm: serverTimestamp() }));
+  });
+
+  it("devolutiva ao gestor: só depois da nota, uma vez, endereçada ao gestor do ciclo", async () => {
+    await cenarioAvaliacao();
+    await semearCicloConcluido();
+    await assertFails(enviarDevolutiva(ctx("colabA").firestore()));
+    await semearCicloConcluido({ notaFechadaEm: Timestamp.now(), media: 4.4, conceito: "bom" });
+    await assertFails(enviarDevolutiva(ctx("colabA").firestore(), { gestorUid: "pres1" }));
+    await assertFails(enviarDevolutiva(ctx("colabA").firestore(), { texto: "" }));
+    await assertSucceeds(enviarDevolutiva(ctx("colabA").firestore()));
+    await assertFails(enviarDevolutiva(ctx("colabA").firestore(), { texto: "Mudei de ideia." }));
+  });
+
+  it("só a própria pessoa envia; devolutiva e marcação no ciclo só passam juntas", async () => {
+    await cenarioAvaliacao();
+    await semearCicloConcluido({ notaFechadaEm: Timestamp.now(), media: 4.4, conceito: "bom" });
+    await assertFails(enviarDevolutiva(ctx("fixoA").firestore()));
+    const db = ctx("colabA").firestore();
+    await assertFails(setDoc(doc(db, "devolutivas", `${ANO}_colabA`), { uid: "colabA", ano: ANO, gestorUid: "fixoA", texto: "Oi.", criadoEm: serverTimestamp() }));
+    await assertFails(updateDoc(doc(db, "ciclosAvaliacao", `${ANO}_colabA`), { devolutivaEm: serverTimestamp(), atualizadoEm: serverTimestamp() }));
+  });
+
+  it("leem: autor, gestor e Presidente; colega, RH e terceiros não; imutável", async () => {
+    await cenarioAvaliacao();
+    await semearCicloConcluido({ notaFechadaEm: Timestamp.now(), media: 4.4, conceito: "bom", devolutivaEm: Timestamp.now() });
+    await semRegras((db) => setDoc(doc(db, "devolutivas", `${ANO}_colabA`), { uid: "colabA", ano: ANO, gestorUid: "fixoA", texto: "Obrigada.", criadoEm: Timestamp.now() }));
+    const ler = (uid) => getDoc(doc(ctx(uid).firestore(), "devolutivas", `${ANO}_colabA`));
+    for (const uid of ["colabA", "fixoA", "pres1"]) await assertSucceeds(ler(uid));
+    for (const uid of ["colabB", "rh1", "colabC"]) await assertFails(ler(uid));
+    const ref = doc(ctx("colabA").firestore(), "devolutivas", `${ANO}_colabA`);
     await assertFails(updateDoc(ref, { texto: "Outro texto." }));
     await assertFails(deleteDoc(ref));
   });
 
-  it("ok do Presidente com a média e o conceito certos (4,0 → bom)", async () => {
+  it("a antiga resposta ao Presidente não é mais aceita", async () => {
     await cenarioAvaliacao();
-    await semearCicloConcluido({ respostaEnviadaEm: Timestamp.now() });
-    await assertSucceeds(darOk(ctx("pres1").firestore(), { media: 4, conceito: "bom" }));
+    await semearCicloConcluido({ notaFechadaEm: Timestamp.now(), media: 4.4, conceito: "bom" });
+    await assertFails(setDoc(doc(ctx("colabA").firestore(), "respostasAoPresidente", `${ANO}_colabA`), { uid: "colabA", ano: ANO, texto: "Oi.", criadoEm: serverTimestamp() }));
   });
 
-  it("ok com conceito ou média adulterados falha", async () => {
+  it("TEMPORÁRIO: só o Presidente cancela (apaga) a avaliação de alguém", async () => {
     await cenarioAvaliacao();
-    await semearCicloConcluido({ respostaEnviadaEm: Timestamp.now() });
-    const db = ctx("pres1").firestore();
-    await assertFails(darOk(db, { media: 4, conceito: "excelente" }));
-    await assertFails(darOk(db, { media: 4.8, conceito: "excelente" }));
-  });
-
-  it("sem a resposta do avaliado não há ok; só o Presidente dá o ok, e uma vez", async () => {
-    await cenarioAvaliacao();
-    await semearCicloConcluido();
-    await assertFails(darOk(ctx("pres1").firestore(), { media: 4, conceito: "bom" }));
-    await semearCicloConcluido({ respostaEnviadaEm: Timestamp.now() });
-    await assertFails(darOk(ctx("fixoA").firestore(), { media: 4, conceito: "bom" }));
-    await assertFails(darOk(ctx("rh1").firestore(), { media: 4, conceito: "bom" }));
-    await assertSucceeds(darOk(ctx("pres1").firestore(), { media: 4, conceito: "bom" }));
-    await assertFails(updateDoc(doc(ctx("pres1").firestore(), "ciclosAvaliacao", `${ANO}_colabA`),
-      { okPresidenteEm: serverTimestamp(), media: 5, conceito: "excelente", atualizadoEm: serverTimestamp() }));
-  });
-
-  it("média perto da faixa: 44/10 = 4,4 → bom (não excelente)", async () => {
-    await cenarioAvaliacao();
-    await semearCiclo("colabA", "fixoA", "colabB", { concluidas: { fixo: true, escolhido: true }, respostaEnviadaEm: Timestamp.now() });
-    await semearResposta("fixo", "fixoA", [5, 5, 5, 5, 4]);
-    await semearResposta("escolhido", "colabB", [4, 4, 4, 4, 4]);
-    await assertFails(darOk(ctx("pres1").firestore(), { media: 4.5, conceito: "excelente" }));
-    await assertFails(darOk(ctx("pres1").firestore(), { media: 4.4, conceito: "excelente" }));
-    await assertSucceeds(darOk(ctx("pres1").firestore(), { media: 4.4, conceito: "bom" }));
+    await semearCicloConcluido({ notaFechadaEm: Timestamp.now(), media: 4.4, conceito: "bom", devolutivaEm: Timestamp.now() });
+    await semRegras((db) => setDoc(doc(db, "devolutivas", `${ANO}_colabA`), { uid: "colabA", ano: ANO, gestorUid: "fixoA", texto: "Obrigada.", criadoEm: Timestamp.now() }));
+    const caminhos = [["respostasAvaliacao", `${ANO}_colabA_fixo`], ["devolutivas", `${ANO}_colabA`], ["ciclosAvaliacao", `${ANO}_colabA`]];
+    for (const uid of ["colabA", "fixoA", "rh1"]) {
+      for (const [col, id] of caminhos) await assertFails(deleteDoc(doc(ctx(uid).firestore(), col, id)));
+    }
+    for (const [col, id] of caminhos) await assertSucceeds(deleteDoc(doc(ctx("pres1").firestore(), col, id)));
   });
 });
 

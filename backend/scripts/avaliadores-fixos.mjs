@@ -31,10 +31,10 @@ const db = admin.firestore();
 
 const snap = await db.collection("usuarios").get();
 const usuarios = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
-const { pares, linhas, erros, semCadastro } = resolverTabela(TABELA_AVALIADORES_FIXOS, usuarios);
+const { pares, modelos, linhas, erros, semCadastro } = resolverTabela(TABELA_AVALIADORES_FIXOS, usuarios);
 
-console.log("Avaliado → avaliador fixo");
-for (const l of linhas) console.log(`  ${l.avaliado} → ${l.avaliador}${l.papelAvaliador === "presidente" ? " (Presidente)" : ""}`);
+console.log("Avaliado → gestor (formulário)");
+for (const l of linhas) console.log(`  ${l.avaliado} → ${l.avaliador}${l.papelAvaliador === "presidente" ? " (Presidente)" : ""} [${l.modelo === "lideranca" ? "Liderança" : "Liderado"}]`);
 console.log(`${linhas.length} de ${TABELA_AVALIADORES_FIXOS.length} linhas resolvidas.`);
 
 if (semCadastro.length) {
@@ -51,6 +51,7 @@ if (erros.length) {
 if (modo === "--aplicar") {
   await db.doc("configuracoes/avaliadoresFixos").set({
     pares,
+    modelos,
     atualizadoEm: admin.firestore.FieldValue.serverTimestamp(),
     atualizadoPor: "script:avaliadores-fixos"
   });
