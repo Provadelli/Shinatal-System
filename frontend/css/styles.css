@@ -4079,3 +4079,14 @@ html.movimento-pausado .nota-revelada, html.movimento-pausado .escala-opcao inpu
 .cartao-cota .cota-avaliacao { color: rgba(255, 255, 255, 0.86); }
 .cartao-cota .cota-avaliacao[data-efeito="bonus"] { color: #F1E3B8; }
 .cartao-cota .cota-avaliacao[data-efeito="desconto"] { color: #F6C9CF; }
+/* TEMPORÁRIO (fase de testes): remover avaliação, no painel do Presidente e na lista do Admin. */
+.btn-remover { color: var(--shinatal-red); }
+@media (hover: hover) { .btn-remover:hover:not(:disabled) { background: #F7E6E8; border-color: rgba(110, 36, 48, 0.25); } }
+.lista-remover { display: grid; gap: 0.5rem; }
+.remover-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.75rem; border: 1px solid var(--shinatal-borda); border-radius: var(--raio-painel); background: var(--shinatal-surface); }
+@media (max-width: 479px) {
+  .remover-item { flex-wrap: wrap; }
+  .remover-item .btn-remover { flex: 1 1 100%; justify-content: center; min-height: 2.75rem; }
+}
+/* Selo do ciclo: em tela estreita quebra linha em vez de passar da borda. */
+#selo-ciclo { white-space: normal; max-width: 100%; text-align: left; line-height: 1.35; }

@@ -1304,7 +1304,7 @@ describe("respostasAvaliacao: as três avaliações", () => {
     await assertFails(updateDoc(ref("colabB"), { notas: [5, 5, 5, 5, 5] }));
     await assertFails(deleteDoc(ref("colabB")));
     await assertFails(updateDoc(ref("pres1"), { notas: [5, 5, 5, 5, 5] }));
-    // O Presidente pode apagar só durante a fase de testes (cancelamentoDeTeste); ver o teste TEMPORÁRIO.
+    // Presidente e Admin podem apagar só durante a fase de testes (cancelamentoDeTeste); ver o teste TEMPORÁRIO.
   });
 });
 
@@ -1491,16 +1491,33 @@ describe("resultado lido e devolutiva", () => {
     await assertFails(setDoc(doc(ctx("colabA").firestore(), "respostasAoPresidente", `${ANO}_colabA`), { uid: "colabA", ano: ANO, texto: "Oi.", criadoEm: serverTimestamp() }));
   });
 
-  it("TEMPORÁRIO: só o Presidente cancela (apaga) a avaliação de alguém", async () => {
+  it("TEMPORÁRIO: Presidente e Admin removem a avaliação de alguém; os demais não", async () => {
     await cenarioAvaliacao();
-    await semearCicloConcluido({ notaFechadaEm: Timestamp.now(), media: 4.4, conceito: "bom", devolutivaEm: Timestamp.now() });
-    await semRegras((db) => setDoc(doc(db, "devolutivas", `${ANO}_colabA`), { uid: "colabA", ano: ANO, gestorUid: "fixoA", texto: "Obrigada.", criadoEm: Timestamp.now() }));
-    const caminhos = [["respostasAvaliacao", `${ANO}_colabA_fixo`], ["devolutivas", `${ANO}_colabA`], ["ciclosAvaliacao", `${ANO}_colabA`]];
+    await seedUsuario("admin1", "admin");
+    const nota = ["avaliacoes", `desempenho_${ANO}_colabA`];
+    const outros = [["respostasAvaliacao", `${ANO}_colabA_fixo`], ["devolutivas", `${ANO}_colabA`], ["ciclosAvaliacao", `${ANO}_colabA`]];
+    const semear = async () => {
+      await semearCicloConcluido({ notaFechadaEm: Timestamp.now(), media: 4.4, conceito: "bom", devolutivaEm: Timestamp.now() });
+      await semRegras(async (db) => {
+        await setDoc(doc(db, "devolutivas", `${ANO}_colabA`), { uid: "colabA", ano: ANO, gestorUid: "fixoA", texto: "Obrigada.", criadoEm: Timestamp.now() });
+        await setDoc(doc(db, ...nota), { uid: "colabA", ano: ANO, conceito: "bom", validadoRH: true, avaliadoPor: "colabA", criadoEm: Timestamp.now() });
+      });
+    };
+    await semear();
     for (const uid of ["colabA", "fixoA", "rh1"]) {
-      for (const [col, id] of caminhos) await assertFails(deleteDoc(doc(ctx(uid).firestore(), col, id)));
+      for (const [col, id] of outros) await assertFails(deleteDoc(doc(ctx(uid).firestore(), col, id)));
     }
-    for (const [col, id] of caminhos) await assertSucceeds(deleteDoc(doc(ctx("pres1").firestore(), col, id)));
+    await assertFails(deleteDoc(doc(ctx("colabA").firestore(), ...nota)));
+    for (const uid of ["pres1", "admin1"]) {
+      await semear();
+      for (const [col, id] of [nota, ...outros]) await assertSucceeds(deleteDoc(doc(ctx(uid).firestore(), col, id)));
+    }
+    // Sem nota fechada (nada em avaliacoes): o resto apaga do mesmo jeito.
+    await semearCicloConcluido();
+    for (const [col, id] of outros) await assertSucceeds(deleteDoc(doc(ctx("admin1").firestore(), col, id)));
   });
+
+
 });
 
 // ---------------------------------------------------------------------------

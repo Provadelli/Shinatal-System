@@ -554,7 +554,8 @@ service cloud.firestore {
       allow create: if (operadorValido() && ehPresidente() && avaliacaoValida() && alvoInalterado())
         || (operadorValido() && fechamentoDeDesempenho(id));
       allow update: if operadorValido() && ehPresidente() && avaliacaoValida() && alvoInalterado();
-      allow delete: if operadorValido() && podeAvaliar() && lancamentoDeTerceiro();
+      allow delete: if (operadorValido() && podeAvaliar() && lancamentoDeTerceiro())
+        || (cancelamentoDeTeste() && id.matches('^desempenho_[0-9]{4}_.+$'));
     }
 
     // -------------------------------------------------------------
@@ -981,10 +982,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // TEMPORÁRIO (fase de testes, 12/2026): o Presidente cancela a avaliação de uma pessoa,
-    // apagando ciclo, respostas e devolutiva, para refazer do zero. Tirar antes da versão final.
+    // TEMPORÁRIO (fase de testes, 12/2026): Presidente ou Admin removem a avaliação de uma pessoa,
+    // apagando ciclo, respostas, devolutiva e o lançamento da nota, para refazer do zero.
+    // Tirar antes da versão final.
     function cancelamentoDeTeste() {
-      return operadorValido() && ehPresidente();
+      return operadorValido() && ehAdminOuPresidente();
     }
 
     match /ciclosAvaliacao/{cicloId} {

@@ -41,7 +41,7 @@ const el = (id) => document.getElementById(id);
 const icones = {
   avaliar: "rate_review", auto: "edit_note", escolher: "groups", fechar: "lock", abrir: "lock_open",
   feito: "check_circle", pendente: "schedule", espera: "hourglass_empty", ninguem: "group_off", erro: "error",
-  editar: "edit", salvar: "check", cancelar: "close", carta: "mark_email_read", relogio: "schedule", selo: "verified"
+  editar: "edit", salvar: "check", cancelar: "close", remover: "delete", carta: "mark_email_read", relogio: "schedule", selo: "verified"
 };
 
 const estado = {
@@ -904,7 +904,7 @@ function renderGestao() {
         <div class="flex justify-end gap-2">
           ${presidentePendente ? `<button type="button" class="btn-pilula btn-pilula--solido btn-pilula--compacto" data-avaliar="${escaparHTML(uid)}">Avaliar</button>` : ""}
           ${ciclo && quantasConcluidas(ciclo) ? `<button type="button" class="btn-pilula btn-pilula--vidro btn-pilula--compacto" data-respostas="${escaparHTML(uid)}">Ver respostas</button>` : ""}
-          ${ciclo ? `<button type="button" class="btn-icone perigo" data-cancelar-avaliacao="${escaparHTML(uid)}" aria-label="Cancelar a avaliação de ${escaparHTML(nomeDe(uid, { completo: false }))}" title="Cancelar avaliação (fase de testes)"><span class="material-symbols-outlined" aria-hidden="true">${icones.cancelar}</span></button>` : ""}
+          ${ciclo ? botaoRemover(uid) : ""}
         </div>
       </td>
     </tr>`;
@@ -929,21 +929,41 @@ el("corpo-gestao").addEventListener("click", (e) => {
 });
 
 // TEMPORÁRIO (fase de testes): apaga a avaliação da pessoa para refazer do zero.
+function botaoRemover(uid) {
+  const nome = escaparHTML(nomeDe(uid, { completo: false }));
+  return `<button type="button" class="btn-pilula btn-pilula--vidro btn-pilula--compacto btn-remover" data-cancelar-avaliacao="${escaparHTML(uid)}" aria-label="Remover a avaliação de ${nome}"><span class="material-symbols-outlined" aria-hidden="true">${icones.remover}</span>Remover avaliação</button>`;
+}
+
+/** Admin não vê o painel de notas: remove por esta lista, montada só com a tabela de gestores. */
+function renderRemover() {
+  const secao = el("secao-remover");
+  if (papel !== "admin" || !estado.tabela) { secao.hidden = true; return; }
+  secao.hidden = false;
+  el("lista-remover").innerHTML = pessoasDaTabela().map((uid) => `<li class="remover-item">
+      ${avatar(uid)}<span class="registro-titulo truncate flex-1 min-w-0">${escaparHTML(nomeDe(uid))}</span>${botaoRemover(uid)}
+    </li>`).join("");
+}
+el("lista-remover").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-cancelar-avaliacao]");
+  if (b) cancelarAvaliacaoDe(b.dataset.cancelarAvaliacao, b);
+});
+
 async function cancelarAvaliacaoDe(uid, botao) {
   const nome = nomeDe(uid, { completo: false });
-  const ok = await confirmarAcao({ titulo: `Cancelar a avaliação de ${nome}`, mensagem: "Apaga a escolha do colega, as avaliações enviadas, a nota e a devolutiva deste ano. A pessoa recomeça do zero. Não dá para desfazer.", textoConfirmar: "Cancelar avaliação", perigo: true });
+  const ok = await confirmarAcao({ titulo: `Remover a avaliação de ${nome}`, mensagem: "Apaga a escolha do colega, as avaliações enviadas, a nota e a devolutiva deste ano. A pessoa recomeça do zero. Não dá para desfazer.", textoConfirmar: "Remover avaliação", perigo: true });
   if (!ok) return;
   botao.disabled = true;
   try {
     await cancelarAvaliacao(anoDoCiclo(), uid);
     estado.fechando.delete(`${anoDoCiclo()}_${uid}`);
-    mostrarToast(`Avaliação de ${nome} cancelada.`, "sucesso");
+    mostrarToast(`Avaliação de ${nome} removida.`, "sucesso");
+    botao.disabled = false;
     import("../fundo-service.js")
       .then(({ recalcularEPublicarFundo }) => recalcularEPublicarFundo({ anoExercicio: anoDoCiclo(), atualizadoPorUid: perfil.uid, soSeMudou: true }))
       .catch((erro) => console.error("[Shinatal] Falha ao republicar o fundo após o cancelamento:", erro));
   } catch (erro) {
     console.error(erro);
-    mostrarToast("Não foi possível cancelar a avaliação.", "erro");
+    mostrarToast("Não foi possível remover a avaliação.", "erro");
     botao.disabled = false;
   }
 }
@@ -1142,5 +1162,6 @@ function renderTudo() {
   renderEquipe();
   renderGestao();
   renderPerguntas();
+  renderRemover();
 }
 renderTudo();

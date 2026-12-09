@@ -303,14 +303,17 @@ function assinarPendencias(papel, uid, cb) {
 
 /**
  * TEMPORÁRIO (fase de testes, 12/2026): apaga tudo da avaliação de `uid` no ano (ciclo, as três
- * respostas, a devolutiva e o lançamento da nota), para a pessoa refazer do zero. Só o Presidente.
+ * respostas, a devolutiva e o lançamento da nota), para a pessoa refazer do zero. Presidente ou Admin.
  * Tirar junto com a regra cancelamentoDeTeste() antes da versão final.
  */
 async function cancelarAvaliacao(ano, uid) {
   const lote = writeBatch(db);
   PAPEIS.forEach((p) => lote.delete(refResposta(ano, uid, p)));
+  // Apagar algo que não existe é permitido, mas a regra de avaliacoes lê o documento: só entra se existir.
+  const refNota = doc(db, "avaliacoes", `desempenho_${ano}_${uid}`);
+  const nota = await getDoc(refNota).catch(() => null);
+  if (nota?.exists()) lote.delete(refNota);
   lote.delete(refDevolutiva(ano, uid));
-  lote.delete(doc(db, "avaliacoes", `desempenho_${ano}_${uid}`));
   lote.delete(refCiclo(ano, uid));
   await lote.commit();
 }
