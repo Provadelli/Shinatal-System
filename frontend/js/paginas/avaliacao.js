@@ -703,7 +703,7 @@ function renderPassoGuia({ animar = true } = {}) {
     html = `<div class="guia-passo" data-passo="${g.atual}">
       <label for="guia-texto" class="pergunta-avaliacao-legenda"><span class="pergunta-numero">${passo.i !== null ? "06" : "✎"}</span><span>${rotulo}</span></label>
       <textarea id="guia-texto" class="input-shinatal !pl-3 mt-3" rows="6" maxlength="${TEXTO_MAXIMO}" aria-describedby="guia-texto-ajuda">${escaparHTML(g.texto)}</textarea>
-      <p id="guia-texto-ajuda" class="registro-detalhe flex justify-between gap-3"><span>${escaparHTML(ajuda)} Mínimo de ${TEXTO_MINIMO} caracteres.</span><span id="guia-texto-contador" class="tabular-nums"></span></p>
+      <p id="guia-texto-ajuda" class="registro-detalhe flex justify-between gap-3"><span>${escaparHTML(ajuda)}</span></p>
     </div>`;
   } else {
     html = `<div class="guia-passo guia-resumo" data-passo="${g.atual}">
@@ -753,9 +753,7 @@ function ligarPasso() {
     marcado?.focus({ preventScroll: true });
   } else if (passo.tipo === "texto") {
     const campo = el("guia-texto");
-    const contar = () => { el("guia-texto-contador").textContent = `${campo.value.trim().length}/${TEXTO_MINIMO}`; };
-    campo.addEventListener("input", () => { g.texto = campo.value; contar(); salvarRascunho(); });
-    contar();
+    campo.addEventListener("input", () => { g.texto = campo.value; campo.removeAttribute("aria-invalid"); salvarRascunho(); });
     campo.focus({ preventScroll: true });
   } else {
     el("avaliar-perguntas").querySelectorAll("[data-ir-para]").forEach((b) => {
@@ -782,7 +780,7 @@ function passoValido() {
     return false;
   }
   if (passo.tipo === "texto" && g.texto.trim().length < TEXTO_MINIMO) {
-    mostrarToast(`Escreva pelo menos ${TEXTO_MINIMO} caracteres.`, "erro");
+    mostrarToast("Escreva a resposta para seguir.", "erro");
     el("guia-texto")?.setAttribute("aria-invalid", "true");
     el("guia-texto")?.focus();
     return false;

@@ -25,7 +25,8 @@ export const TIPOS_BONUS = ["excelencia", "avaliacao"];
 export const CONCEITOS = ["excelente", "bom", "regular", "insatisfatorio"];
 export const STATUS_BONUS = ["previsto", "confirmado", "pago", "cancelado"];
 export const CHAVES_PERCENTUAIS = ["semPunicao", ...CONCEITOS];
-export const PERCENTUAIS_PADRAO = Object.freeze({ semPunicao: 3, excelente: null, bom: null, regular: null, insatisfatorio: null });
+// Padrões do regulamento (Seção 11): Excelente +2%, Bom 0%. O Presidente pode mudar na tela do subfundo.
+export const PERCENTUAIS_PADRAO = Object.freeze({ semPunicao: 3, excelente: 2, bom: 0, regular: null, insatisfatorio: null });
 
 /** Ações manuais sobre um bônus e as que pedem justificativa. */
 export const ACOES_BONUS = ["confirmar", "pagar", "desfazer_pagamento", "cancelar", "reabrir", "corrigir"];

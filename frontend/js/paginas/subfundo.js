@@ -81,6 +81,20 @@ function renderResumo(t) {
     : "Valor que permanece no subfundo depois dos bônus.";
 }
 
+const ROTULO_CONCEITO = { excelente: "Excelente", bom: "Bom", regular: "Regular", insatisfatorio: "Insatisfatório" };
+const CLASSE_CONCEITO = { excelente: "badge-sucesso", bom: "badge-sucesso", regular: "badge-atencao", insatisfatorio: "badge-perigo" };
+/** Indica o conceito da Avaliação de desempenho e o efeito dele no bônus ou no desconto. */
+function avaliacaoHTML(r) {
+  const c = r.avaliacao?.conceito;
+  if (!c) return `<span class="registro-detalhe sf-avaliacao">Avaliação: em andamento</span>`;
+  // Bônus pelo percentual vigente do subfundo; os descontos são os do regulamento, já tirados da cota.
+  const pct = (v) => String(v ?? 0).replace(".", ",");
+  const efeito = c === "excelente" || c === "bom"
+    ? (r.punido ? "sem bônus (punição)" : `+${pct(estado.sub?.percentuais?.[c])}%`)
+    : { regular: "-5%", insatisfatorio: "-15%" }[c];
+  return `<span class="sf-avaliacao"><span class="registro-detalhe">Avaliação</span> <span class="badge ${CLASSE_CONCEITO[c]}">${ROTULO_CONCEITO[c]} ${efeito}</span></span>`;
+}
+
 const nomeDe = (uid) => estado.usuarios.find((u) => u.uid === uid)?.nome || "Colaborador removido";
 
 function renderLinhas() {
@@ -104,7 +118,7 @@ function renderLinhas() {
     const motivo = r.desligado ? "Desligamento" : r.punicoes.filter((p) => p.aplicada && p.valor > 0).map((p) => p.rotulo).join(", ");
     return `
       <tr>
-        <td class="celula-principal" data-rotulo="Colaborador"><span class="registro-titulo">${escaparHTML(nomeDe(uid))}</span></td>
+        <td class="celula-principal" data-rotulo="Colaborador"><span class="registro-titulo">${escaparHTML(nomeDe(uid))}</span>${avaliacaoHTML(r)}</td>
         <td data-rotulo="Cota base" class="sf-num">${formatarMoeda(r.cotaBase)}</td>
         <td data-rotulo="Descontos" class="sf-num">${descontos ? `${reais(descontos)}<span class="registro-detalhe block">${escaparHTML(motivo)}</span>` : reais(0)}</td>
         <td data-rotulo="Bônus a pagar" class="sf-num"><strong>${reais(aPagar)}</strong></td>

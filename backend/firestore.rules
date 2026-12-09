@@ -1088,7 +1088,7 @@ service cloud.firestore {
         && notasValidas(d.notas, notasDoPapel(d.papel))
         // Parecer do gestor, ou a resposta escrita (6ª pergunta) do colega e da autoavaliação.
         && d.comentario is string
-        && d.comentario.size() >= 20
+        && d.comentario.size() >= 1
         && d.comentario.size() <= 2000
         && d.criadoEm == request.time;
     }

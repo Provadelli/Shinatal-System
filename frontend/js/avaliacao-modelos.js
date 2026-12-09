@@ -34,8 +34,8 @@ export const TOTAL_PERGUNTAS = 6;
 /** Quantas das 6 perguntas são de nota (as primeiras); as demais são de texto. */
 export const NOTAS_POR_MODELO = { lideranca: 6, liderado: 6, auto: 5, colega: 5 };
 
-/** Texto mínimo da resposta escrita (parecer do gestor ou 6ª pergunta) e máximo de qualquer texto. */
-export const TEXTO_MINIMO = 20;
+/** A resposta escrita (parecer do gestor ou 6ª pergunta) só não pode ficar vazia; sem mínimo de caracteres. */
+export const TEXTO_MINIMO = 1;
 export const TEXTO_MAXIMO = 2000;
 export const PERGUNTA_MAXIMA = 400;
 

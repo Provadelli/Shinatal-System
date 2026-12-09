@@ -1222,10 +1222,10 @@ describe("respostasAvaliacao: as três avaliações", () => {
     await assertSucceeds(responder(db, "fixo", respostaDe("pres1", "fixo", "liderL"), "liderL"));
   });
 
-  it("texto obrigatório nos três papéis (mínimo de 20 caracteres)", async () => {
+  it("texto obrigatório nos três papéis (sem mínimo, só não pode ser vazio)", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
-    for (const comentario of ["", "curto demais"]) {
+    for (const comentario of [""]) {
       await assertFails(responder(ctx("colabB").firestore(), "escolhido", respostaDe("colabB", "escolhido", "colabA", { comentario })));
       await assertFails(responder(ctx("fixoA").firestore(), "fixo", respostaDe("fixoA", "fixo", "colabA", { comentario })));
       await assertFails(responder(ctx("colabA").firestore(), "auto", respostaDe("colabA", "auto", "colabA", { comentario })));

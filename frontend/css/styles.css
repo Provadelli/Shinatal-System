@@ -4058,3 +4058,24 @@ html.movimento-pausado .nota-revelada, html.movimento-pausado .escala-opcao inpu
   .escala-nota--grande { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   .tres-cartoes { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Subfundo: cabeçalhos alinhados com os valores, conteúdo de cada linha pelo topo e a avaliação
+   de desempenho em linha própria, embaixo do nome. */
+.sf-tabela th.sf-num { text-align: right; }
+.sf-tabela td { vertical-align: top; }
+.sf-tabela td.sf-num, .sf-tabela td.celula-principal { padding-top: 1.1rem; }
+.sf-tabela .celula-principal .registro-titulo { display: block; }
+.sf-avaliacao { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.4rem; margin-top: 0.35rem; font-size: 0.8125rem; }
+.sf-avaliacao .badge { white-space: nowrap; }
+@media (max-width: 959px) {
+  .sf-tabela td.sf-num, .sf-tabela td.celula-principal { padding-top: 0; }
+  .sf-tabela td.sf-num { text-align: left; }
+}
+/* Painel do colaborador: efeito da avaliação logo abaixo do valor da cota. */
+.cota-avaliacao { margin-top: 0.75rem; max-width: 34rem; font-size: 0.875rem; line-height: 1.45; text-align: center; color: var(--shinatal-ink-muted); text-wrap: pretty; }
+.cota-avaliacao[data-efeito="bonus"] { color: var(--natal-pinheiro); font-weight: 600; }
+.cota-avaliacao[data-efeito="desconto"] { color: var(--shinatal-red); }
+/* O cartão da cota é verde escuro: a linha da avaliação usa tons claros para manter o contraste. */
+.cartao-cota .cota-avaliacao { color: rgba(255, 255, 255, 0.86); }
+.cartao-cota .cota-avaliacao[data-efeito="bonus"] { color: #F1E3B8; }
+.cartao-cota .cota-avaliacao[data-efeito="desconto"] { color: #F6C9CF; }

@@ -115,6 +115,8 @@ function renderizarCota(resultado) {
     statusEl.innerHTML = `<span class="material-symbols-outlined text-secondary text-base" aria-hidden="true">trending_up</span><span class="font-body text-label-sm text-secondary font-semibold">Projeção atual</span>`;
   }
 
+  renderizarAvaliacaoNaCota(resultado);
+
   aplicarBadge("qtd-faltas", "badge-faltas", resultado.numeroFaltas, 2);
   aplicarBadge("qtd-atrasos", "badge-atrasos", resultado.pontosAtraso, 5);
   aplicarBadge("qtd-disciplinar", "badge-disciplinar", resultado.disciplinar.ocorrencias.length, 0);
@@ -131,6 +133,30 @@ function renderizarCota(resultado) {
     titulo.textContent = "Quase lá!";
     texto.textContent = "Mantenha zero faltas, zero atrasos e zero advertências até o fechamento, em 15/12, para garantir o bônus de boa conduta.";
   }
+}
+
+/** Efeito da Avaliação de desempenho na cota (Seção 11): o desconto já está no valor; o +2% do
+ *  Excelente é pago pelo subfundo, junto com a cota, e some se houver punição no ano. */
+function renderizarAvaliacaoNaCota(resultado) {
+  const linha = document.getElementById("cota-avaliacao");
+  const { conceito, percentual } = resultado.avaliacao || {};
+  if (!resultado.elegivel || !conceito) { linha.hidden = true; return; }
+  const nome = { excelente: "Excelente", bom: "Bom", regular: "Regular", insatisfatorio: "Insatisfatório" }[conceito] || conceito;
+  const pct = (Math.abs(percentual) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  const valor = formatarMoeda(Math.round(resultado.cotaBase * Math.abs(percentual) * 100) / 100);
+  let texto;
+  if (percentual > 0) {
+    texto = resultado.punido
+      ? `Avaliação de desempenho: ${nome}. O bônus de +${pct}% não vale neste ano por causa de punição.`
+      : `Avaliação de desempenho: ${nome}, +${pct}% da cota (${valor}), pago pelo subfundo.`;
+  } else if (percentual < 0) {
+    texto = `Avaliação de desempenho: ${nome}, -${pct}% da cota (${valor}), já descontado acima.`;
+  } else {
+    texto = `Avaliação de desempenho: ${nome}, sem alteração na cota.`;
+  }
+  linha.textContent = texto;
+  linha.dataset.efeito = percentual > 0 && !resultado.punido ? "bonus" : percentual < 0 ? "desconto" : "neutro";
+  linha.hidden = false;
 }
 
 /* ------------------------------------------------------------------ */
