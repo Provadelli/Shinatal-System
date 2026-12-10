@@ -106,17 +106,6 @@
     <p id="sf-atualizado" class="registro-detalhe" aria-live="polite">Atualizando...</p>
   </header>
 
-  <section class="cartao sf-informativo" aria-labelledby="sf-info-titulo">
-    <div class="cartao-corpo">
-      <h2 id="sf-info-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">info</span>Como funciona o subfundo</h2>
-      <ul class="sf-info-lista">
-        <li>O valor descontado por punição ou desligamento <strong>não é dividido entre os colegas</strong>: vai para o subfundo.</li>
-        <li>O subfundo ajuda a pagar os bônus. Se não for suficiente, <strong>a empresa completa</strong>. Se sobrar, o valor permanece no subfundo.</li>
-        <li>Descontos valem até <strong>15/12</strong>, data do pagamento e do fechamento geral. Punição até essa data tira os bônus (sem punição e por avaliação), mesmo já confirmados.</li>
-      </ul>
-    </div>
-  </section>
-
   <section aria-labelledby="sf-resumo-titulo" class="sf-resumo-secao">
     <h2 id="sf-resumo-titulo" class="sr-only">Resumo</h2>
     <dl id="sf-resumo" class="sf-resumo">
@@ -126,6 +115,15 @@
       <div class="sf-metrica sf-metrica--destaque" data-situacao><dt data-rotulo-situacao>Falta completar</dt><dd><span class="sf-valor" data-valor="situacao">...</span><span class="sf-nota" data-texto-situacao>Valor que a empresa precisa completar.</span></dd></div>
     </dl>
   </section>
+
+  <details class="cartao sf-informativo">
+    <summary class="cartao-titulo sf-informativo-resumo"><span class="material-symbols-outlined" aria-hidden="true">info</span>Como funciona o subfundo</summary>
+    <ul class="sf-info-lista">
+      <li>O valor descontado por punição ou desligamento <strong>não é dividido entre os colegas</strong>: vai para o subfundo.</li>
+      <li>O subfundo ajuda a pagar os bônus. Se não for suficiente, <strong>a empresa completa</strong>. Se sobrar, o valor permanece no subfundo.</li>
+      <li>Descontos valem até <strong>15/12</strong>, data do pagamento e do fechamento geral. Punição até essa data tira os bônus (sem punição e por avaliação), mesmo já confirmados.</li>
+    </ul>
+  </details>
 
   <section class="cartao" aria-labelledby="sf-tabela-titulo">
     <div class="cartao-cabecalho">
