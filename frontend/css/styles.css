@@ -3436,7 +3436,19 @@ html.movimento-pausado .cartao-cota::after { animation: none !important; }
 
 /* ---------- Subfundo dos bônus (gestão) ---------- */
 .sf-informativo { margin-bottom: 1.5rem; border-left: 3px solid var(--shinatal-gold); }
-.sf-info-lista { margin-top: 0.75rem; display: grid; gap: 0.5rem; padding-left: 1.1rem; list-style: disc; color: var(--shinatal-ink); line-height: 1.55; }
+.sf-informativo-resumo {
+  list-style: none; cursor: pointer; padding: 1.1rem clamp(1.25rem, 3vw, 1.75rem);
+  display: flex; align-items: center; gap: 0.6rem; user-select: none;
+}
+.sf-informativo-resumo::-webkit-details-marker { display: none; }
+.sf-informativo-resumo::after {
+  content: "expand_more"; font-family: "Material Symbols Outlined"; margin-left: auto;
+  color: var(--shinatal-ink-muted); font-size: 1.3rem; transition: transform var(--transicao);
+}
+.sf-informativo[open] .sf-informativo-resumo::after { transform: rotate(180deg); }
+.sf-info-lista { margin: 0; padding: 0 clamp(1.25rem, 3vw, 1.75rem) 1.25rem; display: grid; gap: 0.5rem; list-style: none; color: var(--shinatal-ink); line-height: 1.55; }
+.sf-info-lista li { padding-left: 1.1rem; position: relative; }
+.sf-info-lista li::before { content: "•"; position: absolute; left: 0; color: var(--shinatal-ink-muted); }
 .sf-resumo-secao { margin-bottom: 1.5rem; }
 .sf-resumo { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
 .sf-metrica { background: var(--shinatal-surface); border: 1px solid var(--shinatal-borda); border-radius: var(--raio-painel); padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.3rem; }
