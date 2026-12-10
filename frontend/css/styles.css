@@ -1810,71 +1810,17 @@ html.aparelho-fraco :is(.secao-hero-video, .header-flutuante.header-transparente
 .btn-icone.perigo:hover:not(:disabled) { background: rgba(110, 36, 48, 0.08); color: var(--shinatal-red); }
 .btn-icone .material-symbols-outlined { font-size: 1.25rem; }
 
-/* ---------- Hover: o "fio aurora" ----------
-   Um só gesto no sistema inteiro: um fio que se desenha sob links e abas, agora com um degradê das
-   três cores da marca que desliza devagar, em vez de uma linha dourada parada. Botões, ícones e
-   painéis só mudam de cor ou de sombra (definidos junto de cada componente). Só em aparelhos com
-   mouse; o deslize para com prefers-reduced-motion, mas o fio continua aparecendo (só sem o drift). */
+/* ---------- Hover ----------
+   Sem fio/sublinhado animado: só mudança de cor ou de fundo, definida junto de cada componente.
+   O efeito de hover com o degradê aurora foi retirado (achado estranho); o fio aurora continua só
+   no aviso fixo da avaliação, que não é hover. */
 @media (hover: hover) {
-  .nav-link::before {
-    content: "";
-    position: absolute;
-    left: 0; right: 0; bottom: -8px;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--shinatal-aurora);
-    background-size: 200% 100%;
-    transform: scaleX(0);
-    transform-origin: right;
-    transition: transform 0.35s cubic-bezier(0.2, 0, 0, 1);
-  }
-  .nav-link:hover::before { transform: scaleX(1); transform-origin: left; }
-  .nav-link.nav-ativo::before, .nav-link[aria-current="page"]::before { display: none; }
-
   .fio-dourado, .footer-nav-link {
-    background-image: var(--shinatal-aurora);
-    background-repeat: no-repeat;
-    background-position: right bottom;
-    background-size: 0 1px;
-    padding-bottom: 2px;
-    transition: background-size 0.35s cubic-bezier(0.2, 0, 0, 1), color var(--transicao);
+    transition: color var(--transicao);
   }
-  a:hover > .fio-dourado, .fio-dourado:hover, .footer-nav-link:hover { background-position: left bottom; background-size: 200% 1px; }
 
-  /* Ações rápidas (gestão): o fio se desenha no topo do cartão; o cartão aquece para o creme. */
-  .acao-rapida { position: relative; overflow: hidden; }
-  .acao-rapida::after {
-    content: "";
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 2px;
-    background: var(--shinatal-aurora);
-    background-size: 200% 100%;
-    transform: scaleX(0);
-    transform-origin: right;
-    transition: transform 0.35s cubic-bezier(0.2, 0, 0, 1);
-  }
-  .acao-rapida:hover::after { transform: scaleX(1); transform-origin: left; }
-
-  /* Linhas de tabela: fundo creme levíssimo e o fio aurora na lateral da linha sob o cursor. */
+  /* Linhas de tabela: só o fundo creme levíssimo sob o cursor. */
   tbody tr:hover { background: rgba(232, 217, 174, 0.16); }
-  tbody tr > td:first-child {
-    background-image: var(--shinatal-aurora);
-    background-repeat: no-repeat;
-    background-position: left top;
-    background-size: 200% 0%;
-    transition: background-size 0.3s var(--mola, cubic-bezier(0.32, 0.72, 0, 1));
-  }
-  tbody tr:hover > td:first-child { background-size: 2px 100%; }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .nav-link:hover::before,
-    a:hover > .fio-dourado, .fio-dourado:hover, .footer-nav-link:hover,
-    .acao-rapida:hover::after,
-    tbody tr:hover > td:first-child {
-      animation: fio-aurora-desliza 2.4s linear infinite;
-    }
-  }
 }
 
 /* ---------- Scrollbar discreta ---------- */
@@ -2865,17 +2811,7 @@ html:not([data-papel]) [data-papeis] { display: none !important; }
 /* Lista de registros (faltas, advertências, atividade, solicitações). */
 .lista-registros > li { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; padding: 1rem clamp(1.25rem, 3vw, 1.75rem); border-bottom: 1px solid var(--shinatal-borda); transition: background-color var(--transicao); }
 .lista-registros > li:last-child { border-bottom: none; }
-.lista-registros > li {
-  background-image: var(--shinatal-aurora);
-  background-repeat: no-repeat;
-  background-position: left top;
-  background-size: 200% 0%;
-  transition: background-size 0.3s var(--mola, cubic-bezier(0.32, 0.72, 0, 1));
-}
-@media (hover: hover) {
-  .lista-registros > li:hover { background-color: rgba(232, 217, 174, 0.14); background-size: 2px 100%; }
-  @media (prefers-reduced-motion: no-preference) { .lista-registros > li:hover { animation: fio-aurora-desliza 2.4s linear infinite; } }
-}
+@media (hover: hover) { .lista-registros > li:hover { background-color: rgba(232, 217, 174, 0.14); } }
 .registro-titulo { font-weight: 600; color: var(--shinatal-ink); }
 .registro-detalhe { font-size: 0.875rem; color: var(--shinatal-ink-muted); margin-top: 0.15rem; }
 .registro-data { font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 0.75rem; color: var(--shinatal-ink-muted); white-space: nowrap; }
