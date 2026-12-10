@@ -3,7 +3,7 @@
 // e mostra o resumo e o bônus de cada colaborador. Regras de negócio em subfundo-calculo.js; a
 // gravação com histórico em subfundo-service.js; o acesso é barrado no servidor (firestore.rules).
 import { exigirAutenticacao } from "../auth.js";
-import { escaparHTML, formatarMoeda, formatarData, formatarDataHora, mostrarToast, itemRegistro, itemEstadoVazio } from "../ui-utils.js";
+import { escaparHTML, formatarMoeda, formatarData, mostrarToast, itemRegistro, itemEstadoVazio } from "../ui-utils.js";
 import { registrarLog } from "../log-service.js";
 import { carregarContratosEmpresariais, carregarUsuarios, carregarMapaDados } from "../fundo-service.js";
 import { calcularFundo, calcularDistribuicaoFundo, dataFechamento } from "../calculo-shinatal.js?v=v2-2026-12c";
@@ -31,7 +31,6 @@ const ROTULO_ACAO = {
 const estado = { usuarios: [], mapaDados: {}, distribuicao: null, sub: null };
 
 async function carregar() {
-  $("sf-atualizado").textContent = "Atualizando...";
   try {
     const [contratos, usuarios, mapaDados] = await Promise.all([carregarContratosEmpresariais(), carregarUsuarios(), carregarMapaDados()]);
     const { saldoDisponivel } = calcularFundo(contratos, ANO);
@@ -40,10 +39,9 @@ async function carregar() {
     estado.distribuicao = calcularDistribuicaoFundo(usuarios, mapaDados, saldoDisponivel, ANO);
     estado.sub = await sincronizarSubfundo({ distribuicao: estado.distribuicao, mapaDados, ano: ANO, uid: perfil.uid });
     render();
-    $("sf-atualizado").textContent = `Atualizado em ${formatarDataHora(new Date())}. Fechamento geral em ${formatarData(dataFechamento(ANO))}.`;
+    $("sf-atualizado").textContent = `Fechamento geral em ${formatarData(dataFechamento(ANO))}.`;
   } catch (erro) {
     console.error("[Shinatal] Falha ao carregar o subfundo:", erro);
-    $("sf-atualizado").textContent = "Não foi possível atualizar.";
     if (!estado.sub) {
       $("sf-linhas").innerHTML = `<tr><td colspan="6" class="estado-vazio"><p class="estado-vazio-titulo">Não foi possível carregar os bônus</p><p>Tente novamente em instantes.</p></td></tr>`;
       $("sf-punicoes").innerHTML = itemEstadoVazio("error", "Não foi possível carregar as entradas", "Tente novamente em instantes.");
