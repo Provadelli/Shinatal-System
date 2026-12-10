@@ -2781,6 +2781,7 @@ html:not([data-papel]) [data-papeis] { display: none !important; }
 .pagina-interna { width: 100%; max-width: 75rem; margin-inline: auto; padding: clamp(1.75rem, 4vw, 3.25rem) 16px 3rem; }
 @media (min-width: 768px) { .pagina-interna { padding-inline: 48px; } }
 .pagina-interna--estreita { max-width: 56rem; }
+.pagina-interna--larga { max-width: 88rem; }
 .titulo-pagina { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1.25rem; margin-bottom: clamp(1.5rem, 3vw, 2.5rem); }
 .titulo-pagina h1 {
   font-family: "Space Grotesk", "Inter", sans-serif;
