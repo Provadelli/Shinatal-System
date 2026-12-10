@@ -24,34 +24,35 @@ test("escala de 0 a 5 e pesos 70/20/10", () => {
   assert.deepEqual(PESOS, { fixo: 0.7, escolhido: 0.2, auto: 0.1 });
 });
 
-test("nota final: 70% gestor, 20% colega, 10% autoavaliação", () => {
-  assert.equal(calcularNotaFinal(tres(seis(5), cinco(5), cinco(5))), 5);
-  assert.equal(calcularNotaFinal(tres(seis(0), cinco(0), cinco(0))), 0);
-  assert.equal(calcularNotaFinal(tres(seis(4), cinco(5), cinco(5))), 4.3); // 2,8 + 1,0 + 0,5
-  assert.equal(calcularNotaFinal(tres(seis(3), cinco(5), cinco(5))), 3.6); // 2,1 + 1,0 + 0,5
-  assert.equal(calcularNotaFinal(tres(seis(5), cinco(0), cinco(0))), 3.5);
+// A autoavaliação usa o mesmo formulário do gestor (decisão de 10/12/2026): 6 notas, não 5.
+test("nota final: 70% gestor, 20% colega, 10% autoavaliação (6 notas, mesmo formulário do gestor)", () => {
+  assert.equal(calcularNotaFinal(tres(seis(5), cinco(5), seis(5))), 5);
+  assert.equal(calcularNotaFinal(tres(seis(0), cinco(0), seis(0))), 0);
+  assert.equal(calcularNotaFinal(tres(seis(4), cinco(5), seis(5))), 4.3); // 2,8 + 1,0 + 0,5
+  assert.equal(calcularNotaFinal(tres(seis(3), cinco(5), seis(5))), 3.6); // 2,1 + 1,0 + 0,5
+  assert.equal(calcularNotaFinal(tres(seis(5), cinco(0), seis(0))), 3.5);
 });
 
 test("proteção do peso: com colega e auto em 5, Excelente só com gestor 4,3 ou mais", () => {
   // Soma 26 no gestor = média 4,33: 3,03 + 1,0 + 0,5 = 4,53 → 4,5 (Excelente).
   const g26 = [5, 5, 4, 4, 4, 4];
-  assert.equal(calcularNotaFinal(tres(g26, cinco(5), cinco(5))), 4.5);
-  assert.equal(conceitoPorMedia(calcularNotaFinal(tres(g26, cinco(5), cinco(5)))), "excelente");
+  assert.equal(calcularNotaFinal(tres(g26, cinco(5), seis(5))), 4.5);
+  assert.equal(conceitoPorMedia(calcularNotaFinal(tres(g26, cinco(5), seis(5)))), "excelente");
   // Soma 25 no gestor = 4,17: 2,92 + 1,0 + 0,5 = 4,42 → 4,4 (Bom).
   const g25 = [5, 4, 4, 4, 4, 4];
-  assert.equal(calcularNotaFinal(tres(g25, cinco(5), cinco(5))), 4.4);
+  assert.equal(calcularNotaFinal(tres(g25, cinco(5), seis(5))), 4.4);
   assert.equal(conceitoPorMedia(4.4), "bom");
 });
 
 test("arredondamento em inteiros, igual à regra do Firestore (meio para cima)", () => {
-  // total = 35·sG + 12·sC + 6·sA; nota = round(total / 30) / 10
+  // total = 35·sG + 12·sC + 5·sA; nota = round(total / 30) / 10
   for (let sG = 0; sG <= 30; sG += 1) {
     for (const sC of [0, 7, 13, 25]) {
       for (const sA of [0, 9, 25]) {
         const fixo = Array.from({ length: 6 }, (_, i) => Math.min(5, Math.max(0, sG - 5 * i)));
         const col = Array.from({ length: 5 }, (_, i) => Math.min(5, Math.max(0, sC - 5 * i)));
-        const aut = Array.from({ length: 5 }, (_, i) => Math.min(5, Math.max(0, sA - 5 * i)));
-        const esperado = Math.round((35 * sG + 12 * sC + 6 * sA) / 30) / 10;
+        const aut = Array.from({ length: 6 }, (_, i) => Math.min(5, Math.max(0, sA - 5 * i)));
+        const esperado = Math.round((35 * sG + 12 * sC + 5 * sA) / 30) / 10;
         assert.equal(calcularNotaFinal(tres(fixo, col, aut)), esperado);
       }
     }
@@ -60,7 +61,7 @@ test("arredondamento em inteiros, igual à regra do Firestore (meio para cima)",
 
 test("sem as três avaliações, ou com quantidade errada de notas, não há nota", () => {
   assert.equal(calcularNotaFinal({ fixo: g(...seis(5)), escolhido: g(...cinco(5)) }), null);
-  assert.equal(calcularNotaFinal(tres(cinco(5), cinco(5), cinco(5))), null);
+  assert.equal(calcularNotaFinal(tres(cinco(5), cinco(5), cinco(5))), null); // gestor e auto precisam de 6
   assert.equal(calcularNotaFinal(null), null);
 });
 
@@ -82,31 +83,35 @@ test("faixas do conceito nos limites (0 a 5)", () => {
   assert.equal(conceitoPorMedia(0), "insatisfatorio");
 });
 
-test("quatro formulários de 6 perguntas; a 6ª da auto e do colega é texto", () => {
-  assert.deepEqual(MODELOS, ["lideranca", "liderado", "auto", "colega"]);
+test("três formulários de 6 perguntas; a 6ª só do colega é texto", () => {
+  assert.deepEqual(MODELOS, ["lideranca", "liderado", "colega"]);
   for (const m of MODELOS) assert.equal(PERGUNTAS_PADRAO[m].length, 6);
   for (const m of MODELOS) for (const p of PERGUNTAS_PADRAO[m]) assert.ok(p.length <= 400);
-  assert.deepEqual(NOTAS_POR_MODELO, { lideranca: 6, liderado: 6, auto: 5, colega: 5 });
-  assert.equal(ehPerguntaDeTexto("auto", 5), true);
+  assert.deepEqual(NOTAS_POR_MODELO, { lideranca: 6, liderado: 6, colega: 5 });
   assert.equal(ehPerguntaDeTexto("colega", 5), true);
   assert.equal(ehPerguntaDeTexto("liderado", 5), false);
+  assert.equal(ehPerguntaDeTexto("lideranca", 5), false);
 });
 
-test("formulário de cada papel e perguntas editadas", () => {
+// A autoavaliação ("auto") não tem formulário próprio: usa o do gestor para a mesma pessoa
+// (Liderança ou Liderado), decisão de 10/12/2026, pra dar um comparativo direto.
+test("formulário de cada papel: autoavaliação usa o mesmo do gestor", () => {
   assert.equal(modeloDoPapel("fixo", { modeloGestor: "lideranca" }), "lideranca");
   assert.equal(modeloDoPapel("fixo", { modeloGestor: "liderado" }), "liderado");
   assert.equal(modeloDoPapel("escolhido", {}), "colega");
-  assert.equal(modeloDoPapel("auto", {}), "auto");
-  const editadas = [...PERGUNTAS_PADRAO.auto.slice(0, 5), "Nova pergunta de texto?"];
-  assert.equal(perguntasDoModelo({ modelos: { auto: editadas } }, "auto")[5], "Nova pergunta de texto?");
-  assert.deepEqual(perguntasDoModelo({ modelos: { auto: ["curta"] } }, "auto"), PERGUNTAS_PADRAO.auto);
+  assert.equal(modeloDoPapel("auto", { modeloGestor: "lideranca" }), "lideranca");
+  assert.equal(modeloDoPapel("auto", { modeloGestor: "liderado" }), "liderado");
+  assert.equal(modeloDoPapel("auto", {}), "liderado"); // sem modeloGestor, cai no padrão
+  const editadas = [...PERGUNTAS_PADRAO.liderado.slice(0, 5), "Nova pergunta?"];
+  assert.equal(perguntasDoModelo({ modelos: { liderado: editadas } }, "liderado")[5], "Nova pergunta?");
+  assert.deepEqual(perguntasDoModelo({ modelos: { liderado: ["curta"] } }, "liderado"), PERGUNTAS_PADRAO.liderado);
   assert.deepEqual(perguntasDoModelo(null, "colega"), PERGUNTAS_PADRAO.colega);
 });
 
 test("título e texto da pergunta", () => {
   assert.deepEqual(partesDaPergunta("Produtividade e agilidade: Executa suas atividades?"),
     { titulo: "Produtividade e agilidade", texto: "Executa suas atividades?" });
-  assert.equal(partesDaPergunta(PERGUNTAS_PADRAO.auto[0]).titulo, null);
+  assert.equal(partesDaPergunta(PERGUNTAS_PADRAO.colega[0]).titulo, null);
 });
 
 const ciclo = (extra = {}) => ({

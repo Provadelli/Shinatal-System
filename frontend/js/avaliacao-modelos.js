@@ -1,8 +1,11 @@
-// Shinatal — os quatro formulários da Avaliação de desempenho (novo esquema, 12/2026).
+// Shinatal — os três formulários da Avaliação de desempenho (esquema de 12/2026, revisado em
+// 10/12/2026: a autoavaliação deixou de ter perguntas próprias e passou a usar as mesmas 6
+// perguntas do formulário do gestor — Liderança ou Liderado, conforme a pessoa avaliada —, para dar
+// um comparativo direto entre a visão do gestor e a da própria pessoa).
 //
-// Cada formulário tem 6 perguntas. As de nota usam a escala de 0 a 5 com as carinhas; a 6ª da
-// Autoavaliação e a 6ª do Colega são de texto e não entram na média. O texto abaixo é o padrão:
-// Presidente e Admin editam cada pergunta na tela (configuracoes/avaliacaoDesempenho.modelos),
+// Cada formulário tem 6 perguntas. As de nota usam a escala de 0 a 5 com as carinhas; a 6ª do
+// Colega é de texto e não entra na média (Liderança e Liderado são só notas). O texto abaixo é o
+// padrão: Presidente e Admin editam cada pergunta na tela (configuracoes/avaliacaoDesempenho.modelos),
 // e cada avaliação enviada guarda o texto que a pessoa viu.
 //
 // A forma (6 perguntas, quantas são de nota) é conferida também em backend/firestore.rules
@@ -13,26 +16,26 @@ export const PAPEIS = ["fixo", "escolhido", "auto"];
 
 export const ROTULOS_PAPEL = { fixo: "Gestor", escolhido: "Colega escolhido", auto: "Autoavaliação" };
 
-export const MODELOS = ["lideranca", "liderado", "auto", "colega"];
+/** Formulários configuráveis. A autoavaliação não tem formulário próprio: usa o de "lideranca" ou
+ *  "liderado", conforme modeloDoPapel() abaixo. */
+export const MODELOS = ["lideranca", "liderado", "colega"];
 
 export const ROTULOS_MODELO = {
   lideranca: "Liderança",
   liderado: "Liderado",
-  auto: "Autoavaliação",
   colega: "Colega"
 };
 
 export const DESCRICAO_MODELO = {
-  lideranca: "O gestor avalia um líder",
-  liderado: "O gestor avalia alguém da equipe",
-  auto: "Cada pessoa avalia a si mesma",
+  lideranca: "O gestor avalia um líder; a mesma avaliação é a autoavaliação de quem é líder",
+  liderado: "O gestor avalia alguém da equipe; a mesma avaliação é a autoavaliação de quem não é líder",
   colega: "O colega escolhido avalia quem o escolheu"
 };
 
 export const TOTAL_PERGUNTAS = 6;
 
 /** Quantas das 6 perguntas são de nota (as primeiras); as demais são de texto. */
-export const NOTAS_POR_MODELO = { lideranca: 6, liderado: 6, auto: 5, colega: 5 };
+export const NOTAS_POR_MODELO = { lideranca: 6, liderado: 6, colega: 5 };
 
 /** A resposta escrita (parecer do gestor ou 6ª pergunta) só não pode ficar vazia; sem mínimo de caracteres. */
 export const TEXTO_MINIMO = 1;
@@ -56,14 +59,6 @@ export const PERGUNTAS_PADRAO = {
     "Organização e conhecimento técnico: Demonstra domínio dos conhecimentos necessários para exercer suas funções e organiza suas tarefas de maneira planejada e eficiente?",
     "Comunicação e atendimento ao cliente: Comunica-se de forma clara, cordial e profissional com clientes internos e externos, demonstrando capacidade de compreender solicitações e oferecer soluções adequadas?"
   ],
-  auto: [
-    "Como você avalia seu comprometimento e responsabilidade no cumprimento das suas atividades profissionais?",
-    "Você considera que consegue organizar suas demandas e cumprir prazos de maneira eficiente?",
-    "Como você avalia seu conhecimento e desempenho nas atividades relacionadas à sua função?",
-    "Você demonstra iniciativa e autonomia para resolver situações e propor melhorias no ambiente de trabalho?",
-    "Como você avalia sua comunicação, relacionamento interpessoal e colaboração com os colegas e gestores?",
-    "Quais habilidades você considera que precisa desenvolver ou melhorar para alcançar melhores resultados profissionais?"
-  ],
   colega: [
     "O colega demonstra comprometimento, responsabilidade e dedicação no desenvolvimento de suas atividades?",
     "O colega mantém uma boa organização e contribui para o andamento das atividades do setor?",
@@ -74,9 +69,10 @@ export const PERGUNTAS_PADRAO = {
   ]
 };
 
-/** O formulário que cada papel preenche no ciclo (o do gestor depende de o avaliado ser líder). */
+/** O formulário que cada papel preenche no ciclo. A autoavaliação ("auto") usa o mesmo formulário
+ *  do gestor ("fixo") para a mesma pessoa — Liderança ou Liderado, conforme ela é líder ou não —,
+ *  para dar um comparativo direto entre as duas visões (decisão de 10/12/2026). */
 export function modeloDoPapel(papel, ciclo) {
-  if (papel === "auto") return "auto";
   if (papel === "escolhido") return "colega";
   return ciclo?.modeloGestor === "lideranca" ? "lideranca" : "liderado";
 }

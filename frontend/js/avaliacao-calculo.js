@@ -9,8 +9,9 @@ export const NOTA_MAXIMA = 5;
 /** Peso de cada avaliação na nota final (decisão de 09/12/2026). */
 export const PESOS = Object.freeze({ fixo: 0.7, escolhido: 0.2, auto: 0.1 });
 
-/** Notas de cada avaliação: gestor 6, colega 5, autoavaliação 5. */
-export const NOTAS_POR_PAPEL = Object.freeze({ fixo: 6, escolhido: 5, auto: 5 });
+/** Notas de cada avaliação: gestor 6, colega 5, autoavaliação 6 (mesmo formulário do gestor,
+ *  decisão de 10/12/2026). */
+export const NOTAS_POR_PAPEL = Object.freeze({ fixo: 6, escolhido: 5, auto: 6 });
 
 const soma = (notas) => (notas || []).reduce((t, n) => t + n, 0);
 
@@ -24,15 +25,15 @@ export function mediaDaAvaliacao(resposta) {
 /**
  * Nota final = 70% da média do gestor + 20% da do colega + 10% da autoavaliação, a 1 casa.
  * A conta é feita em inteiros (base 300) para dar exatamente o mesmo resultado na regra do
- * Firestore: 0,7·sG/6 + 0,2·sC/5 + 0,1·sA/5 = (35·sG + 12·sC + 6·sA) / 300.
+ * Firestore: 0,7·sG/6 + 0,2·sC/5 + 0,1·sA/6 = (35·sG + 12·sC + 5·sA) / 300.
  * @param {{fixo:{notas:number[]}, escolhido:{notas:number[]}, auto:{notas:number[]}}} respostas
  * @returns {number|null} null se faltar alguma das três
  */
 export function calcularNotaFinal(respostas) {
   const { fixo, escolhido, auto } = respostas || {};
   if (!fixo?.notas || !escolhido?.notas || !auto?.notas) return null;
-  if (fixo.notas.length !== 6 || escolhido.notas.length !== 5 || auto.notas.length !== 5) return null;
-  const total = 35 * soma(fixo.notas) + 12 * soma(escolhido.notas) + 6 * soma(auto.notas);
+  if (fixo.notas.length !== 6 || escolhido.notas.length !== 5 || auto.notas.length !== 6) return null;
+  const total = 35 * soma(fixo.notas) + 12 * soma(escolhido.notas) + 5 * soma(auto.notas);
   return Math.round(total / 30) / 10;
 }
 

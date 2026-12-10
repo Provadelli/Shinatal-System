@@ -188,7 +188,9 @@ function blocoResposta(papelAvaliador, resposta, ciclo, { mostrarNome = true } =
     </article>`;
   }
   const qtdNotas = resposta.notas.length;
-  const textoRotulo = papelAvaliador === "fixo" ? "Parecer" : resposta.perguntas[5] ? partesDaPergunta(resposta.perguntas[5]).texto : "Resposta";
+  // Sem pergunta de texto dedicada (fixo, auto, Liderança e Liderado: todas as perguntas são de nota):
+  // o comentário é um parecer livre. Só o Colega (5 notas + 1 de texto) rotula pela própria pergunta.
+  const textoRotulo = qtdNotas >= resposta.perguntas.length ? "Parecer" : partesDaPergunta(resposta.perguntas[qtdNotas]).texto;
   return `<article class="resposta-avaliacao">
     <header class="resposta-avaliacao-cabecalho">
       <div class="min-w-0"><p class="registro-titulo">${quem}</p><p class="registro-detalhe !mt-0">${peso ? `Peso ${peso} · ` : ""}${escaparHTML(ROTULOS_MODELO[resposta.modelo] || "")}</p></div>
@@ -284,7 +286,8 @@ function renderAvisos() {
     if (p.tipo === "escolher") {
       [titulo, texto, botao, icone] = ["Escolha o colega que vai avaliar você", "Pode ser qualquer pessoa, menos o seu gestor. Dá para trocar até ela enviar.", "Escolher", icones.escolher];
     } else if (p.papel === "auto") {
-      [titulo, texto, botao, icone] = ["Faça a sua autoavaliação", "5 notas de 0 a 5 e uma resposta escrita. Só você e o Presidente leem.", "Começar", icones.auto];
+      const modeloAuto = estado.tabela?.modelos?.[p.avaliadoUid] === "lideranca" ? "Liderança" : "Liderado";
+      [titulo, texto, botao, icone] = ["Faça a sua autoavaliação", `Formulário de ${modeloAuto}: 6 notas de 0 a 5 e um parecer. Só você e o Presidente leem.`, "Começar", icones.auto];
     } else if (p.papel === "escolhido") {
       [titulo, texto, botao, icone] = [`Avalie ${nome}`, `${nome} escolheu você como colega. 5 notas e um comentário.`, "Avaliar", icones.avaliar];
     } else {

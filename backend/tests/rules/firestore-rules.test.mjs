@@ -971,9 +971,10 @@ describe("legado: votosConduta e condutaContagem", () => {
 // ---------------------------------------------------------------------------
 const ANO = new Date().getFullYear();
 const seisPerguntas = (rotulo) => Array.from({ length: 6 }, (_, i) => `${rotulo} pergunta ${i + 1}?`);
+// A autoavaliação não tem formulário próprio: usa o de "lideranca" ou "liderado" (decisão de
+// 10/12/2026), por isso só há três chaves aqui.
 const MODELOS = {
-  lideranca: seisPerguntas("Liderança"), liderado: seisPerguntas("Liderado"),
-  auto: seisPerguntas("Auto"), colega: seisPerguntas("Colega")
+  lideranca: seisPerguntas("Liderança"), liderado: seisPerguntas("Liderado"), colega: seisPerguntas("Colega")
 };
 const PARECER = "Parecer com mais de vinte caracteres.";
 const NO_FUTURO = () => Timestamp.fromMillis(Date.now() + 86400000);
@@ -1009,10 +1010,13 @@ async function semearCiclo(uid, fixo, escolhido, extra = {}) {
   await semRegras((db) => setDoc(doc(db, "ciclosAvaliacao", `${ANO}_${uid}`),
     { ...novoCiclo(uid, fixo, escolhido), criadoEm: Timestamp.now(), atualizadoEm: Timestamp.now(), ...extra }));
 }
-const MODELO_DO_PAPEL = { fixo: "liderado", escolhido: "colega", auto: "auto" };
-const NOTAS_PADRAO = { fixo: [4, 4, 4, 4, 4, 4], escolhido: [4, 4, 4, 4, 4], auto: [4, 4, 4, 4, 4] };
+const MODELO_DO_PAPEL = { fixo: "liderado", escolhido: "colega", auto: "liderado" };
+// A autoavaliação ("auto") agora tem 6 notas, igual ao gestor (decisão de 10/12/2026).
+const NOTAS_PADRAO = { fixo: [4, 4, 4, 4, 4, 4], escolhido: [4, 4, 4, 4, 4], auto: [4, 4, 4, 4, 4, 4] };
 function respostaDe(avaliadorUid, papel, avaliadoUid = "colabA", extra = {}) {
-  const modelo = papel === "fixo" && avaliadoUid === "liderL" ? "lideranca" : MODELO_DO_PAPEL[papel];
+  // O gestor e a autoavaliação usam o mesmo formulário para a mesma pessoa: Liderança para
+  // liderL, Liderado para as demais.
+  const modelo = (papel === "fixo" || papel === "auto") && avaliadoUid === "liderL" ? "lideranca" : MODELO_DO_PAPEL[papel];
   return {
     ano: ANO, avaliadoUid, avaliadorUid, papel, modelo, perguntas: MODELOS[modelo] || MODELOS.colega,
     notas: NOTAS_PADRAO[papel] || [4, 4, 4, 4, 4], comentario: PARECER, criadoEm: serverTimestamp(), ...extra
@@ -1030,14 +1034,14 @@ async function semearResposta(papel, avaliadorUid, notas, avaliadoUid = "colabA"
     { ...respostaDe(avaliadorUid, papel, avaliadoUid, { notas }), criadoEm: Timestamp.now() }));
 }
 /**
- * As três avaliações feitas. Padrão: gestor 6×5, colega 5×3, auto 5×3:
- * (35·30 + 12·15 + 6·15) / 300 = 1320/300 = 4,4 → "bom".
+ * As três avaliações feitas. Padrão: gestor 6×5, colega 5×3, auto 6×3 (mesmo formulário do gestor):
+ * (35·30 + 12·15 + 5·18) / 300 = 1320/300 = 4,4 → "bom".
  */
 async function semearCicloConcluido(extra = {}, notas = {}) {
   await semearCiclo("colabA", "fixoA", "colabB", { concluidas: { fixo: true, escolhido: true, auto: true }, ...extra });
   await semearResposta("fixo", "fixoA", notas.fixo || [5, 5, 5, 5, 5, 5]);
   await semearResposta("escolhido", "colabB", notas.escolhido || [3, 3, 3, 3, 3]);
-  await semearResposta("auto", "colabA", notas.auto || [3, 3, 3, 3, 3]);
+  await semearResposta("auto", "colabA", notas.auto || [3, 3, 3, 3, 3, 3]);
 }
 /** Mesmas escritas de fecharNota(): fecha o ciclo e cria a avaliação lida pelo motor de cálculo. */
 function fecharNota(db, { media, conceito, operador = "colabA", conceitoLancado = conceito, uid = "colabA" }) {
@@ -1075,7 +1079,7 @@ describe("configuracoes/avaliacaoDesempenho", () => {
     await seedUsuario("admin1", "admin");
     const ref = doc(ctx("admin1").firestore(), "configuracoes", "avaliacaoDesempenho");
     await assertSucceeds(setDoc(ref, config("admin1")));
-    const editado = { ...MODELOS, auto: [...MODELOS.auto.slice(0, 5), "Nova pergunta de texto?"] };
+    const editado = { ...MODELOS, liderado: [...MODELOS.liderado.slice(0, 5), "Nova pergunta de texto?"] };
     await assertSucceeds(setDoc(ref, config("admin1", { modelos: editado })));
     await assertSucceeds(setDoc(ref, config("admin1", { ativo: true, ano: ANO + 1 })));
     await seedUsuario("admin1", "admin", { status: "demitido", motivoPerdaIntegral: "demitido" });
@@ -1094,12 +1098,12 @@ describe("configuracoes/avaliacaoDesempenho", () => {
   it("formulários fora do formato, autoria forjada, prazo inválido, ano distante e campo extra falham", async () => {
     await seedUsuario("pres1", "presidente");
     const ref = doc(ctx("pres1").firestore(), "configuracoes", "avaliacaoDesempenho");
-    await assertFails(setDoc(ref, config("pres1", { modelos: { ...MODELOS, auto: MODELOS.auto.slice(0, 5) } })));
+    await assertFails(setDoc(ref, config("pres1", { modelos: { ...MODELOS, liderado: MODELOS.liderado.slice(0, 5) } })));
     await assertFails(setDoc(ref, config("pres1", { modelos: { ...MODELOS, colega: [...MODELOS.colega.slice(0, 5), ""] } })));
     const { colega, ...semColega } = MODELOS;
     await assertFails(setDoc(ref, config("pres1", { modelos: semColega })));
-    await assertFails(setDoc(ref, config("pres1", { modelos: { ...MODELOS, extra: MODELOS.auto } })));
-    await assertFails(setDoc(ref, config("pres1", { perguntas: MODELOS.auto })));
+    await assertFails(setDoc(ref, config("pres1", { modelos: { ...MODELOS, extra: MODELOS.liderado } })));
+    await assertFails(setDoc(ref, config("pres1", { perguntas: MODELOS.liderado })));
     await assertFails(setDoc(ref, config("pres1", { prazoFim: "2026-12-14" })));
     await assertFails(setDoc(ref, config("pres1", { atualizadoPor: "outro" })));
     await assertFails(setDoc(ref, config("pres1", { extra: 1 })));
@@ -1200,7 +1204,7 @@ describe("ciclosAvaliacao: criação e escolha do colega", () => {
 });
 
 describe("respostasAvaliacao: as três avaliações", () => {
-  it("gestor (6 notas), colega (5) e a própria pessoa (5) avaliam", async () => {
+  it("gestor (6 notas), colega (5) e a própria pessoa (6, mesmo formulário do gestor) avaliam", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
     await assertSucceeds(responder(ctx("fixoA").firestore(), "fixo", respostaDe("fixoA", "fixo")));
@@ -1247,7 +1251,7 @@ describe("respostasAvaliacao: as três avaliações", () => {
   it("formulário errado para o papel falha", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
-    await assertFails(responder(ctx("colabB").firestore(), "escolhido", respostaDe("colabB", "escolhido", "colabA", { modelo: "auto" })));
+    await assertFails(responder(ctx("colabB").firestore(), "escolhido", respostaDe("colabB", "escolhido", "colabA", { modelo: "liderado" })));
     await assertFails(responder(ctx("colabA").firestore(), "auto", respostaDe("colabA", "auto", "colabA", { modelo: "colega" })));
   });
 
@@ -1260,7 +1264,7 @@ describe("respostasAvaliacao: as três avaliações", () => {
     await assertFails(lote.commit());
   });
 
-  it("notas: gestor exatamente 6 e colega exatamente 5, inteiros de 0 a 5", async () => {
+  it("notas: gestor e autoavaliação exatamente 6, colega exatamente 5, inteiros de 0 a 5", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
     for (const notas of [[4, 4, 4, 4, 6], [4, 4, 4, 4, -1], [4, 4, 4, 4, 3.5], [4, 4, 4, 4], [4, 4, 4, 4, "4"], [4, 4, 4, 4, 4, 4]]) {
@@ -1268,13 +1272,14 @@ describe("respostasAvaliacao: as três avaliações", () => {
     }
     for (const notas of [[4, 4, 4, 4, 4], [4, 4, 4, 4, 4, 9], [4, 4, 4, 4, 4, 4, 4]]) {
       await assertFails(responder(ctx("fixoA").firestore(), "fixo", respostaDe("fixoA", "fixo", "colabA", { notas })));
+      await assertFails(responder(ctx("colabA").firestore(), "auto", respostaDe("colabA", "auto", "colabA", { notas })));
     }
   });
 
   it("perguntas: exatamente 6", async () => {
     await cenarioAvaliacao();
     await semearCiclo("colabA", "fixoA", "colabB");
-    await assertFails(responder(ctx("colabA").firestore(), "auto", respostaDe("colabA", "auto", "colabA", { perguntas: MODELOS.auto.slice(0, 5) })));
+    await assertFails(responder(ctx("colabA").firestore(), "auto", respostaDe("colabA", "auto", "colabA", { perguntas: MODELOS.liderado.slice(0, 5) })));
   });
 
   it("avaliação e marcação no ciclo só passam juntas", async () => {
@@ -1422,12 +1427,12 @@ describe("fechamento da nota (70/20/10)", () => {
 
   it("proteção do peso: colega e auto em 5 com gestor somando 26 → 4,5 Excelente; 25 → 4,4 Bom", async () => {
     await cenarioAvaliacao();
-    await semearCicloConcluido({}, { fixo: [5, 5, 4, 4, 4, 4], escolhido: [5, 5, 5, 5, 5], auto: [5, 5, 5, 5, 5] });
+    await semearCicloConcluido({}, { fixo: [5, 5, 4, 4, 4, 4], escolhido: [5, 5, 5, 5, 5], auto: [5, 5, 5, 5, 5, 5] });
     await assertFails(fecharNota(ctx("colabA").firestore(), { media: 4.4, conceito: "bom" }));
     await assertSucceeds(fecharNota(ctx("colabA").firestore(), { media: 4.5, conceito: "excelente" }));
     await semRegras((db) => deleteDoc(doc(db, "avaliacoes", `desempenho_${ANO}_colabA`)));
     await cenarioAvaliacao();
-    await semearCicloConcluido({}, { fixo: [5, 4, 4, 4, 4, 4], escolhido: [5, 5, 5, 5, 5], auto: [5, 5, 5, 5, 5] });
+    await semearCicloConcluido({}, { fixo: [5, 4, 4, 4, 4, 4], escolhido: [5, 5, 5, 5, 5], auto: [5, 5, 5, 5, 5, 5] });
     await assertFails(fecharNota(ctx("colabA").firestore(), { media: 4.5, conceito: "excelente" }));
     await assertSucceeds(fecharNota(ctx("colabA").firestore(), { media: 4.4, conceito: "bom" }));
   });
@@ -1435,7 +1440,7 @@ describe("fechamento da nota (70/20/10)", () => {
   it("arredondamento do meio para cima, igual ao cliente: total 105 → 0,4", async () => {
     // Gestor soma 3, colega 0, auto 0: 35·3 = 105; 105/30 = 3,5 → 4 → 0,4.
     await cenarioAvaliacao();
-    await semearCicloConcluido({}, { fixo: [3, 0, 0, 0, 0, 0], escolhido: [0, 0, 0, 0, 0], auto: [0, 0, 0, 0, 0] });
+    await semearCicloConcluido({}, { fixo: [3, 0, 0, 0, 0, 0], escolhido: [0, 0, 0, 0, 0], auto: [0, 0, 0, 0, 0, 0] });
     await assertFails(fecharNota(ctx("colabA").firestore(), { media: 0.3, conceito: "insatisfatorio" }));
     await assertSucceeds(fecharNota(ctx("colabA").firestore(), { media: 0.4, conceito: "insatisfatorio" }));
   });

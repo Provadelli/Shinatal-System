@@ -818,16 +818,18 @@ service cloud.firestore {
     // Avaliação de desempenho (Seção 11) — novo esquema de 12/2026: três avaliações por pessoa.
     //
     //   1. O Presidente ou o Admin abre o ciclo do ano (configuracoes/avaliacaoDesempenho), com
-    //      prazo final (`prazoFim`) e o texto dos quatro formulários (`modelos`).
+    //      prazo final (`prazoFim`) e o texto dos três formulários (`modelos`).
     //   2. Cada pessoa da tabela de gestores (configuracoes/avaliadoresFixos, gravada só pelo
     //      script backend/scripts/avaliadores-fixos.mjs) tem um ciclo (ciclosAvaliacao/{ano}_{uid}),
     //      criado por ela ou pelo gestor dela. O gestor ("fixo") e o formulário dele (Liderança
     //      ou Liderado, `modeloGestor`) vêm da tabela; o colega ("escolhido") é escolhido pela
     //      própria pessoa: qualquer pessoa ativa, menos ela mesma e o gestor dela.
-    //   3. Gestor (6 notas), colega (5 notas + texto) e a própria pessoa (5 notas + texto)
-    //      respondem em respostasAvaliacao/{ano}_{avaliado}_{papel} (papel fixo|escolhido|auto,
-    //      imutável). A resposta e a marcação em `ciclo.concluidas` andam juntas na mesma escrita
-    //      em lote (getAfter/existsAfter amarram uma à outra). Nada é aceito depois do prazo.
+    //   3. Gestor (6 notas) e a própria pessoa (6 notas, mesmo formulário do gestor, decisão de
+    //      10/12/2026: dá um comparativo direto) respondem o mesmo formulário (Liderança ou
+    //      Liderado); o colega responde o dele (5 notas + texto). Gravam em
+    //      respostasAvaliacao/{ano}_{avaliado}_{papel} (papel fixo|escolhido|auto, imutável). A
+    //      resposta e a marcação em `ciclo.concluidas` andam juntas na mesma escrita em lote
+    //      (getAfter/existsAfter amarram uma à outra). Nada é aceito depois do prazo.
     //   4. Com as três concluídas, a NOTA FECHA: a própria pessoa (ao abrir a página) ou o
     //      Presidente grava nota e conceito no ciclo e cria a avaliacoes/{id} que o motor de
     //      cálculo já lê. A REGRA refaz a nota 70/20/10 a partir das respostas gravadas e confere
@@ -881,14 +883,14 @@ service cloud.firestore {
     }
     function modelosValidos(m) {
       return m is map
-        && m.keys().hasAll(['lideranca', 'liderado', 'auto', 'colega'])
-        && m.keys().hasOnly(['lideranca', 'liderado', 'auto', 'colega'])
-        && perguntasValidas(m.lideranca) && perguntasValidas(m.liderado)
-        && perguntasValidas(m.auto) && perguntasValidas(m.colega);
+        && m.keys().hasAll(['lideranca', 'liderado', 'colega'])
+        && m.keys().hasOnly(['lideranca', 'liderado', 'colega'])
+        && perguntasValidas(m.lideranca) && perguntasValidas(m.liderado) && perguntasValidas(m.colega);
     }
     function notaValida(v) { return v is int && v >= 0 && v <= 5; }
-    // Gestor: 6 notas. Colega e autoavaliação: 5 notas (a 6ª pergunta é de texto).
-    function notasDoPapel(papelAvaliador) { return papelAvaliador == 'fixo' ? 6 : 5; }
+    // Gestor e autoavaliação (mesmo formulário do gestor, decisão de 10/12/2026): 6 notas.
+    // Colega: 5 notas (a 6ª pergunta é de texto).
+    function notasDoPapel(papelAvaliador) { return papelAvaliador == 'escolhido' ? 5 : 6; }
     function notasValidas(n, qtd) {
       return n is list && n.size() == qtd
         && notaValida(n[0]) && notaValida(n[1]) && notaValida(n[2])
@@ -903,12 +905,12 @@ service cloud.firestore {
     }
 
     // Nota final 70/20/10, a mesma conta inteira de calcularNotaFinal() no cliente:
-    // (35·soma do gestor + 12·soma do colega + 6·soma da autoavaliação) / 300, a 1 casa.
+    // (35·soma do gestor + 12·soma do colega + 5·soma da autoavaliação) / 300, a 1 casa.
     function notaFinalConfere(c, media) {
       let f = get(caminhoResposta(c.ano, c.uid, 'fixo')).data.notas;
       let e = get(caminhoResposta(c.ano, c.uid, 'escolhido')).data.notas;
       let a = get(caminhoResposta(c.ano, c.uid, 'auto')).data.notas;
-      let total = 35 * (somaCinco(f) + f[5]) + 12 * somaCinco(e) + 6 * somaCinco(a);
+      let total = 35 * (somaCinco(f) + f[5]) + 12 * somaCinco(e) + 5 * (somaCinco(a) + a[5]);
       let esperada = math.round(total / 30.0) / 10.0;
       return media is number && math.abs(media - esperada) < 0.001;
     }
@@ -925,8 +927,10 @@ service cloud.firestore {
         : request.auth.uid == c.avaliadorEscolhidoUid ? 'escolhido'
         : null;
     }
+    // Autoavaliação ("auto") usa o mesmo formulário do gestor ("fixo") para a mesma pessoa, para
+    // dar um comparativo direto entre as duas visões (decisão de 10/12/2026).
     function modeloDoPapel(c, papelAvaliador) {
-      return papelAvaliador == 'fixo' ? c.modeloGestor : papelAvaliador == 'escolhido' ? 'colega' : 'auto';
+      return papelAvaliador == 'escolhido' ? 'colega' : c.modeloGestor;
     }
 
     // Colega escolhido: pessoa ativa (o Presidente inclusive) que não é a própria pessoa nem o
@@ -958,7 +962,7 @@ service cloud.firestore {
     function donoDoCicloId(cicloId) { return cicloId.split('_')[1]; }
 
     // Configuração do processo. Presidente e Admin abrem/fecham o ciclo, escolhem o ano e o prazo
-    // e editam o texto das perguntas dos quatro formulários.
+    // e editam o texto das perguntas dos três formulários.
     match /configuracoes/avaliacaoDesempenho {
       allow read: if emailVerificado();
       allow create, update: if operadorValido() && ehAdminOuPresidente()
@@ -1088,7 +1092,8 @@ service cloud.firestore {
         && getAfter(caminhoCiclo(d.ano, d.avaliadoUid)).data.concluidas[d.papel] == true
         && perguntasValidas(d.perguntas)
         && notasValidas(d.notas, notasDoPapel(d.papel))
-        // Parecer do gestor, ou a resposta escrita (6ª pergunta) do colega e da autoavaliação.
+        // Parecer do gestor e da autoavaliação (sem pergunta de texto própria), ou a resposta
+        // escrita (6ª pergunta) do colega.
         && d.comentario is string
         && d.comentario.size() >= 1
         && d.comentario.size() <= 2000
