@@ -858,7 +858,7 @@ function renderGestao() {
   const devolutivas = pessoas.filter((uid) => cicloDe(uid)?.devolutivaEm).length;
   const faltando = pessoas.length - fechadas;
 
-  el("gestao-ciclo").innerHTML = `<div class="flex flex-col gap-4">
+  el("gestao-ciclo").innerHTML = `<div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
       <div class="gestao-numeros">
         <div><p class="stat-rotulo">Na tabela</p><p class="stat-valor">${pessoas.length}</p></div>
         <div><p class="stat-rotulo">Nota fechada</p><p class="stat-valor">${fechadas}</p></div>
