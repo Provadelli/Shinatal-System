@@ -3792,6 +3792,9 @@ html.movimento-pausado .cartao-cota::after { animation: none !important; }
 .sf-bonus-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
 .sf-bonus-tipo { font-size: 0.8125rem; font-weight: 600; color: var(--shinatal-ink); }
 .sf-bonus-topo .badge { margin-left: auto; }
+/* Bônus perdido (cancelado automaticamente): fica no histórico, mas visualmente fora do total. */
+.sf-bonus--cancelado { background: transparent; border-style: dashed; opacity: 0.68; }
+.sf-bonus--cancelado .sf-num-inline { font-weight: 500; text-decoration: line-through; color: var(--shinatal-ink-muted); }
 .sf-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
 .sf-botao {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem;

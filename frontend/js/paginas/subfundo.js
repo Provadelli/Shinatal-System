@@ -140,8 +140,9 @@ function bonusHTML(bonus, r) {
     const [rotulo, classe] = b.status === "cancelado" && b.cancelamento === "manual" ? ["Cancelado", "badge-neutro"] : ROTULO_STATUS[b.status] || [b.status, "badge-neutro"];
     const aviso = divergenciaBonus(b, estado.sub.calculados[b.id]);
     const avisoHTML = aviso ? `<span class="badge badge-perigo">${aviso.motivo === "valor" ? `Cálculo atual: ${reais(aviso.valorCalculado)}` : "Perdeu o direito depois do pagamento"}</span>` : "";
+    const cancelado = b.status === "cancelado";
     return `
-      <li class="sf-bonus">
+      <li class="sf-bonus${cancelado ? " sf-bonus--cancelado" : ""}">
         <div class="sf-bonus-topo">
           <span class="sf-bonus-tipo">${ROTULO_TIPO[b.tipo]}</span>
           <strong class="sf-num-inline">${reais(b.valorCentavos)}</strong>
