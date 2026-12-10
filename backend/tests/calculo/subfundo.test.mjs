@@ -61,11 +61,14 @@ test("bônus por avaliação usa o percentual do conceito; conceito sem percentu
   assert.ok(!bonus.some((b) => b.uid === "carla" && b.tipo === "excelencia"), "avaliação negativa tira os 3%");
 });
 
-test("punido perde também o bônus por avaliação", () => {
+test("punido perde o bônus de boa conduta, mas a avaliação segue normal", () => {
   const mapa = { ana: { ...vazio(), avaliacoes: [{ ano: ANO, conceito: "excelente", validadoRH: true }],
     faltas: [{ data: "2026-12-10", justificada: false }] } };
   const { bonus } = cenario(mapa);
-  assert.ok(!bonus.some((b) => b.uid === "ana"), "falta antes do fechamento tira os dois bônus");
+  assert.ok(!bonus.some((b) => b.uid === "ana" && b.tipo === "excelencia"), "falta antes do fechamento tira o bônus de boa conduta");
+  const av = bonus.find((b) => b.uid === "ana" && b.tipo === "avaliacao");
+  assert.ok(av, "a avaliação paga mesmo com punição no ano");
+  assert.equal(av.valorCentavos, 5000);
 });
 
 test("punição depois da confirmação derruba o bônus; o pago fica e gera aviso", () => {

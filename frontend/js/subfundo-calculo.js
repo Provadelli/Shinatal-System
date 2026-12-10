@@ -15,7 +15,9 @@
  *   • bônus: percentual da cota base. "Sem punição" (o antigo adicional de 3%) e um percentual por
  *     conceito da avaliação de desempenho, definidos pelo Presidente; campo vazio não gera bônus;
  *   • a pagar = previsto + confirmado; o bônus para de acompanhar o cálculo ao ser confirmado;
- *   • punição até o fechamento (15/12) derruba o bônus, mesmo confirmado; só o pago fica (com aviso);
+ *   • punição até o fechamento (15/12) derruba o bônus de boa conduta ("sem punição"), mesmo confirmado,
+ *     só o pago fica (com aviso); a avaliação de desempenho não é afetada pela punição (decisão de 10/12/2026,
+ *     que substitui a de 07/12: punido perde só o bônus de boa conduta, não os dois);
  *   • desligado no ano: a parte dele inteira vai para o subfundo;
  *   • o que falta é completado pela empresa; a sobra permanece no subfundo.
  */
@@ -132,7 +134,9 @@ export function calcularPunicoesSubfundo(distribuicao, mapaDados, ano) {
  * Bônus que o subfundo deveria registrar. Só para quem tem cota (elegível e base acima de zero).
  *   • excelencia: quem não teve nenhuma punição no ano (a mesma condição do antigo adicional de 3%);
  *   • avaliacao: quem tem avaliação de desempenho com o "ok" do Presidente e percentual definido para o conceito,
- *     desde que não tenha punição no ano (decisão da direção em 07/12/2026: punido perde os dois bônus).
+ *     independente de punição no ano (decisão da direção em 10/12/2026: a punição cancela só o bônus de boa
+ *     conduta acima; a avaliação segue seu próprio cálculo e paga normalmente, mesmo que o colaborador tenha
+ *     sido punido no ano).
  * @returns {Record<string, object>} id → { ano, uid, tipo, conceito, baseCentavos, percentual, valorCentavos }
  */
 export function calcularBonusSubfundo(distribuicao, ano, percentuais) {
@@ -146,7 +150,7 @@ export function calcularBonusSubfundo(distribuicao, ano, percentuais) {
     });
     if (r.bonusExcelencia > 0 && p.semPunicao > 0) saida[idBonus(ano, uid, "excelencia")] = novo("excelencia", null, p.semPunicao);
     const conceito = r.avaliacao?.conceito;
-    if (conceito && !r.punido && p[conceito] > 0) saida[idBonus(ano, uid, "avaliacao")] = novo("avaliacao", conceito, p[conceito]);
+    if (conceito && p[conceito] > 0) saida[idBonus(ano, uid, "avaliacao")] = novo("avaliacao", conceito, p[conceito]);
   }
   return saida;
 }

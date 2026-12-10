@@ -88,7 +88,7 @@ function avaliacaoHTML(r) {
   // Bônus pelo percentual vigente do subfundo; os descontos são os do regulamento, já tirados da cota.
   const pct = (v) => String(v ?? 0).replace(".", ",");
   const efeito = c === "excelente" || c === "bom"
-    ? (r.punido ? "sem bônus (punição)" : `+${pct(estado.sub?.percentuais?.[c])}%`)
+    ? `+${pct(estado.sub?.percentuais?.[c])}%`
     : { regular: "-5%", insatisfatorio: "-15%" }[c];
   return `<span class="sf-avaliacao"><span class="registro-detalhe">Avaliação</span> <span class="badge ${CLASSE_CONCEITO[c]}">${ROTULO_CONCEITO[c]} ${efeito}</span></span>`;
 }
