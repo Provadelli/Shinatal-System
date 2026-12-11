@@ -398,7 +398,7 @@ function ativarRevelacaoAoRolar(seletor = "[data-reveal]") {
         obs.unobserve(entrada.target);
       }
     });
-  }, { threshold: 0.15 });
+  }, { threshold: 0 }); // 0, nunca uma fração: bloco mais alto que a tela não chegaria nela e ficaria invisível
 
   elementos.forEach((el) => {
     el.classList.add("reveal-on-scroll");
