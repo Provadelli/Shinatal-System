@@ -555,7 +555,7 @@ service cloud.firestore {
         || (operadorValido() && fechamentoDeDesempenho(id));
       allow update: if operadorValido() && ehPresidente() && avaliacaoValida() && alvoInalterado();
       allow delete: if (operadorValido() && podeAvaliar() && lancamentoDeTerceiro())
-        || (cancelamentoDeTeste() && id.matches('^desempenho_[0-9]{4}_.+$'));
+        || (reinicioDeAno() && id.matches('^desempenho_[0-9]{4}_.+$'));
     }
 
     // -------------------------------------------------------------
@@ -818,7 +818,8 @@ service cloud.firestore {
     // Avaliação de desempenho (Seção 11) — novo esquema de 12/2026: três avaliações por pessoa.
     //
     //   1. O Presidente ou o Admin abre o ciclo do ano (configuracoes/avaliacaoDesempenho), com
-    //      prazo final (`prazoFim`) e o texto dos três formulários (`modelos`).
+    //      o texto dos três formulários (`modelos`). Não há prazo: o ciclo fecha quando o
+    //      Presidente ou o Admin o fecham, e o que já foi enviado continua valendo.
     //   2. Cada pessoa da tabela de gestores (configuracoes/avaliadoresFixos, gravada só pelo
     //      script backend/scripts/avaliadores-fixos.mjs) tem um ciclo (ciclosAvaliacao/{ano}_{uid}),
     //      criado por ela ou pelo gestor dela. O gestor ("fixo") e o formulário dele (Liderança
@@ -829,7 +830,7 @@ service cloud.firestore {
     //      Liderado); o colega responde o dele (5 notas + texto). Gravam em
     //      respostasAvaliacao/{ano}_{avaliado}_{papel} (papel fixo|escolhido|auto, imutável). A
     //      resposta e a marcação em `ciclo.concluidas` andam juntas na mesma escrita em lote
-    //      (getAfter/existsAfter amarram uma à outra). Nada é aceito depois do prazo.
+    //      (getAfter/existsAfter amarram uma à outra). Nada é aceito com o ciclo fechado.
     //   4. Com as três concluídas, a NOTA FECHA: a própria pessoa (ao abrir a página) ou o
     //      Presidente grava nota e conceito no ciclo e cria a avaliacoes/{id} que o motor de
     //      cálculo já lê. A REGRA refaz a nota 70/20/10 a partir das respostas gravadas e confere
@@ -845,11 +846,10 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/configuracoes/avaliacaoDesempenho).data;
     }
     // Se a configuração nunca foi criada, get() falha e a regra nega: o processo nasce fechado
-    // até o Presidente abri-lo. Depois de `prazoFim`, nada novo é aceito.
+    // até o Presidente abri-lo. Fechado, nada novo é aceito (o que já foi enviado fica).
     function cicloAberto(ano) {
       let c = configAvaliacao();
-      return c.ativo == true && c.ano == ano
-        && (c.get('prazoFim', null) == null || request.time <= c.prazoFim);
+      return c.ativo == true && c.ano == ano;
     }
     function tabelaGestores() {
       return get(/databases/$(database)/documents/configuracoes/avaliadoresFixos).data;
@@ -961,18 +961,17 @@ service cloud.firestore {
     }
     function donoDoCicloId(cicloId) { return cicloId.split('_')[1]; }
 
-    // Configuração do processo. Presidente e Admin abrem/fecham o ciclo, escolhem o ano e o prazo
+    // Configuração do processo. Presidente e Admin abrem/fecham o ciclo, escolhem o ano
     // e editam o texto das perguntas dos três formulários.
     match /configuracoes/avaliacaoDesempenho {
       allow read: if emailVerificado();
       allow create, update: if operadorValido() && ehAdminOuPresidente()
         && request.resource.data.keys().hasAll(['ativo', 'ano', 'modelos', 'atualizadoPor', 'atualizadoEm'])
-        && request.resource.data.keys().hasOnly(['ativo', 'ano', 'modelos', 'prazoFim', 'atualizadoPor', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['ativo', 'ano', 'modelos', 'atualizadoPor', 'atualizadoEm'])
         && request.resource.data.ativo is bool
         && request.resource.data.ano is int
         && request.resource.data.ano >= request.time.year() - 1
         && request.resource.data.ano <= request.time.year() + 1
-        && (request.resource.data.get('prazoFim', null) == null || request.resource.data.prazoFim is timestamp)
         && modelosValidos(request.resource.data.modelos)
         && request.resource.data.atualizadoPor == request.auth.uid
         && request.resource.data.atualizadoEm == request.time;
@@ -986,11 +985,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // TEMPORÁRIO (fase de testes, 12/2026): Presidente ou Admin removem a avaliação de uma pessoa,
-    // apagando ciclo, respostas, devolutiva e o lançamento da nota, para refazer do zero.
-    // Tirar antes da versão final.
-    function cancelamentoDeTeste() {
-      return operadorValido() && ehAdminOuPresidente();
+    // Virada de ano: Presidente ou Admin apagam todas as avaliações do ano (ciclos, respostas,
+    // devolutivas e lançamentos da nota) para começar o próximo do zero. Só com o ciclo FECHADO:
+    // enquanto ele está aberto, nada do que as pessoas já enviaram pode ser apagado.
+    function reinicioDeAno() {
+      return operadorValido() && ehAdminOuPresidente() && configAvaliacao().ativo == false;
     }
 
     match /ciclosAvaliacao/{cicloId} {
@@ -1072,7 +1071,7 @@ service cloud.firestore {
             && existsAfter(caminhoDevolutiva(resource.data.ano, resource.data.uid)))
         );
 
-      allow delete: if cancelamentoDeTeste();
+      allow delete: if reinicioDeAno();
     }
 
     function respostaValida(respostaId) {
@@ -1109,7 +1108,7 @@ service cloud.firestore {
       );
       allow create: if operadorValido() && respostaValida(respostaId);
       allow update: if false;
-      allow delete: if cancelamentoDeTeste();
+      allow delete: if reinicioDeAno();
     }
 
     // Devolutiva do avaliado ao próprio gestor, depois da nota fechada. Opcional e imutável.
@@ -1136,7 +1135,7 @@ service cloud.firestore {
         && request.resource.data.criadoEm == request.time
         && getAfter(caminhoCiclo(request.resource.data.ano, request.auth.uid)).data.devolutivaEm == request.time;
       allow update: if false;
-      allow delete: if cancelamentoDeTeste();
+      allow delete: if reinicioDeAno();
     }
     // -------------------------------------------------------------
     // Subfundo das punições (decisão da direção, 12/2026). O que cada um perde por punição ou

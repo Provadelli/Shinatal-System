@@ -112,7 +112,6 @@
         <h2 id="avisos-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>Para fazer</h2>
         <span id="avisos-total" class="badge badge-atencao"></span>
       </div>
-      <p id="avisos-prazo" class="cartao-corpo !py-0 registro-detalhe" hidden></p>
       <ul id="lista-avisos" class="lista-registros" aria-live="polite"></ul>
     </section>
 
@@ -163,18 +162,6 @@
       </div>
     </section>
 
-    <!-- TEMPORÁRIO (fase de testes): o Admin remove a avaliação de alguém. Tirar na versão final. -->
-    <section id="secao-remover" class="cartao" aria-labelledby="remover-titulo" hidden>
-      <div class="cartao-cabecalho">
-        <h2 id="remover-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">delete</span>Remover avaliação</h2>
-        <span class="badge badge-atencao">Período de teste</span>
-      </div>
-      <div class="cartao-corpo">
-        <p class="registro-detalhe !mt-0 mb-3">Apaga a escolha do colega, as avaliações enviadas, a nota e a devolutiva da pessoa neste ano, para ela recomeçar do zero.</p>
-        <ul id="lista-remover" class="lista-remover"></ul>
-      </div>
-    </section>
-
     <section id="secao-perguntas" class="cartao" aria-labelledby="perguntas-titulo" hidden>
       <div class="cartao-cabecalho flex-wrap">
         <h2 id="perguntas-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">edit_note</span>Formulários</h2>
@@ -185,6 +172,17 @@
         <p id="modelo-descricao" class="registro-detalhe !mt-0"></p>
         <ol id="lista-perguntas" class="lista-perguntas" role="tabpanel" aria-labelledby="perguntas-titulo"></ol>
         <p class="registro-detalhe">Use o lápis para editar uma pergunta. A mudança vale para as próximas avaliações; as já enviadas guardam o texto da época.</p>
+      </div>
+    </section>
+
+    <!-- Virada de ano (Presidente e Admin). Só aparece com o ciclo fechado. -->
+    <section id="secao-virada" class="cartao zona-risco" aria-labelledby="virada-titulo" hidden>
+      <div class="cartao-cabecalho">
+        <h2 id="virada-titulo" class="cartao-titulo"><span class="material-symbols-outlined" aria-hidden="true">history</span>Preparar o próximo ciclo</h2>
+      </div>
+      <div class="cartao-corpo">
+        <p id="virada-texto" class="registro-detalhe !mt-0 mb-4"></p>
+        <button type="button" id="botao-virada" class="btn-pilula btn-pilula--vidro btn-pilula--compacto btn-remover"><span class="material-symbols-outlined" aria-hidden="true">delete</span><span id="botao-virada-texto"></span></button>
       </div>
     </section>
   </div>

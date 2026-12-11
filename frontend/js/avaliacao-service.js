@@ -1,7 +1,8 @@
 // Shinatal — Avaliação de desempenho (Seção 11, novo esquema de 12/2026): acesso ao Firestore.
 //
 // Fluxo (cada passo é validado de verdade em backend/firestore.rules):
-//   1. O Presidente ou o Admin abre o ciclo do ano, com prazo final e os quatro formulários
+//   1. O Presidente ou o Admin abre o ciclo do ano, com os três formulários (sem prazo: o ciclo
+//      fica aberto até ser fechado, e o que já foi enviado continua valendo)
 //      (configuracoes/avaliacaoDesempenho).
 //   2. Cada pessoa da tabela de gestores (configuracoes/avaliadoresFixos) tem o ciclo
 //      ciclosAvaliacao/{ano}_{uid}, criado por ela ou pelo gestor dela, e escolhe um colega.
@@ -14,7 +15,7 @@
 import { db } from "./firebase-init.js";
 import {
   doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, query, where, onSnapshot,
-  writeBatch, runTransaction, serverTimestamp, Timestamp
+  writeBatch, runTransaction, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import {
   calcularNotaFinal, mediaDaAvaliacao, mediaParcial, conceitoPorMedia, formatarNota, avaliacoesConcluidas,
@@ -51,17 +52,14 @@ function avisarErro(contexto) {
   return (erro) => console.error(`[Shinatal] Falha ao ler ${contexto} (as regras do Firestore foram publicadas?):`, erro);
 }
 
-/** O ciclo aceita avaliações agora (ativo, do ano certo e dentro do prazo)? */
+/** O ciclo aceita avaliações agora (ativo e do ano certo)? Não há prazo: fecha quando é fechado. */
 function cicloEstaAberto(config, ano = config?.ano) {
-  if (!config?.ativo || config.ano !== ano) return false;
-  const prazo = config.prazoFim?.toDate?.();
-  return !prazo || Date.now() <= prazo.getTime();
+  return !!config?.ativo && config.ano === ano;
 }
 
-/** O prazo já passou (ou o ciclo foi desativado depois de aberto)? */
-function prazoEncerrado(config) {
-  const prazo = config?.prazoFim?.toDate?.();
-  return !!prazo && Date.now() > prazo.getTime();
+/** O ciclo do ano configurado foi aberto e depois fechado (as avaliações enviadas continuam valendo)? */
+function cicloFechado(config) {
+  return !!config && config.ativo === false;
 }
 
 /** Configuração do processo; `null` quando nunca foi criada (processo fechado). */
@@ -72,22 +70,9 @@ function assinarConfig(cb) {
   });
 }
 
-/**
- * Grava a configuração. `prazo` é a data final no formato AAAA-MM-DD (o ciclo aceita envios até
- * 23h59 desse dia, horário de Brasília) ou null para sem prazo.
- */
-async function salvarConfig({ ativo, ano, modelos, prazo }, uid) {
-  const dados = { ativo, ano, modelos, atualizadoPor: uid, atualizadoEm: serverTimestamp() };
-  if (prazo) dados.prazoFim = Timestamp.fromDate(new Date(`${prazo}T23:59:59-03:00`));
-  await setDoc(refConfig(), dados);
-}
-
-/** Prazo da configuração como AAAA-MM-DD (para o campo de data), ou "". */
-function prazoComoData(config) {
-  const d = config?.prazoFim?.toDate?.();
-  if (!d) return "";
-  const brasilia = new Date(d.getTime() - 3 * 3600 * 1000);
-  return brasilia.toISOString().slice(0, 10);
+/** Grava a configuração inteira (abrir/fechar o ciclo, ano e texto dos formulários). */
+async function salvarConfig({ ativo, ano, modelos }, uid) {
+  await setDoc(refConfig(), { ativo, ano, modelos, atualizadoPor: uid, atualizadoEm: serverTimestamp() });
 }
 
 /** Tabela oficial: { pares: { avaliado: gestor }, modelos: { avaliado: "lideranca"|"liderado" } }. */
@@ -270,7 +255,7 @@ async function buscarDevolutiva(ano, uid) {
 
 /**
  * Pendências ao vivo de quem está logado (alimenta o contador da navegação e os avisos).
- * Segue o ano da configuração; sem configuração, o ano corrente. Fora do prazo, nada é pendência.
+ * Segue o ano da configuração; sem configuração, o ano corrente. Com o ciclo fechado, nada é pendência.
  * @returns {() => void} cancela as assinaturas
  */
 function assinarPendencias(papel, uid, cb) {
@@ -302,20 +287,31 @@ function assinarPendencias(papel, uid, cb) {
 }
 
 /**
- * TEMPORÁRIO (fase de testes, 12/2026): apaga tudo da avaliação de `uid` no ano (ciclo, as três
- * respostas, a devolutiva e o lançamento da nota), para a pessoa refazer do zero. Presidente ou Admin.
- * Tirar junto com a regra cancelamentoDeTeste() antes da versão final.
+ * Virada de ano: apaga todas as avaliações de `ano` (ciclo, as três respostas, a devolutiva e o
+ * lançamento da nota de cada pessoa). Presidente ou Admin, e só com o ciclo FECHADO: a regra
+ * reinicioDeAno() recusa qualquer exclusão enquanto o ciclo está aberto.
+ * Os ids são montados a partir de `uids` (o Admin não lê ciclos nem respostas, então não dá para
+ * listá-los por consulta); apagar um documento que não existe não é erro.
+ * @returns {Promise<number>} quantas pessoas foram processadas
  */
-async function cancelarAvaliacao(ano, uid) {
-  const lote = writeBatch(db);
-  PAPEIS.forEach((p) => lote.delete(refResposta(ano, uid, p)));
-  // Apagar algo que não existe é permitido, mas a regra de avaliacoes lê o documento: só entra se existir.
-  const refNota = doc(db, "avaliacoes", `desempenho_${ano}_${uid}`);
-  const nota = await getDoc(refNota).catch(() => null);
-  if (nota?.exists()) lote.delete(refNota);
-  lote.delete(refDevolutiva(ano, uid));
-  lote.delete(refCiclo(ano, uid));
-  await lote.commit();
+async function apagarAvaliacoesDoAno(ano, uids) {
+  const POR_LOTE = 80; // até 6 exclusões por pessoa: fica abaixo do limite de 500 por lote
+  const lista = [...new Set(uids)];
+  for (let i = 0; i < lista.length; i += POR_LOTE) {
+    const fatia = lista.slice(i, i + POR_LOTE);
+    // A regra de avaliacoes lê o documento: só entra no lote a nota que existe.
+    const notas = await Promise.all(fatia.map((uid) =>
+      getDoc(doc(db, "avaliacoes", `desempenho_${ano}_${uid}`)).catch(() => null)));
+    const lote = writeBatch(db);
+    fatia.forEach((uid, j) => {
+      PAPEIS.forEach((p) => lote.delete(refResposta(ano, uid, p)));
+      lote.delete(refDevolutiva(ano, uid));
+      lote.delete(refCiclo(ano, uid));
+      if (notas[j]?.exists()) lote.delete(notas[j].ref);
+    });
+    await lote.commit();
+  }
+  return lista.length;
 }
 
 export {
@@ -324,9 +320,9 @@ export {
   modeloDoPapel, perguntasDoModelo, partesDaPergunta, ehPerguntaDeTexto,
   calcularNotaFinal, mediaDaAvaliacao, mediaParcial, conceitoPorMedia, formatarNota, avaliacoesConcluidas, quantasConcluidas,
   passosDoCiclo, progressoDosPassos, etapaDoCiclo, calcularPendencias, NOTA_MAXIMA, PESOS,
-  cicloEstaAberto, prazoEncerrado, prazoComoData, lideradosDe,
+  cicloEstaAberto, cicloFechado, lideradosDe,
   assinarConfig, salvarConfig, assinarTabelaGestores, assinarMeuCiclo, assinarCiclosVisiveis,
   garantirCiclo, escolherColega, enviarAvaliacao, buscarRespostas, buscarMinhaResposta,
   fecharNota, marcarResultadoLido, enviarDevolutiva, buscarDevolutiva, assinarPendencias,
-  cancelarAvaliacao
+  apagarAvaliacoesDoAno
 };

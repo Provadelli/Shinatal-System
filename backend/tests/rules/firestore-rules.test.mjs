@@ -977,20 +977,17 @@ const MODELOS = {
   lideranca: seisPerguntas("Liderança"), liderado: seisPerguntas("Liderado"), colega: seisPerguntas("Colega")
 };
 const PARECER = "Parecer com mais de vinte caracteres.";
-const NO_FUTURO = () => Timestamp.fromMillis(Date.now() + 86400000);
-const NO_PASSADO = () => Timestamp.fromMillis(Date.now() - 60000);
-
-async function definirConfig({ ativo = true, ano = ANO, prazoFim = NO_FUTURO() } = {}) {
+async function definirConfig({ ativo = true, ano = ANO } = {}) {
   await semRegras((db) => setDoc(doc(db, "configuracoes", "avaliacaoDesempenho"),
-    { ativo, ano, modelos: MODELOS, prazoFim, atualizadoPor: "pres1", atualizadoEm: Timestamp.now() }));
+    { ativo, ano, modelos: MODELOS, atualizadoPor: "pres1", atualizadoEm: Timestamp.now() }));
 }
 
-async function cenarioAvaliacao({ ativo = true, prazoFim } = {}) {
+async function cenarioAvaliacao({ ativo = true } = {}) {
   for (const [uid, role] of [["pres1", "presidente"], ["rh1", "rh"], ["fixoA", "colaborador"], ["colabA", "colaborador"],
     ["colabB", "colaborador"], ["colabC", "colaborador"], ["liderL", "colaborador"]]) {
     await seedUsuario(uid, role);
   }
-  await definirConfig({ ativo, ...(prazoFim ? { prazoFim } : {}) });
+  await definirConfig({ ativo });
   await semRegras((db) => setDoc(doc(db, "configuracoes", "avaliadoresFixos"), {
     pares: { colabA: "fixoA", liderL: "pres1", rh1: "fixoA" },
     modelos: { colabA: "liderado", liderL: "lideranca", rh1: "liderado" }
@@ -1064,15 +1061,13 @@ function enviarDevolutiva(db, { texto = "Obrigada pela avaliação, vou melhorar
 }
 
 describe("configuracoes/avaliacaoDesempenho", () => {
-  const config = (uid, extra = {}) => ({ ativo: true, ano: ANO, modelos: MODELOS, prazoFim: NO_FUTURO(), atualizadoPor: uid, atualizadoEm: serverTimestamp(), ...extra });
+  const config = (uid, extra = {}) => ({ ativo: true, ano: ANO, modelos: MODELOS, atualizadoPor: uid, atualizadoEm: serverTimestamp(), ...extra });
 
-  it("Presidente abre e fecha o ciclo, com ou sem prazo", async () => {
+  it("Presidente abre e fecha o ciclo", async () => {
     await seedUsuario("pres1", "presidente");
     const ref = doc(ctx("pres1").firestore(), "configuracoes", "avaliacaoDesempenho");
     await assertSucceeds(setDoc(ref, config("pres1")));
     await assertSucceeds(setDoc(ref, config("pres1", { ativo: false })));
-    const { prazoFim, ...semPrazo } = config("pres1");
-    await assertSucceeds(setDoc(ref, semPrazo));
   });
 
   it("Admin também abre, troca o ano e edita uma pergunta de um formulário", async () => {
@@ -1095,7 +1090,7 @@ describe("configuracoes/avaliacaoDesempenho", () => {
     await assertSucceeds(getDoc(doc(ctx("colabA").firestore(), "configuracoes", "avaliacaoDesempenho")));
   });
 
-  it("formulários fora do formato, autoria forjada, prazo inválido, ano distante e campo extra falham", async () => {
+  it("formulários fora do formato, autoria forjada, prazo (não existe mais), ano distante e campo extra falham", async () => {
     await seedUsuario("pres1", "presidente");
     const ref = doc(ctx("pres1").firestore(), "configuracoes", "avaliacaoDesempenho");
     await assertFails(setDoc(ref, config("pres1", { modelos: { ...MODELOS, liderado: MODELOS.liderado.slice(0, 5) } })));
@@ -1104,7 +1099,7 @@ describe("configuracoes/avaliacaoDesempenho", () => {
     await assertFails(setDoc(ref, config("pres1", { modelos: semColega })));
     await assertFails(setDoc(ref, config("pres1", { modelos: { ...MODELOS, extra: MODELOS.liderado } })));
     await assertFails(setDoc(ref, config("pres1", { perguntas: MODELOS.liderado })));
-    await assertFails(setDoc(ref, config("pres1", { prazoFim: "2026-12-14" })));
+    await assertFails(setDoc(ref, config("pres1", { prazoFim: Timestamp.fromMillis(Date.now() + 86400000) })));
     await assertFails(setDoc(ref, config("pres1", { atualizadoPor: "outro" })));
     await assertFails(setDoc(ref, config("pres1", { extra: 1 })));
     await assertFails(setDoc(ref, config("pres1", { ano: ANO + 5 })));
@@ -1169,11 +1164,12 @@ describe("ciclosAvaliacao: criação e escolha do colega", () => {
     await assertFails(setDoc(ref, novoCiclo("colabA", "fixoA", "fantasma")));
   });
 
-  it("com o ciclo desativado ou depois do prazo, ninguém cria nem escolhe", async () => {
+  it("com o ciclo fechado ou aberto para outro ano, ninguém cria nem escolhe", async () => {
     await cenarioAvaliacao({ ativo: false });
     await assertFails(setDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), novoCiclo("colabA", "fixoA", "colabB")));
-    await cenarioAvaliacao({ prazoFim: NO_PASSADO() });
+    await definirConfig({ ano: ANO + 1 });
     await assertFails(setDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), novoCiclo("colabA", "fixoA", "colabB")));
+    await definirConfig({ ativo: false });
     await semearCiclo("colabA", "fixoA", null);
     await assertFails(updateDoc(doc(ctx("colabA").firestore(), "ciclosAvaliacao", `${ANO}_colabA`), { avaliadorEscolhidoUid: "colabB", atualizadoEm: serverTimestamp() }));
   });
@@ -1294,11 +1290,10 @@ describe("respostasAvaliacao: as três avaliações", () => {
     await assertFails(lote.commit());
   });
 
-  it("com o ciclo desativado ou depois do prazo não há novas avaliações", async () => {
+  it("com o ciclo fechado não há novas avaliações", async () => {
     await cenarioAvaliacao({ ativo: false });
     await semearCiclo("colabA", "fixoA", "colabB");
     await assertFails(responder(ctx("colabB").firestore(), "escolhido", respostaDe("colabB", "escolhido")));
-    await cenarioAvaliacao({ prazoFim: NO_PASSADO() });
     await assertFails(responder(ctx("colabA").firestore(), "auto", respostaDe("colabA", "auto")));
   });
 
@@ -1309,7 +1304,8 @@ describe("respostasAvaliacao: as três avaliações", () => {
     await assertFails(updateDoc(ref("colabB"), { notas: [5, 5, 5, 5, 5] }));
     await assertFails(deleteDoc(ref("colabB")));
     await assertFails(updateDoc(ref("pres1"), { notas: [5, 5, 5, 5, 5] }));
-    // Presidente e Admin podem apagar só durante a fase de testes (cancelamentoDeTeste); ver o teste TEMPORÁRIO.
+    // Com o ciclo aberto nem o Presidente apaga: só na virada de ano, com o ciclo fechado.
+    await assertFails(deleteDoc(ref("pres1")));
   });
 });
 
@@ -1407,8 +1403,8 @@ describe("fechamento da nota (70/20/10)", () => {
       { notaFechadaEm: serverTimestamp(), media: 5, conceito: "excelente", atualizadoEm: serverTimestamp() }));
   });
 
-  it("o fechamento vale depois do prazo (as avaliações já estavam enviadas)", async () => {
-    await cenarioAvaliacao({ prazoFim: NO_PASSADO() });
+  it("o fechamento da nota vale com o ciclo fechado (as avaliações já estavam enviadas)", async () => {
+    await cenarioAvaliacao({ ativo: false });
     await semearCicloConcluido();
     await assertSucceeds(fecharNota(ctx("colabA").firestore(), { media: 4.4, conceito: "bom" }));
   });
@@ -1496,8 +1492,24 @@ describe("resultado lido e devolutiva", () => {
     await assertFails(setDoc(doc(ctx("colabA").firestore(), "respostasAoPresidente", `${ANO}_colabA`), { uid: "colabA", ano: ANO, texto: "Oi.", criadoEm: serverTimestamp() }));
   });
 
-  it("TEMPORÁRIO: Presidente e Admin removem a avaliação de alguém; os demais não", async () => {
+  it("virada de ano: com o ciclo aberto ninguém apaga nada, nem Presidente nem Admin", async () => {
     await cenarioAvaliacao();
+    await seedUsuario("admin1", "admin");
+    await semearCicloConcluido({ notaFechadaEm: Timestamp.now(), media: 4.4, conceito: "bom", devolutivaEm: Timestamp.now() });
+    await semRegras(async (db) => {
+      await setDoc(doc(db, "devolutivas", `${ANO}_colabA`), { uid: "colabA", ano: ANO, gestorUid: "fixoA", texto: "Obrigada.", criadoEm: Timestamp.now() });
+      await setDoc(doc(db, "avaliacoes", `desempenho_${ANO}_colabA`), { uid: "colabA", ano: ANO, conceito: "bom", validadoRH: true, avaliadoPor: "colabA", criadoEm: Timestamp.now() });
+    });
+    // (O lançamento em `avaliacoes` segue a regra geral de lançamentos: some junto quando o
+    // cadastro da pessoa é excluído na Gestão. Aqui ficam as três coleções da avaliação.)
+    const alvos = [["respostasAvaliacao", `${ANO}_colabA_fixo`], ["devolutivas", `${ANO}_colabA`], ["ciclosAvaliacao", `${ANO}_colabA`]];
+    for (const uid of ["pres1", "admin1"]) {
+      for (const [col, id] of alvos) await assertFails(deleteDoc(doc(ctx(uid).firestore(), col, id)));
+    }
+  });
+
+  it("virada de ano: com o ciclo fechado, Presidente e Admin apagam tudo; os demais não", async () => {
+    await cenarioAvaliacao({ ativo: false });
     await seedUsuario("admin1", "admin");
     const nota = ["avaliacoes", `desempenho_${ANO}_colabA`];
     const outros = [["respostasAvaliacao", `${ANO}_colabA_fixo`], ["devolutivas", `${ANO}_colabA`], ["ciclosAvaliacao", `${ANO}_colabA`]];

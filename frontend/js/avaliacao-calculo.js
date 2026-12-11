@@ -101,13 +101,13 @@ export function progressoDosPassos(passos) {
 /**
  * Etapa de uma pessoa no painel do Presidente.
  * @param {object|null} ciclo
- * @param {boolean} prazoEncerrado o ciclo já fechou (depois do prazo ou desativado)
+ * @param {boolean} cicloFechado o ciclo já foi fechado pelo Presidente ou pelo Admin
  * @returns {{chave:"aguardando"|"avaliacao"|"nota"|"devolutiva"|"sem_nota", rotulo:string}}
  */
-export function etapaDoCiclo(ciclo, prazoEncerrado = false) {
+export function etapaDoCiclo(ciclo, cicloFechado = false) {
   if (ciclo?.devolutivaEm) return { chave: "devolutiva", rotulo: "Devolutiva recebida" };
   if (ciclo?.notaFechadaEm) return { chave: "nota", rotulo: "Nota fechada" };
-  if (prazoEncerrado && !avaliacoesConcluidas(ciclo)) return { chave: "sem_nota", rotulo: "Sem nota (não concluiu)" };
+  if (cicloFechado && !avaliacoesConcluidas(ciclo)) return { chave: "sem_nota", rotulo: "Sem nota (não concluiu)" };
   if (!ciclo?.avaliadorEscolhidoUid && quantasConcluidas(ciclo) === 0) return { chave: "aguardando", rotulo: "Aguardando escolha" };
   return { chave: "avaliacao", rotulo: `Em avaliação (${quantasConcluidas(ciclo)}/3)` };
 }

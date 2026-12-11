@@ -6,8 +6,9 @@
 //   - Minha avaliação: a linha do tempo de 7 marcos, a escolha do colega, o resultado e a
 //     devolutiva (só para quem está na tabela de gestores).
 //   - Minha equipe: o gestor acompanha os liderados e lê as devolutivas recebidas.
-//   - Acompanhamento (Presidente): prazo, abrir/fechar o ciclo, etapa e notas de cada pessoa.
-//   - Formulários (Presidente e Admin): as 6 perguntas dos 4 formulários, uma a uma com o lápis.
+//   - Acompanhamento (Presidente): abrir/fechar o ciclo, etapa e notas de cada pessoa.
+//   - Formulários (Presidente e Admin): as 6 perguntas dos 3 formulários, uma a uma com o lápis.
+//   - Virada de ano (Presidente e Admin): com o ciclo fechado, apaga as avaliações do ano.
 // As permissões de verdade estão em backend/firestore.rules; aqui só se monta a tela.
 import { db } from "../firebase-init.js";
 import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
@@ -20,10 +21,10 @@ import {
   modeloDoPapel, perguntasDoModelo, partesDaPergunta,
   mediaDaAvaliacao, mediaParcial, formatarNota, avaliacoesConcluidas, quantasConcluidas,
   passosDoCiclo, progressoDosPassos, etapaDoCiclo, calcularPendencias,
-  cicloEstaAberto, prazoEncerrado, prazoComoData, lideradosDe,
+  cicloEstaAberto, cicloFechado, lideradosDe,
   assinarConfig, salvarConfig, assinarTabelaGestores, assinarCiclosVisiveis,
   escolherColega, enviarAvaliacao, buscarRespostas, fecharNota, marcarResultadoLido,
-  enviarDevolutiva, buscarDevolutiva, cancelarAvaliacao
+  enviarDevolutiva, buscarDevolutiva, apagarAvaliacoesDoAno
 } from "../avaliacao-service.js";
 
 const perfil = await exigirAutenticacao(null);
@@ -41,7 +42,7 @@ const el = (id) => document.getElementById(id);
 const icones = {
   avaliar: "rate_review", auto: "edit_note", escolher: "groups", fechar: "lock", abrir: "lock_open",
   feito: "check_circle", pendente: "schedule", espera: "hourglass_empty", ninguem: "group_off", erro: "error",
-  editar: "edit", salvar: "check", cancelar: "close", remover: "delete", carta: "mark_email_read", relogio: "schedule", selo: "verified"
+  editar: "edit", salvar: "check", cancelar: "close", carta: "mark_email_read", selo: "verified"
 };
 
 const estado = {
@@ -70,6 +71,8 @@ ativarRevelacaoAoRolar();
 
 const anoDoCiclo = () => estado.config?.ano ?? ANO_CORRENTE;
 const aberto = () => cicloEstaAberto(estado.config, anoDoCiclo());
+// Fechado depois de ter rodado (há ciclos no ano). Antes da primeira abertura não é "encerrado".
+const encerrado = () => cicloFechado(estado.config) && !!estado.ciclos?.length;
 const naTabela = (uid = perfil.uid) => !!estado.tabela?.pares?.[uid];
 const meuCiclo = () => estado.ciclos?.find((c) => c.uid === perfil.uid) || null;
 const cicloDe = (uid) => estado.ciclos?.find((c) => c.uid === uid) || null;
@@ -233,19 +236,13 @@ function animarMedias(raiz) {
 }
 
 function traduzirErro(erro, padrao) {
-  if (erro?.code === "permission-denied") return `${padrao} O prazo pode ter terminado ou a etapa já mudou. Recarregue a página.`;
+  if (erro?.code === "permission-denied") return `${padrao} O ciclo pode ter sido fechado ou a etapa já mudou. Recarregue a página.`;
   return padrao;
 }
 
 function dataCurta(ts) {
   const d = ts?.toDate?.();
   return d ? d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "";
-}
-
-function textoPrazo() {
-  const d = estado.config?.prazoFim?.toDate?.();
-  if (!d) return "";
-  return `até ${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "long" })}, 23h59`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -257,9 +254,7 @@ function renderSelo() {
   if (estado.config === undefined) return;
   selo.hidden = false;
   selo.className = `badge ${aberto() ? "badge-sucesso" : "badge-neutro"}`;
-  selo.textContent = aberto()
-    ? `Ciclo ${anoDoCiclo()} aberto${textoPrazo() ? ` ${textoPrazo()}` : ""}`
-    : prazoEncerrado(estado.config) ? `Ciclo ${anoDoCiclo()} encerrado` : `Ciclo ${anoDoCiclo()} fechado`;
+  selo.textContent = aberto() ? `Ciclo ${anoDoCiclo()} aberto` : `Ciclo ${anoDoCiclo()} fechado`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -277,9 +272,6 @@ function renderAvisos() {
   secao.hidden = !pendencias.length;
   if (!pendencias.length) return;
   el("avisos-total").textContent = pendencias.length === 1 ? "1 pendência" : `${pendencias.length} pendências`;
-  const prazo = el("avisos-prazo");
-  prazo.hidden = !textoPrazo();
-  prazo.innerHTML = `<span class="material-symbols-outlined align-middle text-base" aria-hidden="true">${icones.relogio}</span> Prazo: ${escaparHTML(textoPrazo())}. Quem não concluir fica sem nota neste ano.`;
   el("lista-avisos").innerHTML = pendencias.map((p, i) => {
     const nome = escaparHTML(nomeDe(p.avaliadoUid, { completo: false }));
     let titulo, texto, botao, icone;
@@ -409,14 +401,14 @@ async function renderProcesso() {
   secao.hidden = false;
   const ciclo = meuCiclo();
   const conteudo = el("processo-conteudo");
-  el("processo-ano").textContent = `Ciclo ${anoDoCiclo()}${textoPrazo() && aberto() ? `, ${textoPrazo()}` : ""}`;
+  el("processo-ano").textContent = `Ciclo ${anoDoCiclo()}`;
   renderLinhaDoTempo(ciclo);
 
   if (!ciclo?.notaFechadaEm) {
     let topo = "";
     if (!aberto() && !avaliacoesConcluidas(ciclo)) {
-      topo = prazoEncerrado(estado.config)
-        ? vazio(icones.espera, "O prazo terminou", "As três avaliações não foram concluídas a tempo. Neste ano a avaliação fica sem nota: sem desconto e sem bônus por avaliação.")
+      topo = encerrado()
+        ? vazio(icones.espera, "O ciclo foi fechado", "As três avaliações não foram concluídas a tempo. Neste ano a avaliação fica sem nota: sem desconto e sem bônus por avaliação.")
         : vazio(icones.espera, "A avaliação ainda não foi aberta", "Quando o ciclo abrir, você escolhe o colega e faz a sua autoavaliação aqui.");
     } else if (avaliacoesConcluidas(ciclo)) {
       topo = `<div class="fechando-nota" role="status"><span class="fechando-nota-ponto" aria-hidden="true"></span>As três avaliações chegaram. Fechando a sua nota…</div>`;
@@ -856,7 +848,7 @@ function renderGestao() {
   if (!EH_PRESIDENTE || estado.config === undefined || estado.tabela === undefined || estado.ciclos === undefined) { secao.hidden = true; return; }
   secao.hidden = false;
   const pessoas = pessoasDaTabela();
-  const encerrado = prazoEncerrado(estado.config);
+  const fechado = encerrado();
   const fechadas = pessoas.filter((uid) => cicloDe(uid)?.notaFechadaEm).length;
   const devolutivas = pessoas.filter((uid) => cicloDe(uid)?.devolutivaEm).length;
   const faltando = pessoas.length - fechadas;
@@ -883,7 +875,7 @@ function renderGestao() {
   el("corpo-gestao").innerHTML = linhas.length ? linhas.map((uid, i) => {
     const ciclo = cicloDe(uid);
     const u = estado.usuarios.get(uid);
-    const etapa = etapaDoCiclo(ciclo, encerrado);
+    const etapa = etapaDoCiclo(ciclo, fechado);
     const classe = { aguardando: "badge-neutro", avaliacao: "badge-info", nota: "badge-sucesso", devolutiva: "badge-sucesso", sem_nota: "badge-perigo" }[etapa.chave];
     const c = ciclo?.concluidas || {};
     const ponto = (feito, rotulo) => `<span class="ponto-avaliacao ${feito ? "ponto-avaliacao--feito" : ""}" title="${rotulo}: ${feito ? "enviada" : "pendente"}"><span class="sr-only">${rotulo}: ${feito ? "enviada" : "pendente"}. </span><span aria-hidden="true">${rotulo.slice(0, 1)}</span></span>`;
@@ -907,7 +899,6 @@ function renderGestao() {
         <div class="flex justify-end gap-2">
           ${presidentePendente ? `<button type="button" class="btn-pilula btn-pilula--solido btn-pilula--compacto" data-avaliar="${escaparHTML(uid)}">Avaliar</button>` : ""}
           ${ciclo && quantasConcluidas(ciclo) ? `<button type="button" class="btn-pilula btn-pilula--vidro btn-pilula--compacto" data-respostas="${escaparHTML(uid)}">Ver respostas</button>` : ""}
-          ${ciclo ? botaoRemover(uid) : ""}
         </div>
       </td>
     </tr>`;
@@ -926,58 +917,69 @@ el("corpo-gestao").addEventListener("click", (e) => {
   const avaliar = e.target.closest("[data-avaliar]");
   if (avaliar) { abrirGuia({ avaliadoUid: avaliar.dataset.avaliar, papel: "fixo", origem: avaliar }); return; }
   const ver = e.target.closest("[data-respostas]");
-  if (ver) { abrirRespostas(ver.dataset.respostas); return; }
-  const cancelar = e.target.closest("[data-cancelar-avaliacao]");
-  if (cancelar) cancelarAvaliacaoDe(cancelar.dataset.cancelarAvaliacao, cancelar);
+  if (ver) abrirRespostas(ver.dataset.respostas);
 });
 
-// TEMPORÁRIO (fase de testes): apaga a avaliação da pessoa para refazer do zero.
-function botaoRemover(uid) {
-  const nome = escaparHTML(nomeDe(uid, { completo: false }));
-  return `<button type="button" class="btn-pilula btn-pilula--vidro btn-pilula--compacto btn-remover" data-cancelar-avaliacao="${escaparHTML(uid)}" aria-label="Remover a avaliação de ${nome}"><span class="material-symbols-outlined" aria-hidden="true">${icones.remover}</span>Remover avaliação</button>`;
+/* ------------------------------------------------------------------ */
+/* Virada de ano (Presidente e Admin): só com o ciclo fechado           */
+/* ------------------------------------------------------------------ */
+
+/** Quem tem avaliação no ano: a tabela e, para o Presidente, os ciclos que ele enxerga. */
+function pessoasDoAno() {
+  return [...new Set([...pessoasDaTabela(), ...(estado.ciclos || []).map((c) => c.uid)])];
 }
 
-/** Admin não vê o painel de notas: remove por esta lista, montada só com a tabela de gestores. */
-function renderRemover() {
-  const secao = el("secao-remover");
-  if (papel !== "admin" || !estado.tabela) { secao.hidden = true; return; }
+function renderVirada() {
+  const secao = el("secao-virada");
+  // O ciclo precisa estar FECHADO: com ele aberto, a seção nem aparece (e a regra recusa).
+  if (!PODE_EDITAR_PERGUNTAS || !estado.tabela || !cicloFechado(estado.config)) { secao.hidden = true; return; }
   secao.hidden = false;
-  el("lista-remover").innerHTML = pessoasDaTabela().map((uid) => `<li class="remover-item">
-      ${avatar(uid)}<span class="registro-titulo truncate flex-1 min-w-0">${escaparHTML(nomeDe(uid))}</span>${botaoRemover(uid)}
-    </li>`).join("");
+  const ano = anoDoCiclo();
+  el("virada-texto").textContent = `O ciclo ${ano} está fechado. Para começar o próximo do zero, apague as avaliações de ${ano}: ciclos, avaliações enviadas, notas e devolutivas. Faça isso só depois de conferir os resultados; não dá para desfazer.`;
+  el("botao-virada-texto").textContent = `Apagar avaliações de ${ano}`;
 }
-el("lista-remover").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-cancelar-avaliacao]");
-  if (b) cancelarAvaliacaoDe(b.dataset.cancelarAvaliacao, b);
-});
 
-async function cancelarAvaliacaoDe(uid, botao) {
-  const nome = nomeDe(uid, { completo: false });
-  const ok = await confirmarAcao({ titulo: `Remover a avaliação de ${nome}`, mensagem: "Apaga a escolha do colega, as avaliações enviadas, a nota e a devolutiva deste ano. A pessoa recomeça do zero. Não dá para desfazer.", textoConfirmar: "Remover avaliação", perigo: true });
-  if (!ok) return;
+el("botao-virada").addEventListener("click", async (e) => {
+  const botao = e.currentTarget;
+  const ano = anoDoCiclo();
+  if (aberto()) { mostrarToast("Feche o ciclo antes de apagar as avaliações.", "erro"); return; }
+  const pessoas = pessoasDoAno();
+  const comNota = EH_PRESIDENTE ? (estado.ciclos || []).filter((c) => c.notaFechadaEm).length : null;
+  // Dois cartões de confirmação, para não acontecer por acidente.
+  const primeiro = await confirmarAcao({
+    titulo: `Apagar as avaliações de ${ano}?`,
+    mensagem: `Vai apagar a avaliação de ${pessoas.length} ${pessoas.length === 1 ? "pessoa" : "pessoas"}${comNota !== null ? ` (${comNota} com nota fechada)` : ""}: ciclos, avaliações enviadas, notas e devolutivas de ${ano}.`,
+    textoConfirmar: "Continuar",
+    perigo: true
+  });
+  if (!primeiro) return;
+  const segundo = await confirmarAcao({
+    titulo: "Confirmação final",
+    mensagem: `As avaliações de ${ano} serão apagadas de vez e não dá para desfazer. As notas deixam de contar no Shinatal de ${ano}. Tem certeza?`,
+    textoConfirmar: `Sim, apagar ${ano}`,
+    perigo: true
+  });
+  if (!segundo) return;
   botao.disabled = true;
   try {
-    await cancelarAvaliacao(anoDoCiclo(), uid);
-    estado.fechando.delete(`${anoDoCiclo()}_${uid}`);
-    mostrarToast(`Avaliação de ${nome} removida.`, "sucesso");
-    botao.disabled = false;
+    await apagarAvaliacoesDoAno(ano, pessoas);
+    estado.fechando.clear();
+    mostrarToast(`Avaliações de ${ano} apagadas. Abra o novo ciclo quando quiser.`, "sucesso");
     import("../fundo-service.js")
-      .then(({ recalcularEPublicarFundo }) => recalcularEPublicarFundo({ anoExercicio: anoDoCiclo(), atualizadoPorUid: perfil.uid, soSeMudou: true }))
-      .catch((erro) => console.error("[Shinatal] Falha ao republicar o fundo após o cancelamento:", erro));
+      .then(({ recalcularEPublicarFundo }) => recalcularEPublicarFundo({ anoExercicio: ano, atualizadoPorUid: perfil.uid, soSeMudou: true }))
+      .catch((erro) => console.error("[Shinatal] Falha ao republicar o fundo após a virada de ano:", erro));
   } catch (erro) {
     console.error(erro);
-    mostrarToast("Não foi possível remover a avaliação.", "erro");
+    mostrarToast("Não foi possível apagar todas as avaliações. Confira se o ciclo está fechado e tente de novo.", "erro");
+  } finally {
     botao.disabled = false;
   }
-}
+});
 
-/** Prazo e abrir/fechar o ciclo (painel do Presidente e cartão de formulários do Admin). */
+/** Abrir/fechar o ciclo (painel do Presidente e cartão de formulários do Admin). Não há prazo. */
 function controlesCiclo(prefixo) {
   const estaAberto = aberto();
   return `<div class="controles-ciclo">
-    <label class="controles-ciclo-prazo"><span class="label-shinatal !mb-1">Prazo final</span>
-      <input type="date" id="${prefixo}-prazo" class="input-shinatal !pl-3 !py-2" value="${prazoComoData(estado.config)}" /></label>
-    <button type="button" id="${prefixo}-salvar-prazo" class="btn-pilula btn-pilula--vidro btn-pilula--compacto">Salvar prazo</button>
     <button type="button" id="${prefixo}-ciclo" class="btn-pilula ${estaAberto ? "btn-pilula--vidro" : "btn-pilula--solido"} btn-pilula--compacto">
       <span class="material-symbols-outlined" aria-hidden="true">${estaAberto ? icones.fechar : icones.abrir}</span>${estaAberto ? `Fechar ciclo ${anoDoCiclo()}` : `Abrir ciclo ${ANO_CORRENTE}`}
     </button>
@@ -990,38 +992,23 @@ function modelosAtuais() {
 
 function ligarControlesCiclo(prefixo) {
   el(`${prefixo}-ciclo`)?.addEventListener("click", alternarCiclo);
-  el(`${prefixo}-salvar-prazo`)?.addEventListener("click", async (e) => {
-    const botao = e.currentTarget;
-    const prazo = el(`${prefixo}-prazo`).value || null;
-    botao.disabled = true;
-    try {
-      await salvarConfig({ ativo: !!estado.config?.ativo, ano: anoDoCiclo(), modelos: modelosAtuais(), prazo }, perfil.uid);
-      mostrarToast(prazo ? `Prazo salvo: ${prazo.split("-").reverse().join("/")}, 23h59.` : "Prazo removido.", "sucesso");
-    } catch (erro) {
-      console.error(erro);
-      mostrarToast("Não foi possível salvar o prazo.", "erro");
-    } finally {
-      botao.disabled = false;
-    }
-  });
 }
 
 async function alternarCiclo(e) {
   const botao = e.currentTarget;
   const abrir = !aberto();
   const ano = abrir ? ANO_CORRENTE : anoDoCiclo();
-  const prazoCampo = document.querySelector('[id$="-prazo"]')?.value || prazoComoData(estado.config) || null;
   const ok = await confirmarAcao(abrir
-    ? { titulo: `Abrir ciclo ${ano}`, mensagem: `Cada pessoa da tabela escolhe o colega e faz a autoavaliação, e os gestores avaliam as equipes.${prazoCampo ? ` Prazo: ${prazoCampo.split("-").reverse().join("/")}, 23h59.` : " Sem prazo definido."}`, textoConfirmar: "Abrir ciclo" }
-    : { titulo: `Fechar ciclo ${ano}`, mensagem: "Novas escolhas e avaliações ficam bloqueadas. Notas de quem já tem as três avaliações continuam fechando.", textoConfirmar: "Fechar ciclo", perigo: true });
+    ? { titulo: `Abrir ciclo ${ano}`, mensagem: "Cada pessoa da tabela escolhe o colega e faz a autoavaliação, e os gestores avaliam as equipes. O ciclo fica aberto até ser fechado aqui.", textoConfirmar: "Abrir ciclo" }
+    : { titulo: `Fechar ciclo ${ano}`, mensagem: "Novas escolhas e avaliações ficam bloqueadas. Tudo o que já foi enviado continua guardado, e as notas de quem já tem as três avaliações continuam fechando.", textoConfirmar: "Fechar ciclo", perigo: true });
   if (!ok) return;
   botao.disabled = true;
   try {
-    await salvarConfig({ ativo: abrir, ano, modelos: modelosAtuais(), prazo: prazoCampo }, perfil.uid);
+    await salvarConfig({ ativo: abrir, ano, modelos: modelosAtuais() }, perfil.uid);
     mostrarToast(abrir ? `Ciclo ${ano} aberto.` : `Ciclo ${ano} fechado.`, "sucesso");
   } catch (erro) {
     console.error(erro);
-    mostrarToast("Não foi possível atualizar o ciclo. Confira se o prazo não está no passado.", "erro");
+    mostrarToast("Não foi possível atualizar o ciclo.", "erro");
     botao.disabled = false;
   }
 }
@@ -1043,7 +1030,7 @@ async function abrirRespostas(uid) {
     corpo.innerHTML = vazio(icones.erro, "Não foi possível carregar as avaliações");
     return;
   }
-  const etapa = etapaDoCiclo(ciclo, prazoEncerrado(estado.config));
+  const etapa = etapaDoCiclo(ciclo, encerrado());
   const mG = mediaDaAvaliacao(respostas.fixo), mA = mediaDaAvaliacao(respostas.auto);
   const comparacao = mG !== null && mA !== null
     ? `<div class="comparacao-auto">
@@ -1134,7 +1121,7 @@ el("lista-perguntas").addEventListener("click", async (e) => {
     modelos[estado.modeloAberto][estado.editandoPergunta] = texto;
     botao.disabled = true;
     try {
-      await salvarConfig({ ativo: !!estado.config?.ativo, ano: anoDoCiclo(), modelos, prazo: prazoComoData(estado.config) || null }, perfil.uid);
+      await salvarConfig({ ativo: !!estado.config?.ativo, ano: anoDoCiclo(), modelos }, perfil.uid);
       const indice = estado.editandoPergunta;
       estado.editandoPergunta = null;
       renderPerguntas();
@@ -1165,6 +1152,6 @@ function renderTudo() {
   renderEquipe();
   renderGestao();
   renderPerguntas();
-  renderRemover();
+  renderVirada();
 }
 renderTudo();
