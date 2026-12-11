@@ -639,11 +639,15 @@ describe("avaliacoes/{id}", () => {
     await assertSucceeds(setDoc(doc(db, "avaliacoes", "a2"), novaAvaliacao("pres1", "colabA")));
   });
 
-  it("RH pode apagar uma avaliação lançada por engano", async () => {
-    await seedUsuario("rh1", "rh");
-    await semRegras((db) => setDoc(doc(db, "avaliacoes", "a3"), { uid: "colabA", nota: 9 }));
-    const db = ctx("rh1").firestore();
-    await assertSucceeds(deleteDoc(doc(db, "avaliacoes", "a3")));
+  it("apagar avaliação de terceiros: só Admin e Presidente; DP e RH não (decisão de 11/12/2026)", async () => {
+    for (const [uid, papel] of [["rh1", "rh"], ["dp1", "dp"], ["admin1", "admin"], ["pres1", "presidente"]]) await seedUsuario(uid, papel);
+    await semRegras(async (db) => {
+      for (const id of ["a3", "a4", "a5"]) await setDoc(doc(db, "avaliacoes", id), { uid: "colabA", nota: 9 });
+    });
+    await assertFails(deleteDoc(doc(ctx("rh1").firestore(), "avaliacoes", "a3")));
+    await assertFails(deleteDoc(doc(ctx("dp1").firestore(), "avaliacoes", "a3")));
+    await assertSucceeds(deleteDoc(doc(ctx("admin1").firestore(), "avaliacoes", "a4")));
+    await assertSucceeds(deleteDoc(doc(ctx("pres1").firestore(), "avaliacoes", "a5")));
   });
 });
 
@@ -762,7 +766,7 @@ describe("logs/{id}", () => {
   /** Entrada que registrarLog() (gestao.js) grava. */
   function novoLog(operadorUid, extra = {}) {
     return { tipo: "falta", descricao: "Falta injustificada lançada em 2026-03-10", alvoUid: "colabA",
-             alvoNome: "Pessoa colabA", operadorUid, operadorNome: "Operador", ...extra };
+             alvoNome: "Pessoa colabA", operadorUid, operadorNome: "Operador", criadoEm: serverTimestamp(), ...extra };
   }
 
   it("DP cria entrada de log", async () => {
@@ -805,11 +809,81 @@ describe("logs/{id}", () => {
     await assertFails(updateDoc(doc(db, "logs", "l3"), { acao: "editado" }));
   });
 
-  it("admin apaga um log", async () => {
+  it("trilha imutável: nem Admin nem Presidente apagam um log (auditoria de 11/12/2026)", async () => {
     await seedUsuario("admin1", "admin");
+    await seedUsuario("pres1", "presidente");
     await semRegras((db) => setDoc(doc(db, "logs", "l4"), { acao: "lancou-falta", uid: "colabA" }));
+    await assertFails(deleteDoc(doc(ctx("admin1").firestore(), "logs", "l4")));
+    await assertFails(deleteDoc(doc(ctx("pres1").firestore(), "logs", "l4")));
+  });
+
+  it("log sem a hora do servidor é recusado", async () => {
+    await seedUsuario("dp1", "dp");
+    const db = ctx("dp1").firestore();
+    await assertFails(setDoc(doc(db, "logs", "l6"), novoLog("dp1", { criadoEm: Timestamp.fromDate(new Date("2020-01-01")) })));
+  });
+
+  it("o id reservado exclusao_{uid} só vale com o alvo e o tipo certos", async () => {
+    await seedUsuario("dp1", "dp");
+    const db = ctx("dp1").firestore();
+    await assertFails(setDoc(doc(db, "logs", "exclusao_colabB"), novoLog("dp1", { tipo: "exclusao_colaborador" })));
+    await assertFails(setDoc(doc(db, "logs", "exclusao_colabA"), novoLog("dp1")));
+    await assertSucceeds(setDoc(doc(db, "logs", "exclusao_colabA"), novoLog("dp1", { tipo: "exclusao_colaborador" })));
+  });
+});
+
+// -------------------------------------------------------------
+// Exclusão de colaborador (LGPD): um lote só, com log obrigatório (auditoria de 11/12/2026)
+// -------------------------------------------------------------
+describe("exclusão de colaborador", () => {
+  const logExclusao = (op, alvo) => ({
+    tipo: "exclusao_colaborador", descricao: "Colaborador excluído", alvoUid: alvo, alvoNome: "Pessoa",
+    operadorUid: op, operadorNome: "Operador", criadoEm: serverTimestamp()
+  });
+  const semearAvaliacao = (uid) => semRegras(async (db) => {
+    await setDoc(doc(db, "ciclosAvaliacao", `2026_${uid}`), { uid, ano: 2026 });
+    await setDoc(doc(db, "respostasAvaliacao", `2026_${uid}_fixo`), { avaliadoUid: uid, ano: 2026, papel: "fixo" });
+    await setDoc(doc(db, "devolutivas", `2026_${uid}`), { uid, ano: 2026, gestorUid: "x" });
+  });
+
+  it("sem o log no mesmo lote, o perfil não sai", async () => {
+    await seedUsuario("admin1", "admin");
+    await seedUsuario("colabX", "colaborador");
+    await assertFails(deleteDoc(doc(ctx("admin1").firestore(), "usuarios", "colabX")));
+  });
+
+  it("Admin apaga perfil, avaliação e grava o log num lote só", async () => {
+    await seedUsuario("admin1", "admin");
+    await seedUsuario("colabX", "colaborador");
+    await semearAvaliacao("colabX");
     const db = ctx("admin1").firestore();
-    await assertSucceeds(deleteDoc(doc(db, "logs", "l4")));
+    const lote = writeBatch(db);
+    lote.delete(doc(db, "ciclosAvaliacao", "2026_colabX"));
+    lote.delete(doc(db, "respostasAvaliacao", "2026_colabX_fixo"));
+    lote.delete(doc(db, "devolutivas", "2026_colabX"));
+    lote.delete(doc(db, "respostasAvaliacao", "2027_colabX_auto")); // inexistente: inofensivo
+    lote.delete(doc(db, "usuarios", "colabX"));
+    lote.set(doc(db, "logs", "exclusao_colabX"), logExclusao("admin1", "colabX"));
+    await assertSucceeds(lote.commit());
+  });
+
+  it("os dados de avaliação de quem continua cadastrado não podem ser apagados por esse caminho", async () => {
+    await seedUsuario("admin1", "admin");
+    await seedUsuario("colabX", "colaborador");
+    await semearAvaliacao("colabX");
+    const db = ctx("admin1").firestore();
+    await assertFails(deleteDoc(doc(db, "ciclosAvaliacao", "2026_colabX")));
+    await assertFails(deleteDoc(doc(db, "respostasAvaliacao", "2026_colabX_fixo")));
+  });
+
+  it("DP não exclui colaborador, nem com o log", async () => {
+    await seedUsuario("dp1", "dp");
+    await seedUsuario("colabX", "colaborador");
+    const db = ctx("dp1").firestore();
+    const lote = writeBatch(db);
+    lote.delete(doc(db, "usuarios", "colabX"));
+    lote.set(doc(db, "logs", "exclusao_colabX"), logExclusao("dp1", "colabX"));
+    await assertFails(lote.commit());
   });
 });
 
@@ -2064,6 +2138,14 @@ describe("solicitacoes/{id}: payload", () => {
 // ---------------------------------------------------------------------------
 
 /** Documento que fundo-service.js publica. */
+/** Gravação como o fundo-service faz desde 11/12/2026: documento com `versao` + cópia idêntica em versoes/{n}. */
+function gravarVersionado(db, colecao, id, dados, versao = 1, lote = writeBatch(db)) {
+  const registro = { ...dados, versao };
+  lote.set(doc(db, colecao, id), registro);
+  lote.set(doc(db, colecao, id, "versoes", String(versao)), registro);
+  return lote;
+}
+
 function novoFundo(operadorUid, extra = {}) {
   return { arrecadado: 18000, estornos: 1500, saldoDisponivel: 16500, somaPesos: 12.5,
            totalContratosAtivos: 3, totalContratosEncerrados: 1,
@@ -2093,15 +2175,15 @@ describe("cotas/{ano}_{uid}", () => {
     await seedUsuario("dp1", "dp");
     const db = ctx("dp1").firestore();
     const lote = writeBatch(db);
-    for (let i = 0; i < 25; i++) lote.set(doc(db, "cotas", `2026_p${i}`), cota("dp1", `p${i}`));
-    lote.set(doc(db, "fundo", "2026"), novoFundo("dp1"));
+    for (let i = 0; i < 25; i++) gravarVersionado(db, "cotas", `2026_p${i}`, cota("dp1", `p${i}`), 1, lote);
+    gravarVersionado(db, "fundo", "2026", novoFundo("dp1"), 1, lote);
     lote.set(doc(db, "estatisticas", "publico"), { colaboradores: 25, atualizadoEm: serverTimestamp() }, { merge: true });
     await assertSucceeds(lote.commit());
   });
 
   it("só a gestão grava e apaga, com schema e autoria", async () => {
     for (const [u, p] of [["colabA", "colaborador"], ["dp1", "dp"]]) await seedUsuario(u, p);
-    const gravar = (op, d, id = "2026_colabA") => setDoc(doc(ctx(op).firestore(), "cotas", id), d);
+    const gravar = (op, d, id = "2026_colabA") => gravarVersionado(ctx(op).firestore(), "cotas", id, d).commit();
     await assertFails(gravar("colabA", cota("colabA", "colabA")));
     await assertSucceeds(gravar("dp1", cota("dp1", "colabA")));
     await assertFails(gravar("dp1", cota("dp1", "colabA"), "2026_outro"));
@@ -2109,7 +2191,29 @@ describe("cotas/{ano}_{uid}", () => {
       await assertFails(gravar("dp1", cota("dp1", "colabA", extra)));
     }
     await assertFails(deleteDoc(doc(ctx("colabA").firestore(), "cotas", "2026_colabA")));
-    await assertSucceeds(deleteDoc(doc(ctx("dp1").firestore(), "cotas", "2026_colabA")));
+    // Pessoa ainda cadastrada: a cota fica. Só a da pessoa excluída (órfã) sai.
+    await assertFails(deleteDoc(doc(ctx("dp1").firestore(), "cotas", "2026_colabA")));
+    await semRegras((db) => setDoc(doc(db, "cotas", "2026_excluida"), { uid: "excluida", ano: 2026, base: 1, perdas: 0, recebido: 0, final: 1 }));
+    await assertSucceeds(deleteDoc(doc(ctx("dp1").firestore(), "cotas", "2026_excluida")));
+  });
+
+  it("histórico: cada gravação leva a versão seguinte e a cópia idêntica, imutável", async () => {
+    await seedUsuario("dp1", "dp");
+    const db = ctx("dp1").firestore();
+    await assertSucceeds(gravarVersionado(db, "cotas", "2026_colabA", cota("dp1", "colabA")).commit());
+    // Pular ou repetir número de versão, ou gravar sem a cópia: recusado.
+    await assertFails(gravarVersionado(db, "cotas", "2026_colabA", cota("dp1", "colabA"), 1).commit());
+    await assertFails(gravarVersionado(db, "cotas", "2026_colabA", cota("dp1", "colabA"), 3).commit());
+    await assertFails(setDoc(doc(db, "cotas", "2026_colabA"), { ...cota("dp1", "colabA"), versao: 2 }));
+    // Cópia diferente do documento: recusado.
+    const lote = writeBatch(db);
+    lote.set(doc(db, "cotas", "2026_colabA"), { ...cota("dp1", "colabA"), versao: 2 });
+    lote.set(doc(db, "cotas", "2026_colabA", "versoes", "2"), { ...cota("dp1", "colabA", { final: 1, perdas: 101 }), versao: 2 });
+    await assertFails(lote.commit());
+    await assertSucceeds(gravarVersionado(db, "cotas", "2026_colabA", cota("dp1", "colabA", { perdas: 10, final: 92 }), 2).commit());
+    // A versão gravada não se edita nem se apaga.
+    await assertFails(deleteDoc(doc(db, "cotas", "2026_colabA", "versoes", "1")));
+    await assertFails(setDoc(doc(db, "cotas", "2026_colabA", "versoes", "1"), { ...cota("dp1", "colabA"), versao: 1 }));
   });
 });
 
@@ -2117,13 +2221,13 @@ describe("fundo/{ano}: validação", () => {
   it("DP publica o agregado do fundo (payload real de fundo-service.js)", async () => {
     await seedUsuario("dp1", "dp");
     const db = ctx("dp1").firestore();
-    await assertSucceeds(setDoc(doc(db, "fundo", "2026"), novoFundo("dp1")));
+    await assertSucceeds(gravarVersionado(db, "fundo", "2026", novoFundo("dp1")).commit());
   });
 
   it("DP publica o fundo com a soma dos pesos ajustados (divisor do rateio)", async () => {
     await seedUsuario("dp1", "dp");
     const db = ctx("dp1").firestore();
-    await assertSucceeds(setDoc(doc(db, "fundo", "2026"), novoFundo("dp1", { somaPesosAjustados: 12.81 })));
+    await assertSucceeds(gravarVersionado(db, "fundo", "2026", novoFundo("dp1", { somaPesosAjustados: 12.81 })).commit());
   });
 
   for (const [rotulo, campos] of Object.entries({
@@ -2139,7 +2243,7 @@ describe("fundo/{ano}: validação", () => {
     it(`fundo com ${rotulo} falha`, async () => {
       await seedUsuario("dp1", "dp");
       const db = ctx("dp1").firestore();
-      await assertFails(setDoc(doc(db, "fundo", "2026"), novoFundo("dp1", campos)));
+      await assertFails(gravarVersionado(db, "fundo", "2026", novoFundo("dp1", campos)).commit());
     });
   }
 
@@ -2147,6 +2251,17 @@ describe("fundo/{ano}: validação", () => {
     await seedUsuario("dp1", "dp");
     const db = ctx("dp1").firestore();
     await assertFails(setDoc(doc(db, "fundo", "2026"), { saldo: 2000 }));
+  });
+
+  it("histórico do fundo: documento antigo sem versão continua na 1; colaborador não lê as versões", async () => {
+    await seedUsuario("dp1", "dp");
+    await seedUsuario("colabA", "colaborador");
+    await semRegras((db) => setDoc(doc(db, "fundo", "2026"), novoFundo("dp1", { atualizadoEm: new Date() })));
+    const db = ctx("dp1").firestore();
+    await assertSucceeds(gravarVersionado(db, "fundo", "2026", novoFundo("dp1"), 1).commit());
+    await assertSucceeds(getDoc(doc(db, "fundo", "2026", "versoes", "1")));
+    await assertFails(getDoc(doc(ctx("colabA").firestore(), "fundo", "2026", "versoes", "1")));
+    await assertFails(gravarVersionado(db, "fundo", "2026", novoFundo("dp1"), 1).commit());
   });
 
   it("ninguém apaga o agregado do fundo", async () => {

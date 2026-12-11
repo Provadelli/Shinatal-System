@@ -222,8 +222,8 @@ function confirmarAcao({ titulo = "Confirmar ação", mensagem, textoConfirmar =
         <h2 id="confirmar-acao-titulo" class="font-display text-headline-md text-on-surface mb-2">${escaparHTML(titulo)}</h2>
         <p id="confirmar-acao-mensagem" class="font-body text-body-md text-on-surface-variant mb-6">${escaparHTML(mensagem)}</p>
         <div class="flex gap-3">
-          <button type="button" data-cancelar class="btn-fantasma flex-1">${textoCancelar}</button>
-          <button type="button" data-confirmar class="btn-primario flex-1 ${perigo ? "!bg-christmas-red" : ""}">${textoConfirmar}</button>
+          <button type="button" data-cancelar class="btn-fantasma flex-1">${escaparHTML(textoCancelar)}</button>
+          <button type="button" data-confirmar class="btn-primario flex-1 ${perigo ? "!bg-christmas-red" : ""}">${escaparHTML(textoConfirmar)}</button>
         </div>
       </div>`;
     // Quem tinha o foco antes (o botão "Excluir" da linha, p.ex.) recebe-o de volta ao fechar.

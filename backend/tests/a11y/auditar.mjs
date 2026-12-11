@@ -726,21 +726,20 @@ async function principal() {
     await visitar(pagina, "/contratos", "contratos (desktop)");
     await clicarVisivel(pagina, "[data-editar-contrato]");
     await pausa(500);
-    await axe(pagina, "contratos · modal, aba dados");
-    // Abas pelo teclado: seta para a direita muda de aba e de painel.
-    await pagina.focus("#tab-btn-dados");
-    await pagina.keyboard.press("ArrowRight");
-    await pausa(250);
-    const aba = await pagina.evaluate(() => ({
-      selecionada: document.getElementById("tab-btn-funcionarios").getAttribute("aria-selected"),
-      painelVisivel: !document.getElementById("painel-funcionarios").classList.contains("hidden"),
-      foco: document.activeElement?.id
+    await axe(pagina, "contratos · painel, seção dados");
+    // Navegação por seções (substituiu as abas). O índice acompanha a rolagem e marca a seção que
+    // de fato está na tela, então a conferência é: uma, e só uma, seção marcada.
+    await pagina.click('[data-ir-secao="funcionarios"]');
+    await pausa(800);
+    const secao = await pagina.evaluate(() => ({
+      marcados: document.querySelectorAll("#ce-navegacao [aria-current]").length,
+      visivel: !document.getElementById("painel-funcionarios").hidden
     }));
-    conferir("contratos: seta → troca de aba (aria-selected, painel e foco)", aba.selecionada === "true" && aba.painelVisivel && aba.foco === "tab-btn-funcionarios", JSON.stringify(aba));
-    await axe(pagina, "contratos · modal, aba funcionários");
-    await pagina.keyboard.press("ArrowRight");
+    conferir("contratos: navegação de seções (uma seção marcada e seção visível)", secao.marcados === 1 && secao.visivel, JSON.stringify(secao));
+    await axe(pagina, "contratos · painel, seção funcionários");
+    await pagina.click('[data-ir-secao="historico"]');
     await pausa(250);
-    await axe(pagina, "contratos · modal, aba histórico");
+    await axe(pagina, "contratos · painel, seção histórico");
     await pagina.keyboard.press("Escape");
     await visitar(pagina, "/contratos", "contratos (celular)", CELULAR);
     for (const papel of ["admin", "dp", "rh"]) {

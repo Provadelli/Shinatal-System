@@ -1069,7 +1069,7 @@ function renderPerguntas() {
   }
   // Não reescreve a lista enquanto alguém edita: apagaria o que está sendo digitado.
   if (estado.editandoPergunta !== null) return;
-  el("abas-modelos").innerHTML = MODELOS.map((m) => `<button type="button" role="tab" class="segmentado-opcao" id="aba-${m}" data-modelo="${m}" aria-selected="${m === estado.modeloAberto}" aria-pressed="${m === estado.modeloAberto}">${escaparHTML(ROTULOS_MODELO[m])}</button>`).join("");
+  el("abas-modelos").innerHTML = MODELOS.map((m) => `<button type="button" role="tab" class="segmentado-opcao" id="aba-${m}" data-modelo="${m}" aria-selected="${m === estado.modeloAberto}" aria-controls="painel-perguntas" tabindex="${m === estado.modeloAberto ? 0 : -1}">${escaparHTML(ROTULOS_MODELO[m])}</button>`).join("");
   const m = estado.modeloAberto;
   el("modelo-descricao").textContent = `${DESCRICAO_MODELO[m]}. ${NOTAS_POR_MODELO[m] === 6 ? "6 perguntas com nota." : "5 perguntas com nota e 1 de texto."}`;
   el("lista-perguntas").innerHTML = perguntasDoModelo(estado.config, m).map((p, i) => `
@@ -1088,6 +1088,19 @@ el("abas-modelos").addEventListener("click", (e) => {
   if (!b || estado.editandoPergunta !== null) return;
   estado.modeloAberto = b.dataset.modelo;
   renderPerguntas();
+});
+// Padrão de abas (WAI-ARIA): setas, Home e End trocam de aba e levam o foco junto.
+el("abas-modelos").addEventListener("keydown", (e) => {
+  const passos = { ArrowRight: 1, ArrowLeft: -1 };
+  if (!(e.key in passos) && e.key !== "Home" && e.key !== "End") return;
+  if (estado.editandoPergunta !== null) return;
+  e.preventDefault();
+  const atual = MODELOS.indexOf(estado.modeloAberto);
+  const n = MODELOS.length;
+  const prox = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : (atual + passos[e.key] + n) % n;
+  estado.modeloAberto = MODELOS[prox];
+  renderPerguntas();
+  el(`aba-${MODELOS[prox]}`)?.focus();
 });
 
 el("lista-perguntas").addEventListener("click", async (e) => {

@@ -314,7 +314,25 @@ async function apagarAvaliacoesDoAno(ano, uids) {
   return lista.length;
 }
 
+/**
+ * Põe no lote a exclusão de todos os dados de avaliação de uma pessoa (ciclo, três respostas e
+ * devolutiva) nos anos indicados. Usado só na exclusão do colaborador: as rules aceitam porque o
+ * perfil dela sai no mesmo lote. Apagar um documento que não existe é inofensivo.
+ * @returns {number} quantas exclusões foram postas no lote
+ */
+function excluirAvaliacoesDaPessoaNoLote(lote, uid, anos) {
+  let n = 0;
+  for (const ano of anos) {
+    PAPEIS.forEach((p) => { lote.delete(refResposta(ano, uid, p)); n++; });
+    lote.delete(refDevolutiva(ano, uid));
+    lote.delete(refCiclo(ano, uid));
+    n += 2;
+  }
+  return n;
+}
+
 export {
+  excluirAvaliacoesDaPessoaNoLote,
   PAPEIS, ROTULOS_PAPEL, MODELOS, ROTULOS_MODELO, DESCRICAO_MODELO, PERGUNTAS_PADRAO, NOTAS_POR_MODELO,
   TEXTO_MINIMO, TEXTO_MAXIMO, PERGUNTA_MAXIMA, ROTULOS_CONCEITO, EFEITO_CONCEITO,
   modeloDoPapel, perguntasDoModelo, partesDaPergunta, ehPerguntaDeTexto,

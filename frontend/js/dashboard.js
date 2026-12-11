@@ -135,27 +135,27 @@ function renderizarCota(resultado) {
   }
 }
 
-/** Efeito da Avaliação de desempenho na cota (Seção 11): o desconto já está no valor; o +2% do
- *  Excelente é pago pelo subfundo, junto com a cota, e some se houver punição no ano. */
+/** Efeito da Avaliação de desempenho na cota (Seção 11): Regular e Insatisfatório já estão
+ *  descontados no valor; Excelente e Bom não mexem na cota e geram bônus pago pelo subfundo, no
+ *  percentual que o Presidente define. A punição não cancela esse bônus (decisão de 10/12/2026). */
 function renderizarAvaliacaoNaCota(resultado) {
   const linha = document.getElementById("cota-avaliacao");
   const { conceito, percentual } = resultado.avaliacao || {};
   if (!resultado.elegivel || !conceito) { linha.hidden = true; return; }
   const nome = { excelente: "Excelente", bom: "Bom", regular: "Regular", insatisfatorio: "Insatisfatório" }[conceito] || conceito;
-  const pct = (Math.abs(percentual) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
-  const valor = formatarMoeda(Math.round(resultado.cotaBase * Math.abs(percentual) * 100) / 100);
+  const positiva = conceito === "excelente" || conceito === "bom";
   let texto;
-  if (percentual > 0) {
-    texto = resultado.punido
-      ? `Avaliação de desempenho: ${nome}. O bônus de +${pct}% não vale neste ano por causa de punição.`
-      : `Avaliação de desempenho: ${nome}, +${pct}% da cota (${valor}), pago pelo subfundo.`;
-  } else if (percentual < 0) {
-    texto = `Avaliação de desempenho: ${nome}, -${pct}% da cota (${valor}), já descontado acima.`;
+  if (percentual < 0) {
+    const pct = (Math.abs(percentual) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+    const valor = formatarMoeda(Math.round(resultado.cotaBase * Math.abs(percentual) * 100) / 100);
+    texto = `Avaliação de desempenho: ${nome}, -${pct}% da cota base (${valor}), já descontado acima.`;
+  } else if (positiva) {
+    texto = `Avaliação de desempenho: ${nome}. Gera bônus pago pelo subfundo, no percentual definido pelo Presidente.`;
   } else {
     texto = `Avaliação de desempenho: ${nome}, sem alteração na cota.`;
   }
   linha.textContent = texto;
-  linha.dataset.efeito = percentual > 0 && !resultado.punido ? "bonus" : percentual < 0 ? "desconto" : "neutro";
+  linha.dataset.efeito = positiva ? "bonus" : percentual < 0 ? "desconto" : "neutro";
   linha.hidden = false;
 }
 

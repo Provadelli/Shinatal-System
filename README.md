@@ -68,7 +68,7 @@ Todo valor é **recalculado a partir das datas**. Nada em reais fica gravado por
 - Painel com o Fundo Shinatal do ano e a cota estimada
 - Simulador do impacto de faltas, atrasos e advertências
 - Perfil com histórico e download dos próprios dados (LGPD)
-- Avaliação de desempenho: avaliador fixo e colaborador escolhido, com resposta ao Presidente
+- Avaliação de desempenho: gestor fixo (70%), colega escolhido (20%) e autoavaliação (10%), com nota fechada automaticamente e devolutiva ao gestor
 - Regulamento sempre à mão
 
 </td>
@@ -144,11 +144,30 @@ A configuração real do Firebase fica em `firebase-config.local.json`, fora do 
 
 **Manutenção de dados** (em `backend/scripts`, com a conta de serviço local): `recalcular-regra-v2.mjs` e `importar-planilha-controle.mjs`, sempre no ciclo `--simular`, `--aplicar` e, se preciso, `--reverter`. Veja a [seção 8 da arquitetura](docs/ARQUITETURA.md#8-manutenção-de-dados).
 
+**Testes que usam o emulador** (nunca tocam produção):
+
+```bash
+npm --prefix backend/tests/rules test   # regras do Firestore
+cd backend/tests/a11y && npm test       # axe, Lighthouse e responsividade na demo local
+```
+
+### Publicação
+
+O site é publicado pela Vercel a partir do `main`. As regras do Firestore **não** vão junto: depois de mudar `backend/firestore.rules` e passar nos testes, publique à parte:
+
+```bash
+npx firebase deploy --only firestore:rules --project shinetal-cda20
+```
+
+Publique as regras e o site juntos quando um depender do outro (por exemplo, o histórico de versões do fundo, de 12/2026, exige os dois).
+
+**Backup:** ainda não há backup agendado do Firestore. Ver [docs/auditoria/SEGURANCA_E_INTEGRIDADE.md](docs/auditoria/SEGURANCA_E_INTEGRIDADE.md#backup).
+
 ## Qualidade
 
 | Área | Como é garantida |
 |---|---|
-| Cálculo | 79 testes: régua de meses, contratos, fundo, migração e cada linha da planilha de controle |
+| Cálculo | 136 testes: régua de meses, contratos, fundo, rateio, subfundo, avaliação, migração, cada linha da planilha de controle e regressão dos redutores |
 | Segurança | Testes das regras do Firestore no emulador e auditorias em [docs/seguranca/](docs/seguranca/) |
 | Acessibilidade | WCAG 2.2 AA, ABNT NBR 17225 e eMAG; axe-core sem violações e Lighthouse 100 ([detalhes](docs/qualidade/ACESSIBILIDADE.md)) |
 | Responsividade | Testada de 320 a 1920 px, sem rolagem horizontal |
@@ -176,8 +195,8 @@ Instaladas globalmente (`npx skills add <repositório> --skill <nome> -g -a clau
 
 | Papel | Acesso |
 |---|---|
-| **Presidente** | Acesso total. Único que grava contratos direto, aprova as solicitações dos demais gestores e dá o ok final das avaliações. Não participa da divisão do fundo. |
-| **Admin** | Gestão completa; contratos passam pela aprovação do Presidente. Edita as perguntas da avaliação e abre ou fecha o ciclo. |
+| **Presidente** | Acesso total. Único que grava contratos direto, aprova as solicitações dos demais gestores e edita as perguntas e o ciclo da avaliação. Não participa da divisão do fundo. |
+| **Admin** | Gestão completa; contratos passam pela aprovação do Presidente. Edita as perguntas da avaliação, abre ou fecha o ciclo e exclui colaborador. Lê o log de atividade, que ninguém apaga. |
 | **DP** | Lança falta, atraso e advertência. |
 | **RH** | Ativa e encerra contrato (vai para aprovação). |
 | **Colaborador** | Vê o próprio perfil, a cota estimada, o fundo, os contratos e o simulador. |

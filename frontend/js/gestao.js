@@ -15,7 +15,8 @@ import {
 } from "./calculo-shinatal.js?v=v2-2026-12c";
 import { recalcularEPublicarFundo as publicarFundo } from "./fundo-service.js";
 import { renderizarPerfilDetalhado, ROTULOS_CONCEITO } from "./perfil-view.js";
-import { sincronizarDiretorio, removerDoDiretorio } from "./diretorio-service.js";
+import { excluirAvaliacoesDaPessoaNoLote } from "./avaliacao-service.js";
+import { sincronizarDiretorio } from "./diretorio-service.js";
 
 const ANO_EXERCICIO = new Date().getFullYear();
 const ROTULOS_ROLE = { admin: "Administrador", dp: "Departamento Pessoal", rh: "Recursos Humanos", presidente: "Presidente" };
@@ -528,10 +529,10 @@ document.querySelectorAll("[data-ordenar]").forEach((botao) => botao.addEventLis
 // só quem participa de criar aquele tipo pode corrigi-lo.
 const COLECAO_POR_TIPO_REGISTRO = { falta: "faltas", atraso: "atrasos", advertencia: "advertencias", avaliacao: "avaliacoes" };
 const TIPOS_EXCLUIVEIS_POR_ROLE = {
-  dp: ["falta", "atraso", "advertencia", "avaliacao"],
+  dp: ["falta", "atraso", "advertencia"],
   admin: ["falta", "atraso", "advertencia", "avaliacao"],
   presidente: ["falta", "atraso", "advertencia", "avaliacao"],
-  rh: ["avaliacao"]
+  rh: [] // apagar avaliação de terceiros: só Admin e Presidente (11/12/2026)
 };
 
 let perfilAbertoUid = null;
@@ -693,7 +694,7 @@ document.getElementById("corpo-diretorio").addEventListener("click", (e) => {
 /* Excluir colaborador — só Admin (botão só é renderizado para esse role, mas a regra do
    Firestore em usuarios/{uid} também exige ehAdmin() para o delete). Remove o perfil do
    Firestore; a conta do Firebase Auth continua existindo até rodar
-   `node scripts/excluir-usuario.js <email>` (Admin SDK, fora do alcance do cliente web). */
+   `node backend/scripts/excluir-usuario.js <email>` (Admin SDK, fora do alcance do cliente web). */
 document.getElementById("corpo-diretorio").addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-excluir-uid]");
   if (!btn) return;
@@ -709,19 +710,7 @@ document.getElementById("corpo-diretorio").addEventListener("click", async (e) =
   if (!ok) return;
 
   try {
-    // Apaga o cadastro + os registros pessoais de conduta ligados a este uid (faltas, atrasos,
-    // advertências, avaliações) — LGPD Art. 18 (direito de exclusão). NÃO mexe em `contratos`:
-    // é histórico interno de RH (ativação/encerramento de contrato), preservado como registro
-    // administrativo mesmo após a exclusão do colaborador — não alimenta mais o fundo.
-    await Promise.all(
-      ["faltas", "atrasos", "advertencias", "avaliacoes"].map((colecao) => excluirRegistrosPorUid(colecao, usuario.uid))
-    );
-    await deleteDoc(doc(db, "usuarios", usuario.uid));
-    // Sobra de um cadastro pendente (a promoção apaga, mas é best-effort): sem apagar aqui, a
-    // pessoa — cuja conta de Auth continua existindo — se re-promoveria no próximo login.
-    await deleteDoc(doc(db, "cadastrosPendentes", usuario.uid)).catch(() => {});
-    await removerDoDiretorio(usuario.uid);
-    await registrarLog("exclusao_colaborador", `Colaborador excluído do sistema (com histórico de faltas/atrasos/advertências/avaliações)`, usuario.uid, usuario.nome || usuario.email);
+    await excluirColaborador(usuario);
     mostrarToast("Colaborador excluído.", "sucesso");
     await carregarTudo();
     await recalcularEPublicarFundo();
@@ -732,16 +721,48 @@ document.getElementById("corpo-diretorio").addEventListener("click", async (e) =
   }
 });
 
-/** Apaga em lote todos os documentos de `nomeColecao` com `uid == uidAlvo` (mesmo padrão de
- * lotes de 450 já usado em "Excluir todo o log"). */
-async function excluirRegistrosPorUid(nomeColecao, uidAlvo) {
-  const snap = await getDocs(query(collection(db, nomeColecao), where("uid", "==", uidAlvo)));
-  const docs = snap.docs;
-  for (let i = 0; i < docs.length; i += 450) {
+/**
+ * Exclusão do colaborador (LGPD Art. 18), num lote só: registros de conduta (faltas, atrasos,
+ * advertências, avaliações), dados da avaliação de desempenho (ciclos, respostas, devolutivas),
+ * cadastro pendente, diretório, o perfil e o log `logs/exclusao_{uid}`, que as rules exigem junto.
+ * Ou tudo sai, ou nada sai. NÃO mexe em `contratos`: é registro administrativo de RH.
+ * Com histórico enorme (acima de um lote), os registros mais antigos saem antes e o perfil por
+ * último: se algo falhar no meio, o perfil continua e basta excluir de novo.
+ */
+async function excluirColaborador(usuario) {
+  const uid = usuario.uid;
+  const registros = (await Promise.all(["faltas", "atrasos", "advertencias", "avaliacoes"]
+    .map((c) => getDocs(query(collection(db, c), where("uid", "==", uid))))))
+    .flatMap((s) => s.docs.map((d) => d.ref));
+  // A avaliação de desempenho começou em 2026; inclui o ano seguinte, se o ciclo já tiver aberto.
+  const anos = Array.from({ length: ANO_EXERCICIO - 2026 + 2 }, (_, i) => 2026 + i);
+  const FINAIS = anos.length * 5 + 4; // avaliação + pendente, diretório, perfil e log
+  const LIMITE = 500;
+
+  let restantes = registros;
+  while (restantes.length + FINAIS > LIMITE) {
     const lote = writeBatch(db);
-    docs.slice(i, i + 450).forEach((d) => lote.delete(d.ref));
+    restantes.slice(0, LIMITE).forEach((ref) => lote.delete(ref));
     await lote.commit();
+    restantes = restantes.slice(LIMITE);
   }
+
+  const lote = writeBatch(db);
+  restantes.forEach((ref) => lote.delete(ref));
+  excluirAvaliacoesDaPessoaNoLote(lote, uid, anos);
+  // Sobra de um cadastro pendente: sem apagar, a pessoa (cuja conta de Auth continua) se
+  // re-promoveria no próximo login.
+  lote.delete(doc(db, "cadastrosPendentes", uid));
+  lote.delete(doc(db, "diretorioPublico", uid));
+  lote.delete(doc(db, "usuarios", uid));
+  lote.set(doc(db, "logs", `exclusao_${uid}`), {
+    tipo: "exclusao_colaborador",
+    descricao: `Colaborador excluído do sistema, com ${registros.length} registro(s) de conduta e os dados de avaliação de desempenho`,
+    alvoUid: uid, alvoNome: usuario.nome || usuario.email || null,
+    operadorUid: perfil.uid, operadorNome: perfil.nome || perfil.email || "",
+    criadoEm: serverTimestamp()
+  });
+  await lote.commit();
 }
 
 document.getElementById("form-editar-colaborador").addEventListener("submit", async (e) => {

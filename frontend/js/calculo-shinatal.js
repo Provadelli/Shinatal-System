@@ -828,7 +828,7 @@ function calcularDisciplinar(advertencias, anoExercicio) {
 // Só os negativos mexem na cota (são punição). O +2% do Excelente era peso na redistribuição, que
 // acabou em 12/2026; o bônus da avaliação agora é pago pelo subfundo, com percentual por conceito
 // definido pelo Presidente (configuracoes/bonusSubfundo).
-const TABELA_AVALIACAO = { excelente: 0.02, bom: 0, regular: -0.05, insatisfatorio: -0.15 };
+const TABELA_AVALIACAO = { excelente: 0, bom: 0, regular: -0.05, insatisfatorio: -0.15 };
 
 function calcularAvaliacao(avaliacoes, anoExercicio) {
   const doAno = avaliacoes.find((a) => a.ano === anoExercicio && a.validadoRH);
@@ -877,8 +877,8 @@ function dividirCentavos(total, n) {
 
 /**
  * Punições de uma pessoa sobre a cota base, em centavos. Os percentuais incidem sobre a base (no
- * máximo dois, Seção 16: o descartado volta com `aplicada: false` e valor zero); as faltas, sobre o
- * que resta. Cada punição aplicada traz seus eventos datados, que o subfundo registra um a um.
+ * máximo dois, Seção 16: o descartado volta com `aplicada: false` e valor zero); as faltas também,
+ * 1/30 da base por falta, somadas aos percentuais e limitadas à base. Cada punição aplicada traz seus eventos datados, que o subfundo registra um a um.
  * @returns {{punicoes: object[], primeiraPunicao: string|null}}
  */
 function apurarPunicoes(baseCentavos, dados, resultado, anoExercicio) {
@@ -925,7 +925,8 @@ function apurarPunicoes(baseCentavos, dados, resultado, anoExercicio) {
     const aplicada = ehFalta || nPercentuais <= 2 || i === 0 || i === nPercentuais - 1;
     if (!aplicada) return { ...p, aplicada, centavos: 0, eventos: [] };
     if (!ehFalta) acumulado += p.percentual;
-    const restante = baseCentavos * (1 - acumulado) * (ehFalta ? Math.max(0, 1 - numeroFaltas / 30) : 1);
+    // Todos os descontos incidem sobre a cota base (decisão da direção, 11/12/2026): soma simples, sem cascata.
+    const restante = baseCentavos * Math.max(0, 1 - acumulado - (ehFalta ? Math.min(1, numeroFaltas / 30) : 0));
     const novo = Math.round(restante + 1e-7);
     const centavos = subtotal - novo;
     subtotal = novo;

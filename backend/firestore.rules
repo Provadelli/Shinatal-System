@@ -326,7 +326,19 @@ service cloud.firestore {
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'motivoPerdaIntegral', 'dataDesligamento']))
         );
 
-      allow delete: if operadorValido() && ehAdminOuPresidente();
+      // Exclusão (LGPD) só com a entrada de log `logs/exclusao_{uid}` gravada no MESMO lote: não
+      // existe exclusão de colaborador sem rastro (auditoria de 11/12/2026). O uid do Firebase é
+      // único por conta, então o id do log nunca colide.
+      allow delete: if operadorValido() && ehAdminOuPresidente()
+        && existsAfter(/databases/$(database)/documents/logs/$('exclusao_' + uid));
+    }
+
+    // Os dados de avaliação de uma pessoa podem ser apagados por Admin/Presidente quando o perfil
+    // dela deixa de existir no mesmo lote (exclusão do colaborador, acima).
+    function exclusaoDeColaborador(uidAlvo) {
+      return operadorValido() && ehAdminOuPresidente()
+        && uidAlvo is string && uidAlvo.size() > 0
+        && !existsAfter(/databases/$(database)/documents/usuarios/$(uidAlvo));
     }
 
     // -------------------------------------------------------------
@@ -554,7 +566,8 @@ service cloud.firestore {
       allow create: if (operadorValido() && ehPresidente() && avaliacaoValida() && alvoInalterado())
         || (operadorValido() && fechamentoDeDesempenho(id));
       allow update: if operadorValido() && ehPresidente() && avaliacaoValida() && alvoInalterado();
-      allow delete: if (operadorValido() && podeAvaliar() && lancamentoDeTerceiro())
+      // Apagar avaliação de terceiros: só Admin e Presidente (decisão de 11/12/2026).
+      allow delete: if (operadorValido() && ehAdminOuPresidente() && lancamentoDeTerceiro())
         || (reinicioDeAno() && id.matches('^desempenho_[0-9]{4}_.+$'));
     }
 
@@ -669,7 +682,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['arrecadado', 'estornos', 'saldoDisponivel', 'somaPesos',
                                'somaPesosAjustados',
                                'totalContratosAtivos', 'totalContratosEncerrados',
-                               'atualizadoEm', 'atualizadoPor'])
+                               'atualizadoEm', 'atualizadoPor', 'versao'])
         && d.get('somaPesosAjustados', 0) is number && d.get('somaPesosAjustados', 0) >= 0
         && d.keys().hasAll(['arrecadado', 'estornos', 'saldoDisponivel', 'somaPesos'])
         && d.arrecadado is number && d.arrecadado >= 0
@@ -679,7 +692,21 @@ service cloud.firestore {
         && d.get('totalContratosAtivos', 0) is int && d.get('totalContratosAtivos', 0) >= 0
         && d.get('totalContratosEncerrados', 0) is int && d.get('totalContratosEncerrados', 0) >= 0
         && d.get('atualizadoPor', null) == request.auth.uid
-        && d.get('atualizadoEm', null) == request.time;
+        && d.get('atualizadoEm', null) == request.time
+        && versaoDoAgregado();
+    }
+
+    // Histórico de fundo e cotas (auditoria de 11/12/2026): cada gravação leva `versao` seguinte e
+    // uma cópia idêntica em `versoes/{versao}`, no mesmo lote, imutável. Documentos antigos, sem
+    // `versao`, começam a contar do 1.
+    function versaoDoAgregado() {
+      return request.resource.data.get('versao', 0) is int
+        && request.resource.data.get('versao', 0) == (resource == null ? 1 : resource.data.get('versao', 0) + 1);
+    }
+    function copiaDaVersao(caminhoPai, v) {
+      let pai = getAfter(caminhoPai).data;
+      return v == string(request.resource.data.versao) && pai.versao == request.resource.data.versao
+        && request.resource.data == pai;
     }
 
     // cotas/{ano}_{uid} — cota de uma pessoa (rateio, perdas, recebido e final). Dado pessoal: só o
@@ -687,7 +714,7 @@ service cloud.firestore {
     // documento antes de ele existir. As rules não refazem o rateio (mesmo limite de fundo/{ano}).
     function cotaValida(id) {
       let d = request.resource.data;
-      return d.keys().hasOnly(['uid', 'ano', 'base', 'perdas', 'recebido', 'final', 'atualizadoEm', 'atualizadoPor'])
+      return d.keys().hasOnly(['uid', 'ano', 'base', 'perdas', 'recebido', 'final', 'atualizadoEm', 'atualizadoPor', 'versao'])
         && d.keys().hasAll(['uid', 'ano', 'base', 'perdas', 'recebido', 'final', 'atualizadoEm', 'atualizadoPor'])
         && d.uid is string && d.ano is int && id == string(d.ano) + '_' + d.uid
         && d.base is number && d.base >= 0
@@ -697,19 +724,36 @@ service cloud.firestore {
         && d.base - d.perdas + d.recebido - d.final < 0.005
         && d.final - d.base + d.perdas - d.recebido < 0.005
         && d.atualizadoPor == request.auth.uid
-        && d.atualizadoEm == request.time;
+        && d.atualizadoEm == request.time
+        && versaoDoAgregado();
     }
     match /cotas/{id} {
       allow get: if emailVerificado() && (id.matches('[0-9]{4}_' + request.auth.uid) || gestorAtivo());
       allow list: if emailVerificado() && gestorAtivo();
-      allow create, update: if operadorValido() && ehDpRhAdmin() && cotaValida(id);
-      allow delete: if operadorValido() && ehDpRhAdmin();
+      allow create, update: if operadorValido() && ehDpRhAdmin() && cotaValida(id)
+        && existsAfter(/databases/$(database)/documents/cotas/$(id)/versoes/$(string(request.resource.data.versao)));
+      // Só a cota de quem não existe mais (pessoa excluída) sai; o histórico em `versoes` fica.
+      allow delete: if operadorValido() && ehDpRhAdmin()
+        && !existsAfter(/databases/$(database)/documents/usuarios/$(resource.data.uid));
+      match /versoes/{v} {
+        allow read: if emailVerificado() && gestorAtivo();
+        allow create: if operadorValido() && ehDpRhAdmin()
+          && copiaDaVersao(/databases/$(database)/documents/cotas/$(id), v);
+        allow update, delete: if false;
+      }
     }
 
     match /fundo/{ano} {
       allow read: if emailVerificado();
-      allow create, update: if operadorValido() && ehDpRhAdmin() && fundoValido();
+      allow create, update: if operadorValido() && ehDpRhAdmin() && fundoValido()
+        && existsAfter(/databases/$(database)/documents/fundo/$(ano)/versoes/$(string(request.resource.data.versao)));
       allow delete: if false;
+      match /versoes/{v} {
+        allow read: if emailVerificado() && gestorAtivo();
+        allow create: if operadorValido() && ehDpRhAdmin()
+          && copiaDaVersao(/databases/$(database)/documents/fundo/$(ano), v);
+        allow update, delete: if false;
+      }
     }
 
     // -------------------------------------------------------------
@@ -744,11 +788,10 @@ service cloud.firestore {
     // grava uma entrada atribuída a OUTRO gestor) e vínculo ativo para ler, gravar e apagar (um
     // Admin desligado não limpa a trilha).
     //
-    // NOTA DE AUDITORIA (limitação conhecida): Admin/Presidente ativos podem apagar a trilha
-    // inteira (decisão de produto — botão "Excluir todo o log"), e o log é escrito pelo próprio
-    // cliente que executa a ação, logo quem age de má-fé simplesmente não grava. Trilha de
-    // auditoria à prova de adulteração, nesta arquitetura sem servidor, não é alcançável —
-    // exigiria uma camada de computação confiável.
+    // Desde 11/12/2026 a trilha é imutável (sem update nem delete) e a exclusão de colaborador só
+    // passa com o log no mesmo lote. LIMITE QUE CONTINUA: nas demais ações o log é escrito pelo
+    // próprio cliente, então quem age de má-fé pode não gravar. Fundo e cotas têm histórico de
+    // versões próprio (abaixo). Uma trilha à prova de omissão exige computação confiável no servidor.
     // -------------------------------------------------------------
     function logValido() {
       let d = request.resource.data;
@@ -759,14 +802,23 @@ service cloud.firestore {
         && (d.get('alvoUid', null) == null || d.alvoUid is string)
         && (d.get('alvoNome', null) == null || (d.alvoNome is string && d.alvoNome.size() <= 200))
         && d.operadorUid == request.auth.uid
-        && d.get('operadorNome', '') is string && d.get('operadorNome', '').size() <= 200;
+        && d.get('operadorNome', '') is string && d.get('operadorNome', '').size() <= 200
+        && d.get('criadoEm', null) == request.time;
     }
 
+    // Id reservado da exclusão de colaborador: amarrado ao alvo e ao tipo, para não ser forjado
+    // por um log qualquer.
+    function idDeLogConfere(id) {
+      return !id.matches('^exclusao_.*')
+        || (id == 'exclusao_' + request.resource.data.get('alvoUid', '')
+            && request.resource.data.tipo == 'exclusao_colaborador');
+    }
+
+    // Trilha imutável (auditoria de 11/12/2026): ninguém edita nem apaga, nem Admin nem Presidente.
     match /logs/{id} {
       allow read: if operadorValido() && ehAdminOuPresidente();
-      allow create: if operadorValido() && ehDpRhAdmin() && logValido();
-      allow update: if false;
-      allow delete: if operadorValido() && ehAdminOuPresidente();
+      allow create: if operadorValido() && ehDpRhAdmin() && logValido() && idDeLogConfere(id);
+      allow update, delete: if false;
     }
 
     // Diretório mínimo usado só para montar a lista de colaboradores no lado do colaborador comum (hoje:
@@ -925,7 +977,7 @@ service cloud.firestore {
       return request.auth.uid == c.uid ? 'auto'
         : request.auth.uid == c.avaliadorFixoUid ? 'fixo'
         : request.auth.uid == c.avaliadorEscolhidoUid ? 'escolhido'
-        : null;
+        : '';
     }
     // Autoavaliação ("auto") usa o mesmo formulário do gestor ("fixo") para a mesma pessoa, para
     // dar um comparativo direto entre as duas visões (decisão de 10/12/2026).
@@ -1041,7 +1093,7 @@ service cloud.firestore {
           ||
           // 2. Um avaliador marca a PRÓPRIA avaliação como concluída, junto com a resposta.
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['concluidas', 'atualizadoEm'])
-            && papelDoAvaliador(resource.data) != null
+            && papelDoAvaliador(resource.data) != ''
             && soMarcaPapel(papelDoAvaliador(resource.data)))
           ||
           // 3. Fechamento da nota, com as três concluídas: nota refeita aqui e conceito pela faixa,
@@ -1071,7 +1123,7 @@ service cloud.firestore {
             && existsAfter(caminhoDevolutiva(resource.data.ano, resource.data.uid)))
         );
 
-      allow delete: if reinicioDeAno();
+      allow delete: if reinicioDeAno() || exclusaoDeColaborador(cicloId.split('_')[1]);
     }
 
     function respostaValida(respostaId) {
@@ -1108,7 +1160,7 @@ service cloud.firestore {
       );
       allow create: if operadorValido() && respostaValida(respostaId);
       allow update: if false;
-      allow delete: if reinicioDeAno();
+      allow delete: if reinicioDeAno() || exclusaoDeColaborador(respostaId.split('_')[1]);
     }
 
     // Devolutiva do avaliado ao próprio gestor, depois da nota fechada. Opcional e imutável.
@@ -1135,7 +1187,7 @@ service cloud.firestore {
         && request.resource.data.criadoEm == request.time
         && getAfter(caminhoCiclo(request.resource.data.ano, request.auth.uid)).data.devolutivaEm == request.time;
       allow update: if false;
-      allow delete: if reinicioDeAno();
+      allow delete: if reinicioDeAno() || exclusaoDeColaborador(devolutivaId.split('_')[1]);
     }
     // -------------------------------------------------------------
     // Subfundo das punições (decisão da direção, 12/2026). O que cada um perde por punição ou

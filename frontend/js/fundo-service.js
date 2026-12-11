@@ -75,14 +75,13 @@ async function recalcularEPublicarFundo({ usuarios, mapaDados, anoExercicio, atu
     || ["base", "perdas", "recebido", "final"].some((k) => difereValor(cotasGravadas[id][k], c[k])));
   const cotasOrfas = Object.keys(cotasGravadas).filter((id) => !cotas[id]);
 
-  let fundoSnap;
-  let publicoSnap;
+  // O documento atual é lido sempre: a próxima versão do histórico parte da que está gravada.
+  const [fundoSnap, publicoSnap] = await Promise.all([
+    getDoc(doc(db, "fundo", String(anoExercicio))),
+    soSeMudou ? getDoc(doc(db, "estatisticas", "publico")) : Promise.resolve(null)
+  ]);
+  const atual = fundoSnap.exists() ? fundoSnap.data() : null;
   if (soSeMudou) {
-    [fundoSnap, publicoSnap] = await Promise.all([
-      getDoc(doc(db, "fundo", String(anoExercicio))),
-      getDoc(doc(db, "estatisticas", "publico"))
-    ]);
-    const atual = fundoSnap.exists() ? fundoSnap.data() : null;
     const atualPublico = publicoSnap.exists() ? publicoSnap.data() : null;
     const mudou = !atual
       || ["arrecadado", "estornos", "saldoDisponivel"].some((k) => difereValor(atual[k], fundo[k]))
@@ -92,16 +91,23 @@ async function recalcularEPublicarFundo({ usuarios, mapaDados, anoExercicio, atu
     if (!mudou && !cotasMudadas.length && !cotasOrfas.length) return resultado;
   }
 
+  // Cada gravação de fundo e cota vai com a cópia imutável em `versoes/{n}` (as rules exigem as duas
+  // no mesmo lote). Duas escritas por cota mudada, duas do fundo e uma da estatística: o limite de 500
+  // do lote comporta até ~240 pessoas, muito acima do quadro atual.
+  const operacoes = cotasMudadas.length * 2 + cotasOrfas.length + 3;
+  if (operacoes > 500) throw new Error(`Publicação do fundo com ${operacoes} escritas: acima do limite de um lote.`);
   const lote = writeBatch(db);
+  const gravarComVersao = (ref, dados, versaoAtual) => {
+    const versao = (versaoAtual || 0) + 1;
+    const registro = { ...dados, versao, atualizadoEm: serverTimestamp(), atualizadoPor: atualizadoPorUid };
+    lote.set(ref, registro);
+    lote.set(doc(ref, "versoes", String(versao)), registro);
+  };
   for (const [id, cota] of cotasMudadas) {
-    lote.set(doc(db, "cotas", id), { ...cota, atualizadoEm: serverTimestamp(), atualizadoPor: atualizadoPorUid });
+    gravarComVersao(doc(db, "cotas", id), cota, cotasGravadas[id]?.versao);
   }
   for (const id of cotasOrfas) lote.delete(doc(db, "cotas", id));
-  lote.set(doc(db, "fundo", String(anoExercicio)), {
-    ...fundo,
-    atualizadoEm: serverTimestamp(),
-    atualizadoPor: atualizadoPorUid
-  });
+  gravarComVersao(doc(db, "fundo", String(anoExercicio)), fundo, atual?.versao);
 
   lote.set(doc(db, "estatisticas", "publico"), {
     ...publico,
