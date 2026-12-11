@@ -121,12 +121,14 @@ async function carregarTudo() {
     antes de ler, como a página do Subfundo, para a tabela e o relatório não saírem desatualizados. */
 async function carregarBonus() {
   if (!EH_ADMIN_OU_PRESIDENTE()) return;
+  state.bonusDesatualizados = false;
   try {
     try {
       state.subfundo = await sincronizarSubfundo({ distribuicao: state.distribuicao, mapaDados: state.mapaDados, ano: ANO_EXERCICIO, uid: perfil.uid });
     } catch (erro) {
       console.error("[Shinatal] Falha ao sincronizar o subfundo:", erro);
       state.subfundo = await carregarSubfundo(ANO_EXERCICIO);
+      state.bonusDesatualizados = true;
       mostrarToast("Os bônus podem estar desatualizados: confira na página do Subfundo.", "erro");
     }
     state.bonusPorUid = somarBonusPorUid(Object.values(state.subfundo.bonus));
@@ -1083,7 +1085,8 @@ document.getElementById("btn-relatorio-contabil").addEventListener("click", asyn
   try {
     await carregarTudo(); // o PDF sai sempre com os dados de agora
     renderTudo();
-    if (!VE_BONUS()) throw new Error("Subfundo indisponível");
+    // Nunca gera relatório com bônus antigos: sem sincronizar, não há PDF.
+    if (!VE_BONUS() || state.bonusDesatualizados) throw new Error("Subfundo não sincronizado");
     const fundo = {
       ...calcularFundo(state.contratosEmpresariais, ANO_EXERCICIO),
       totalContratosAtivos: state.contratosEmpresariais.filter((c) => c.status === "ativo").length,
