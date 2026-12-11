@@ -168,6 +168,7 @@ Publique as regras e o site juntos quando um depender do outro (por exemplo, o h
 | Área | Como é garantida |
 |---|---|
 | Cálculo | 136 testes: régua de meses, contratos, fundo, rateio, subfundo, avaliação, migração, cada linha da planilha de controle e regressão dos redutores |
+| Auditoria | Relatórios de 12/2026 em [docs/auditoria/](docs/auditoria/RELATORIO_FINAL_SHINATAL.md); design system em [docs/design/DESIGN_SYSTEM.md](docs/design/DESIGN_SYSTEM.md) |
 | Segurança | Testes das regras do Firestore no emulador e auditorias em [docs/seguranca/](docs/seguranca/) |
 | Acessibilidade | WCAG 2.2 AA, ABNT NBR 17225 e eMAG; axe-core sem violações e Lighthouse 100 ([detalhes](docs/qualidade/ACESSIBILIDADE.md)) |
 | Responsividade | Testada de 320 a 1920 px, sem rolagem horizontal |

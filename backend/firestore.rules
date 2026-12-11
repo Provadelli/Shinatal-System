@@ -817,7 +817,11 @@ service cloud.firestore {
     // Trilha imutável (auditoria de 11/12/2026): ninguém edita nem apaga, nem Admin nem Presidente.
     match /logs/{id} {
       allow read: if operadorValido() && ehAdminOuPresidente();
-      allow create: if operadorValido() && ehDpRhAdmin() && logValido() && idDeLogConfere(id);
+      allow create: if operadorValido() && logValido() && idDeLogConfere(id) && (
+        ehDpRhAdmin()
+        // Quem fecha a própria nota de desempenho registra o fechamento (só sobre si mesmo).
+        || (request.resource.data.tipo == 'avaliacao' && request.resource.data.get('alvoUid', '') == request.auth.uid)
+      );
       allow update, delete: if false;
     }
 

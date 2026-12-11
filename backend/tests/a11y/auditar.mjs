@@ -334,7 +334,8 @@ async function conferirDiretorio(pagina) {
   })));
   const pontos = Object.fromEntries((await ler()).map((l) => [l.nome, l.pontos]));
   conferir("diretório: pontos de atraso (ano atual e inelegível)", pontos["Ana Souza"] === "1" && pontos["Igor Inativo"] === "3" && pontos["Bruno Lima"] === "0", JSON.stringify(pontos));
-  await pagina.click('[data-ordenar="atrasos"]');
+  // Clique no elemento (não por coordenada): o cabeçalho fixo cobre o topo da tabela ao rolar.
+  await pagina.$eval('[data-ordenar="atrasos"]', (b) => b.click());
   const ordem = await ler();
   const sort = await pagina.$eval('th[data-coluna="atrasos"]', (th) => th.getAttribute("aria-sort"));
   conferir("diretório: ordena por pontos, maior primeiro", ordem[0].nome === "Igor Inativo" && sort === "descending", sort);

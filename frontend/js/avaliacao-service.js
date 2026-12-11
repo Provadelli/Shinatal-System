@@ -174,7 +174,10 @@ async function enviarAvaliacao({ ano, avaliadoUid, papel, tabela, avaliadorUid, 
 
 /** As avaliações sobre um ciclo que quem está logado pode ler (Presidente, ou o avaliado depois das três). */
 async function buscarRespostas(ciclo) {
-  const snaps = await Promise.all(PAPEIS.map((p) => getDoc(refResposta(ciclo.ano, ciclo.uid, p)).catch(() => null)));
+  // Permissão negada é esperada (a pessoa não lê a resposta de outro papel antes da hora): vira
+  // "não disponível". Falha de rede ou outra qualquer sobe, para não parecer "ainda não enviada".
+  const ler = (p) => getDoc(refResposta(ciclo.ano, ciclo.uid, p)).catch((e) => (e?.code === "permission-denied" ? null : Promise.reject(e)));
+  const snaps = await Promise.all(PAPEIS.map(ler));
   return Object.fromEntries(PAPEIS.map((p, i) => [p, snaps[i]?.exists() ? snaps[i].data() : null]));
 }
 
@@ -223,7 +226,7 @@ async function fecharNota(ciclo, operador, alvoNome = null) {
         tipo: "avaliacao",
         descricao: `Avaliação de desempenho ${ciclo.ano}: nota fechada em ${formatarNota(resultado.media)} (${ROTULOS_CONCEITO[resultado.conceito]})`,
         alvoUid: ciclo.uid, alvoNome,
-        operadorUid: operador.uid, operadorNome: operador.nome || operador.email || null,
+        operadorUid: operador.uid, operadorNome: operador.nome || operador.email || "",
         criadoEm: serverTimestamp()
       });
     } catch (erro) {

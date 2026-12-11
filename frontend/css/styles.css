@@ -57,7 +57,7 @@
 
 html {
   /* Âncoras e foco nunca ficam escondidos atrás do header fixo (WCAG 2.4.11). */
-  scroll-padding-top: calc(var(--altura-header, 3.5rem) + 1rem);
+  scroll-padding-top: calc(var(--altura-header, 3.5625rem) + 1rem);
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
@@ -383,7 +383,7 @@ h1, h2, h3, .font-display {
     top: calc(2rem + 1.375rem);
     z-index: 0;
     height: 1px;
-    background: linear-gradient(90deg, #C9A048, #F0CF7A 50%, #C9A048);
+    background: linear-gradient(90deg, var(--shinatal-gold), #F0CF7A 50%, var(--shinatal-gold));
     opacity: 0.8;
     transform-origin: left;
   }
@@ -577,7 +577,7 @@ html.aparelho-fraco .header-flutuante { -webkit-backdrop-filter: none; backdrop-
   right: 0;
   bottom: -1px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, #C9A048 30%, #F0CF7A 50%, #C9A048 70%, transparent);
+  background: linear-gradient(90deg, transparent, var(--shinatal-gold) 30%, #F0CF7A 50%, var(--shinatal-gold) 70%, transparent);
   transition: transform 1s cubic-bezier(0.16, 0.84, 0.32, 1), opacity 0.6s ease;
   pointer-events: none;
 }
@@ -588,7 +588,7 @@ html.aparelho-fraco .header-flutuante { -webkit-backdrop-filter: none; backdrop-
   position: absolute;
   inset: 0 0 auto 0;
   height: 2px;
-  background: linear-gradient(90deg, rgba(201, 160, 72, 0.35) 0%, #C9A048 30%, #F0CF7A 50%, #C9A048 70%, rgba(201, 160, 72, 0.35) 100%);
+  background: linear-gradient(90deg, rgba(201, 160, 72, 0.35) 0%, var(--shinatal-gold) 30%, #F0CF7A 50%, var(--shinatal-gold) 70%, rgba(201, 160, 72, 0.35) 100%);
   pointer-events: none;
 }
 /* Links do cabeçalho: efeito pequeno e discreto. Um fio fino em dourado fosco se desenha da
@@ -644,10 +644,11 @@ html.aparelho-fraco .header-home:not(.header-transparente) { -webkit-backdrop-fi
 /* Compensa a altura do header fixo — aplicar no <body> de cada página. --altura-header é medida
    ao vivo por sincronizarAlturaHeader() (ui-utils.js), que cobre o header quebrando em 2 linhas
    (nav apertada, zoom do navegador, fonte maior etc.) — os valores fixos abaixo são só o
-   fallback caso o JS ainda não tenha rodado, mesmos valores de antes desta mudança. */
-.pt-header-fixo { padding-top: var(--altura-header, 3.5rem); }
+   fallback caso o JS ainda não tenha rodado: 57px (3.5625rem), a altura medida do cabeçalho em
+   todas as larguras (12/2026). Com o valor certo de saída, a página não pula ao carregar (CLS). */
+.pt-header-fixo { padding-top: var(--altura-header, 3.5625rem); }
 @media (max-width: 767px) {
-  .pt-header-fixo { padding-top: var(--altura-header, 3rem); }
+  .pt-header-fixo { padding-top: var(--altura-header, 3.5625rem); }
 }
 
 /* ---------- Navegação ---------- */
@@ -916,7 +917,7 @@ html.aparelho-fraco .header-home:not(.header-transparente) { -webkit-backdrop-fi
   letter-spacing: -0.02em;
   color: var(--rodape-creme);
 }
-.rodape-chamada-titulo em { font-style: italic; color: #E8D9AE; }
+.rodape-chamada-titulo em { font-style: italic; color: var(--shinatal-gold-soft); }
 .rodape-linha { display: block; overflow: hidden; padding-bottom: 0.06em; }
 .rodape-linha > span { display: block; }
 .rodape-chamada-texto { max-width: 38ch; color: var(--rodape-texto); text-wrap: pretty; }
@@ -924,7 +925,7 @@ html.aparelho-fraco .header-home:not(.header-transparente) { -webkit-backdrop-fi
 .rodape-fio {
   display: block;
   height: 1px;
-  background: linear-gradient(90deg, #C9A048, #F0CF7A 40%, rgba(201, 160, 72, 0.15));
+  background: linear-gradient(90deg, var(--shinatal-gold), #F0CF7A 40%, rgba(201, 160, 72, 0.15));
   transform-origin: left;
 }
 
@@ -971,7 +972,7 @@ html.aparelho-fraco .header-home:not(.header-transparente) { -webkit-backdrop-fi
   right: 0;
   bottom: -1px;
   height: 1px;
-  background: linear-gradient(90deg, #C9A048, #F0CF7A);
+  background: linear-gradient(90deg, var(--shinatal-gold), #F0CF7A);
   transform: scaleX(0);
   transform-origin: right;
   transition: transform 0.6s cubic-bezier(0.16, 0.84, 0.32, 1);
@@ -1003,7 +1004,7 @@ html.aparelho-fraco .header-home:not(.header-transparente) { -webkit-backdrop-fi
   height: 2.75rem;
   border-radius: 9999px;
   border: 1px solid rgba(201, 160, 72, 0.45);
-  color: #E8D9AE;
+  color: var(--shinatal-gold-soft);
   background: rgba(255, 255, 255, 0.04);
   flex-shrink: 0;
   transition: transform 0.6s cubic-bezier(0.16, 0.84, 0.32, 1), border-color 0.6s ease, color 0.5s ease, box-shadow 0.6s ease;
@@ -1014,7 +1015,7 @@ html.aparelho-fraco .header-home:not(.header-transparente) { -webkit-backdrop-fi
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: linear-gradient(135deg, #F6E3B2, #C9A048);
+  background: linear-gradient(135deg, #F6E3B2, var(--shinatal-gold));
   transform: translateY(101%);
   transition: transform 0.6s cubic-bezier(0.16, 0.84, 0.32, 1);
 }
@@ -1080,7 +1081,7 @@ a.footer-icone:focus-visible::before { transform: none; }
 }
 .rodape-topo svg { width: 0.95rem; height: 0.95rem; transition: transform 0.6s cubic-bezier(0.16, 0.84, 0.32, 1); }
 .rodape-topo:hover { color: var(--rodape-creme); }
-.rodape-topo:hover .rodape-topo-circulo { border-color: #C9A048; background: rgba(201, 160, 72, 0.12); }
+.rodape-topo:hover .rodape-topo-circulo { border-color: var(--shinatal-gold); background: rgba(201, 160, 72, 0.12); }
 .rodape-topo:hover svg { transform: translateY(-3px); }
 @media (min-width: 900px) { .rodape-topo { align-self: auto; } }
 
@@ -1151,7 +1152,7 @@ html.movimento-pausado :is(.rodape-aurora, .rodape-luzes i, .rodape-assinatura p
   display: inline-block;
   padding: 0.15rem 0;
   color: var(--shinatal-ink);
-  background-image: linear-gradient(90deg, #C9A048, #F0CF7A);
+  background-image: linear-gradient(90deg, var(--shinatal-gold), #F0CF7A);
   background-repeat: no-repeat;
   background-position: right bottom;
   background-size: 0 1px;
@@ -1198,7 +1199,7 @@ html.movimento-pausado :is(.rodape-aurora, .rodape-luzes i, .rodape-assinatura p
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: calc(var(--altura-header, 3.5rem) + 1rem) 1.5rem 5rem;
+  padding: calc(var(--altura-header, 3.5625rem) + 1rem) 1.5rem 5rem;
 }
 .hero-selo {
   padding: 0.5rem 1.1rem;
@@ -1266,7 +1267,7 @@ html.movimento-pausado .hero-luz { opacity: 0; }
 .tela-carregamento.tela-carregamento--hero::before { display: none; }
 .tela-carregamento.tela-carregamento--hero.tela-carregamento-oculta { clip-path: none; opacity: 0; pointer-events: none; }
 .tela-carregamento.tela-carregamento--hero .tela-carregamento-logo { filter: brightness(0) invert(1) sepia(0.12); }
-.tela-carregamento.tela-carregamento--hero .tela-carregamento-rotulo { color: #E8D9AE; }
+.tela-carregamento.tela-carregamento--hero .tela-carregamento-rotulo { color: var(--shinatal-gold-soft); }
 /* ---------- Formulários ---------- */
 .input-shinatal {
   width: 100%;
@@ -2285,7 +2286,7 @@ caption.sr-only { caption-side: top; }
 .badge-sucesso { background: #E7F0EA; color: #1F5A43; border-color: #CFE0D5; }
 .badge-atencao { background: #FBF1DA; color: #6E5418; border-color: #EEDDB2; }
 .badge-perigo { background: #F7E6E8; color: #6E2430; border-color: #EDCDD1; }
-.badge-neutro { background: #F1F0EB; color: #4F473A; border-color: #E4E1D8; }
+.badge-neutro { background: #F1F0EB; color: #4F473A; border-color: var(--shinatal-borda); }
 .badge-info { background: #E9EEF0; color: #2F4A55; border-color: #D3DDE1; }
 .badge-sem-ponto::before { display: none; }
 
@@ -2352,7 +2353,7 @@ caption.sr-only { caption-side: top; }
 /* ---------- Linha do tempo da auditoria ---------- */
 .grupo-dia {
   position: sticky;
-  top: var(--altura-header, 3.5rem);
+  top: var(--altura-header, 3.5625rem);
   z-index: 2;
   padding: 0.5rem 1rem;
   font-size: 0.8125rem;
@@ -2647,7 +2648,7 @@ caption.sr-only { caption-side: top; }
 .acesso-grade, .acesso-grade--largo {
   max-width: none;
   border-radius: 0;
-  min-height: calc(100dvh - var(--altura-header, 3.5rem));
+  min-height: calc(100dvh - var(--altura-header, 3.5625rem));
 }
 @media (min-width: 1024px) {
   .acesso-grade, .acesso-grade--largo {
@@ -2716,7 +2717,7 @@ html:not([data-papel]) [data-papeis] { display: none !important; }
 .header-flutuante.header-transparente .botao-menu { color: #fff; border-color: rgba(255, 255, 255, 0.7); }
 
 /* Menu do sistema (celular e tablet): lista com ícones, item atual com o fio dourado. */
-.menu-sistema { max-height: calc(100dvh - var(--altura-header, 3.5rem)); overflow-y: auto; background: #FBFAF6; }
+.menu-sistema { max-height: calc(100dvh - var(--altura-header, 3.5625rem)); overflow-y: auto; background: #FBFAF6; }
 .menu-sistema a, .menu-sistema button {
   display: flex;
   align-items: center;
@@ -3342,7 +3343,7 @@ body:has(.header-sistema) {
   color: #fff;
   background:
     radial-gradient(90% 120% at 100% 0%, rgba(201, 160, 72, 0.28), transparent 60%),
-    linear-gradient(150deg, #0E3B2E 0%, #03170D 100%);
+    linear-gradient(150deg, var(--shinatal-primary) 0%, #03170D 100%);
 }
 .cartao-cota h2 { font-size: 1rem; font-weight: 500; letter-spacing: -0.005em; color: rgba(255, 255, 255, 0.86); }
 .cartao-cota-valor { font-family: "Space Grotesk", "Inter", sans-serif; font-weight: 600; font-size: clamp(2rem, 4.2vw, 3.25rem); line-height: 1.1; letter-spacing: -0.04em; color: #F3DFAE; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
@@ -3816,7 +3817,7 @@ html.movimento-pausado .cartao-cota::after { animation: none !important; }
   transition: background-color var(--mola-rapida), border-color var(--mola-rapida), color var(--mola-rapida), transform 120ms ease-out;
 }
 .sf-botao .material-symbols-outlined { font-size: 1.05rem; }
-.sf-botao--primario { background: #0E3B2E; color: #fff; }
+.sf-botao--primario { background: var(--shinatal-primary); color: #fff; }
 .sf-botao--discreto { background: #fff; border-color: var(--shinatal-borda); color: var(--shinatal-ink); }
 .sf-botao--perigo { margin-left: auto; background: transparent; color: var(--shinatal-red); }
 @media (hover: hover) {
@@ -4081,3 +4082,15 @@ html.movimento-pausado .nota-revelada, html.movimento-pausado .escala-opcao inpu
 }
 /* Selo do ciclo: em tela estreita quebra linha em vez de passar da borda. */
 #selo-ciclo { white-space: normal; max-width: 100%; text-align: left; line-height: 1.35; }
+
+/* Espaço reservado para blocos que chegam depois do primeiro desenho (CLS, auditoria 12/2026).
+   Alturas medidas com os dados reais da tela; min-height nunca corta conteúdo maior. */
+#visao-semestral { min-height: 17.75rem; }      /* tabela por semestre, celular */
+#fundo-detalhe { min-height: 15.125rem; }       /* números do fundo, empilhados no celular */
+@media (min-width: 768px) {
+  #visao-semestral { min-height: 15.8rem; }
+  #fundo-detalhe { min-height: 7.0625rem; }
+}
+@media (min-width: 1024px) {
+  #visao-semestral { min-height: 10.8rem; }
+}

@@ -823,6 +823,14 @@ describe("logs/{id}", () => {
     await assertFails(setDoc(doc(db, "logs", "l6"), novoLog("dp1", { criadoEm: Timestamp.fromDate(new Date("2020-01-01")) })));
   });
 
+  it("colaborador registra o fechamento da PRÓPRIA nota, e nada além disso", async () => {
+    await seedUsuario("colabA", "colaborador");
+    const db = ctx("colabA").firestore();
+    await assertSucceeds(setDoc(doc(db, "logs", "n1"), novoLog("colabA", { tipo: "avaliacao", alvoUid: "colabA" })));
+    await assertFails(setDoc(doc(db, "logs", "n2"), novoLog("colabA", { tipo: "avaliacao", alvoUid: "colabB" })));
+    await assertFails(setDoc(doc(db, "logs", "n3"), novoLog("colabA", { tipo: "falta", alvoUid: "colabA" })));
+  });
+
   it("o id reservado exclusao_{uid} só vale com o alvo e o tipo certos", async () => {
     await seedUsuario("dp1", "dp");
     const db = ctx("dp1").firestore();

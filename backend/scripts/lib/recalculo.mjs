@@ -2,11 +2,14 @@
 // Compara o motor antigo (backend/scripts/legado/calculo-shinatal-v1.mjs) com o motor atual
 // (frontend/js/calculo-shinatal.js) contrato a contrato e monta as entradas de auditoria.
 
+import { arredondarCentavos } from "../../../frontend/js/calculo-shinatal.js";
+
 export const TOLERANCIA = 0.005; // meio centavo
 export const AUTOR_SCRIPT = "script:recalculo-regra-v2";
 
 const difere = (a, b) => Math.abs((a || 0) - (b || 0)) >= TOLERANCIA;
-const arred = (v) => Math.round((v || 0) * 100) / 100;
+// Mesmo arredondamento do motor (fonte única): evita diferenças como 1,005 → 1,00 contra 1,01.
+const arred = (v) => arredondarCentavos(v || 0);
 
 export function formatarReais(valor) {
   return (valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

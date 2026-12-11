@@ -13,10 +13,12 @@
 //  • Idempotente: aplicado sobre o próprio resultado, o plano não tem nenhuma alteração.
 
 import * as motor from "../../../frontend/js/calculo-shinatal.js";
+const { arredondarCentavos } = motor;
 
 export const AUTOR_IMPORTACAO = "script:importar-planilha-controle";
 const TOLERANCIA = 0.005;
-const arred = (v) => Math.round((v || 0) * 100) / 100;
+// Mesmo arredondamento do motor (fonte única): evita diferenças como 1,005 → 1,00 contra 1,01.
+const arred = (v) => arredondarCentavos(v || 0);
 const difere = (a, b) => Math.abs((a || 0) - (b || 0)) >= TOLERANCIA;
 
 export function formatarReais(valor) {

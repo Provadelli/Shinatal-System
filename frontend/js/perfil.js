@@ -157,17 +157,25 @@ document.getElementById("btn-baixar-dados").addEventListener("click", async (e) 
   btn.disabled = true;
   try {
     const docsDe = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    // Uma seção que falha não derruba a exportação, mas fica registrada no arquivo e no aviso:
+    // a pessoa nunca recebe uma cópia incompleta achando que está completa.
+    const secoesIndisponiveis = [];
+    const seguro = (nome, promessa) => promessa.catch((erro) => {
+      console.error(`[Shinatal] Exportação: falha em ${nome}`, erro);
+      secoesIndisponiveis.push(nome);
+      return [];
+    });
     const [contratos, votosDados, contagemRecebida, ciclos, respostasQueVoceDeu, devolutivas] = await Promise.all([
       buscarPorUid("contratos", perfil.uid),
       getDocs(query(collection(db, "votosConduta"), where("avaliadorUid", "==", perfil.uid))).then(docsDe),
       getDoc(doc(db, "condutaContagem", perfil.uid)).then((s) => (s.exists() ? s.data() : null)),
-      buscarPorUid("ciclosAvaliacao", perfil.uid).catch(() => []),
-      getDocs(query(collection(db, "respostasAvaliacao"), where("avaliadorUid", "==", perfil.uid))).then(docsDe).catch(() => []),
-      buscarPorUid("devolutivas", perfil.uid).catch(() => [])
+      seguro("ciclos de avaliação", buscarPorUid("ciclosAvaliacao", perfil.uid)),
+      seguro("avaliações que você deu", getDocs(query(collection(db, "respostasAvaliacao"), where("avaliadorUid", "==", perfil.uid))).then(docsDe)),
+      seguro("devolutivas", buscarPorUid("devolutivas", perfil.uid))
     ]);
     // Avaliações sobre a pessoa: as regras só liberam a leitura depois das três avaliações.
     const respostasRecebidas = (await Promise.all(ciclos.map((c) =>
-      buscarRespostasRecebidas(c).catch(() => [])
+      seguro(`avaliações recebidas em ${c.ano}`, buscarRespostasRecebidas(c))
     ))).flat();
     const { uid, ...dadosPerfil } = perfil;
     const exportacao = paraJson({
@@ -176,7 +184,8 @@ document.getElementById("btn-baixar-dados").addEventListener("click", async (e) 
         controladora: CONTROLADORA,
         encarregado: ENCARREGADO,
         geradoEm: new Date(),
-        observacao: "Cópia dos seus dados pessoais no Shinatal (LGPD, art. 18). Senha não é guardada pelo sistema."
+        observacao: "Cópia dos seus dados pessoais no Shinatal (LGPD, art. 18). Senha não é guardada pelo sistema.",
+        secoesIndisponiveis
       },
       identificador: uid,
       perfil: dadosPerfil,
@@ -205,7 +214,11 @@ document.getElementById("btn-baixar-dados").addEventListener("click", async (e) 
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    mostrarToast("PDF com os seus dados baixado.", "sucesso");
+    if (secoesIndisponiveis.length) {
+      mostrarToast(`PDF baixado, mas sem: ${secoesIndisponiveis.join(", ")}. Tente de novo em instantes.`, "info");
+    } else {
+      mostrarToast("PDF com os seus dados baixado.", "sucesso");
+    }
   } catch (erro) {
     console.error("[Shinatal] Falha ao exportar os dados:", erro);
     mostrarToast("Não foi possível gerar o arquivo agora. Tente novamente.", "erro");

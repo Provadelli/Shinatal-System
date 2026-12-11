@@ -11,11 +11,12 @@ import { formatarMoeda, formatarData, formatarMesAno, formatarDataHora, mostrarT
 import {
   calcularCotaColaborador, calcularFundo, calcularResumoContratoEmpresarial,
   calcularDistribuicaoFundo,
-  calcularContribuicaoNoAno, contarPontosAtraso, adicionarPontosSimulados, hojeISOLocal
+  calcularContribuicaoNoAno, contarPontosAtraso, adicionarPontosSimulados, hojeISOLocal, CREDITO_POR_CONTRATO
 } from "./calculo-shinatal.js?v=v2-2026-12c";
 import { recalcularEPublicarFundo as publicarFundo } from "./fundo-service.js";
 import { renderizarPerfilDetalhado, ROTULOS_CONCEITO } from "./perfil-view.js";
 import { excluirAvaliacoesDaPessoaNoLote } from "./avaliacao-service.js";
+import { registrarLog as registrarLogCompartilhado } from "./log-service.js";
 import { sincronizarDiretorio } from "./diretorio-service.js";
 
 const ANO_EXERCICIO = new Date().getFullYear();
@@ -664,16 +665,8 @@ onSnapshot(collection(db, "contratosEmpresariais"), debounce((snap) => {
 /* ------------------------------------------------------------------ */
 
 /** Grava uma entrada imutável no log — chamado a partir de cada ação de gestão abaixo. */
-async function registrarLog(tipo, descricao, alvoUid = null, alvoNome = null) {
-  try {
-    await addDoc(collection(db, "logs"), {
-      tipo, descricao, alvoUid, alvoNome,
-      operadorUid: perfil.uid, operadorNome: perfil.nome || perfil.email,
-      criadoEm: serverTimestamp()
-    });
-  } catch (erro) {
-    console.error("[Shinatal] Falha ao registrar log:", erro);
-  }
+function registrarLog(tipo, descricao, alvoUid = null, alvoNome = null) {
+  return registrarLogCompartilhado(perfil, tipo, descricao, alvoUid, alvoNome);
 }
 
 /* Editar colaborador (nome, cargo, jornada, admissão) — a jornada define o % da cota
@@ -837,7 +830,7 @@ document.getElementById("form-nova-acao").addEventListener("submit", async (e) =
       await registrarLog("advertencia", `Advertência (${tipoAdvertencia}) registrada em ${data}`, uid, alvoNome);
     } else if (tipo === "ativar_contrato") {
       await addDoc(collection(db, "contratos"), {
-        uid, dataAtivacao: data, dataEncerramento: null, valorCredito: 150, status: "ativo",
+        uid, dataAtivacao: data, dataEncerramento: null, valorCredito: CREDITO_POR_CONTRATO, status: "ativo",
         registradoPor: perfil.uid, criadoEm: serverTimestamp()
       });
     } else if (tipo === "encerrar_contrato") {

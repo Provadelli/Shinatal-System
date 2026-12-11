@@ -7,7 +7,7 @@ export async function registrarLog(operador, tipo, descricao, alvoUid = null, al
   try {
     await addDoc(collection(db, "logs"), {
       tipo, descricao, alvoUid, alvoNome,
-      operadorUid: operador.uid, operadorNome: operador.nome || operador.email,
+      operadorUid: operador.uid, operadorNome: operador.nome || operador.email || "",
       criadoEm: serverTimestamp()
     });
   } catch (erro) {
