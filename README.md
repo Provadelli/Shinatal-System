@@ -160,6 +160,18 @@ Antes de publicar, rode a auditoria completa (usa os emuladores e nunca toca pro
 cd backend/tests/a11y && npm install && npm test
 ```
 
+### Skills do Claude Code usadas no projeto
+
+Instaladas globalmente (`npx skills add <repositório> --skill <nome> -g -a claude-code`), fora do repositório. Servem de apoio técnico e não substituem os testes nem a revisão do código. Conferidas em 11/12/2026: `SKILL.md` lido, scripts revisados, nada executado na instalação.
+
+| Skill | Repositório | Para quê | Observações da revisão |
+|---|---|---|---|
+| `frontend-design` | anthropics/skills | Direção visual e interfaces | Só instruções, sem scripts. |
+| `vercel-react-best-practices` | vercel-labs/agent-skills | Boas práticas e desempenho em React (a home em `app/`) | Só instruções e regras, sem scripts. O nome `react-best-practices` não existe no repositório. |
+| `accessibility-engineering` | addyosmani/agent-skills | Auditoria WCAG 2.2 AA | `scripts/audit-a11y.sh` roda `@axe-core/cli@4.13.0` e `pa11y@9.1.1` via `npx` (baixa na hora, versões fixas). Usar só contra a demo local. |
+| `performance-optimization` | addyosmani/agent-skills | Desempenho e Core Web Vitals | Só instruções. Cita `npx bundlesize` sem versão fixa e `@lhci/cli`; fixar a versão antes de usar. |
+| `webapp-testing` | anthropics/skills | Testes de interface com Playwright | Scripts em Python (`with_server.py` sobe servidores com `shell=True`). Precisa de Python e Playwright, que não estão instalados nesta máquina. O projeto já testa a interface com Puppeteer em `backend/tests/a11y`. |
+
 ## Papéis de usuário
 
 | Papel | Acesso |
