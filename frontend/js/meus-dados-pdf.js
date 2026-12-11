@@ -60,7 +60,7 @@ function formatarValor(chave, valor) {
   return String(valor);
 }
 
-function carregarScript(src) {
+export function carregarScript(src) {
   if (window.jspdf) return Promise.resolve();
   return new Promise((resolve, reject) => {
     const s = document.createElement("script");
@@ -71,10 +71,11 @@ function carregarScript(src) {
   });
 }
 
-async function carregarImagemDataUrl(src) {
+export async function carregarImagemDataUrl(src) {
   const resposta = await fetch(src);
   if (!resposta.ok) throw new Error(`Falha ao carregar ${src}`);
-  const blob = await resposta.blob();
+  // Tipo fixado: se o servidor mandar tipo genérico, o jsPDF não reconhece a imagem do timbrado.
+  const blob = new Blob([await resposta.arrayBuffer()], { type: "image/jpeg" });
   return new Promise((resolve, reject) => {
     const leitor = new FileReader();
     leitor.onload = () => resolve(leitor.result);

@@ -18,6 +18,9 @@ import { renderizarPerfilDetalhado, ROTULOS_CONCEITO } from "./perfil-view.js";
 import { excluirAvaliacoesDaPessoaNoLote } from "./avaliacao-service.js";
 import { registrarLog as registrarLogCompartilhado } from "./log-service.js";
 import { sincronizarDiretorio } from "./diretorio-service.js";
+import { carregarSubfundo, sincronizarSubfundo } from "./subfundo-service.js";
+import { montarRelatorioContabil } from "./relatorio-contabil.js";
+import { somarBonusPorUid, calcularTotaisSubfundo } from "./subfundo-calculo.js?v=2026-12-09a";
 
 const ANO_EXERCICIO = new Date().getFullYear();
 const ROTULOS_ROLE = { admin: "Administrador", dp: "Departamento Pessoal", rh: "Recursos Humanos", presidente: "Presidente" };
@@ -39,8 +42,12 @@ const visaoDiretorio = { termo: "", filtro: "", coluna: "nome", decrescente: fal
 const state = {
   usuarios: [], contratos: [], contratosEmpresariais: [], mapaDados: {}, estatisticasPublico: {},
   distribuicao: { porUid: {}, somaPesos: 0, eventos: [], totalDistribuido: 0, totalPerdido: 0, totalRedistribuido: 0 },
-  fundo: { saldoDisponivel: 0, somaPesos: 0, totalContratosAtivos: null, totalContratosEncerrados: null, estornos: null }
+  fundo: { saldoDisponivel: 0, somaPesos: 0, totalContratosAtivos: null, totalContratosEncerrados: null, estornos: null },
+  // Subfundo (só Admin e Presidente leem). null = não carregado: a tabela mostra só a cota.
+  subfundo: null, bonusPorUid: {}
 };
+// Bônus e total só para quem gere o subfundo (decisão de 11/12/2026: DP e RH continuam sem ver).
+const VE_BONUS = () => EH_ADMIN_OU_PRESIDENTE() && state.subfundo !== null;
 
 // Envolvido em try/catch: uma falha aqui (ex.: rede, regra do Firestore) não pode impedir o
 // resto do script — abaixo — de rodar e ligar os botões/modais da página.
@@ -107,6 +114,40 @@ async function carregarTudo() {
   const { saldoDisponivel } = calcularFundo(state.contratosEmpresariais, ANO_EXERCICIO);
   state.fundo = { ...state.fundo, saldoDisponivel };
   recalcularDistribuicao();
+  await carregarBonus();
+}
+
+/** Bônus do subfundo por pessoa (previsto, confirmado e pago; cancelado não entra). Sincroniza
+    antes de ler, como a página do Subfundo, para a tabela e o relatório não saírem desatualizados. */
+async function carregarBonus() {
+  if (!EH_ADMIN_OU_PRESIDENTE()) return;
+  try {
+    try {
+      state.subfundo = await sincronizarSubfundo({ distribuicao: state.distribuicao, mapaDados: state.mapaDados, ano: ANO_EXERCICIO, uid: perfil.uid });
+    } catch (erro) {
+      console.error("[Shinatal] Falha ao sincronizar o subfundo:", erro);
+      state.subfundo = await carregarSubfundo(ANO_EXERCICIO);
+      mostrarToast("Os bônus podem estar desatualizados: confira na página do Subfundo.", "erro");
+    }
+    state.bonusPorUid = somarBonusPorUid(Object.values(state.subfundo.bonus));
+  } catch (erro) {
+    console.error("[Shinatal] Falha ao ler o subfundo:", erro);
+    state.subfundo = null;
+    state.bonusPorUid = {};
+    mostrarToast("Não foi possível carregar os bônus do subfundo: a tabela mostra só a cota.", "erro");
+  }
+}
+
+/** Bônus (em reais) que entram no total da pessoa; inelegível não recebe. */
+function bonusDe(uid, resultado) {
+  return resultado.elegivel ? (state.bonusPorUid[uid]?.totalCentavos || 0) / 100 : 0;
+}
+
+function tituloBonus(uid) {
+  const itens = state.bonusPorUid[uid]?.itens || [];
+  if (!itens.length) return "Sem bônus registrado no subfundo";
+  const rotulo = { excelencia: "Boa conduta", avaliacao: "Avaliação" };
+  return itens.map((b) => `${rotulo[b.tipo] || b.tipo}: ${formatarMoeda(b.valorCentavos / 100)} (${b.status})`).join("; ");
 }
 
 /** Divide o saldo entre todos (Seções 2, 6 e 16): a soma das cotas é exatamente o saldo. */
@@ -196,6 +237,10 @@ function celulaOcorrencia(rotulo, qtd, dica = "") {
 
 function renderDiretorio() {
   const corpo = document.getElementById("corpo-diretorio");
+  document.querySelectorAll("[data-so-subfundo]").forEach((el) => { el.hidden = !VE_BONUS(); });
+  // Com as colunas de bônus, o cargo vai para baixo do nome para a tabela caber sem cortar o total.
+  document.querySelector(".tabela-diretorio").classList.toggle("tabela-diretorio--bonus", VE_BONUS());
+  document.getElementById("btn-relatorio-contabil")?.toggleAttribute("hidden", !VE_BONUS());
   const { filtro, coluna, decrescente } = visaoDiretorio;
   const termo = visaoDiretorio.termo.trim().toLowerCase();
   const linhas = state.usuarios.map((u) => ({ u, resultado: computarResultado(u), oc: ocorrencias(u.uid) }));
@@ -206,7 +251,7 @@ function renderDiretorio() {
   contar("com", comOcorrencia);
   contar("sem", linhas.length - comOcorrencia);
 
-  const valorDaColuna = (l) => ({ participacao: participacaoNoFundo(l.resultado), cota: l.resultado.cotaFinal })[coluna] ?? l.oc[coluna] ?? 0;
+  const valorDaColuna = (l) => ({ participacao: participacaoNoFundo(l.resultado), cota: l.resultado.cotaFinal, bonus: bonusDe(l.u.uid, l.resultado), total: l.resultado.cotaFinal + bonusDe(l.u.uid, l.resultado) })[coluna] ?? l.oc[coluna] ?? 0;
   const porNome = (a, b) => (a.u.nome || "").localeCompare(b.u.nome || "");
   const sentido = decrescente ? -1 : 1;
   const visiveis = linhas
@@ -222,7 +267,7 @@ function renderDiretorio() {
   });
 
   if (!visiveis.length) {
-    corpo.innerHTML = `<tr><td colspan="8" class="estado-vazio">Nenhum colaborador encontrado.</td></tr>`;
+    corpo.innerHTML = `<tr><td colspan="${VE_BONUS() ? 10 : 8}" class="estado-vazio">Nenhum colaborador encontrado.</td></tr>`;
     return;
   }
 
@@ -243,7 +288,7 @@ function renderDiretorio() {
             <div class="avatar w-9 h-9 text-xs shrink-0 overflow-hidden" aria-hidden="true">${avatar}</div>
             <div>
               <p class="registro-titulo leading-tight">${escaparHTML(u.nome) || "Não informado"}</p>
-              <p class="registro-detalhe">${ROTULOS_ROLE[u.role] || "Colaborador"}</p>
+              <p class="registro-detalhe">${VE_BONUS() ? escaparHTML(u.cargo) || "Sem cargo" : ROTULOS_ROLE[u.role] || "Colaborador"}</p>
             </div>
           </div>
         </td>
@@ -253,6 +298,7 @@ function renderDiretorio() {
         ${celulaOcorrencia("Advertências", oc.advertencias)}
         <td data-rotulo="Participação" class="cel-participacao centro" title="${tituloParticipacao(resultado)}">${formatarPercentual(participacaoNoFundo(resultado))}</td>
         <td data-rotulo="Cota estimada" class="cel-cota num ${resultado.elegivel ? "text-on-surface" : "text-christmas-red"}">${cotaLabel}</td>
+        ${VE_BONUS() ? celulasBonus(u.uid, resultado) : ""}
         <td class="celula-acoes"><div class="acoes-linha">
           ${PODE_VER_PERFIL() ? botao("data-ver-perfil-uid", "person", "Ver perfil") : ""}
           ${EH_ADMIN_OU_PRESIDENTE() ? botao("data-editar-uid", "edit", "Editar colaborador") : ""}
@@ -283,6 +329,13 @@ function tituloParticipacao(resultado) {
   return `Peso bruto: ${peso(resultado.pesoIndividual)} de ${peso(state.fundo.somaPesos)}. ${!resultado.elegivel ? "Inelegível" : resultado.punido ? "Com punição: sem bônus de boa conduta" : "Com direito ao bônus de boa conduta"}`;
 }
 
+function celulasBonus(uid, resultado) {
+  const bonus = bonusDe(uid, resultado);
+  const total = resultado.elegivel ? formatarMoeda(resultado.cotaFinal + bonus) : "Inelegível";
+  return `<td data-rotulo="Bônus" class="cel-bonus num" title="${escaparHTML(tituloBonus(uid))}">${bonus > 0 ? "+" + formatarMoeda(bonus) : "—"}</td>
+        <td data-rotulo="Total com bônus" class="cel-total num font-semibold ${resultado.elegivel ? "text-on-surface" : "text-christmas-red"}">${total}</td>`;
+}
+
 function patchDiretorio() {
   for (const u of state.usuarios) {
     const linha = document.querySelector(`#corpo-diretorio tr[data-uid="${u.uid}"]`);
@@ -299,6 +352,14 @@ function patchDiretorio() {
     const celParticipacao = linha.querySelector(".cel-participacao");
     celParticipacao.textContent = formatarPercentual(participacaoPct);
     celParticipacao.title = tituloParticipacao(resultado);
+
+    // Bônus e total: troca as duas células pelas recalculadas.
+    const celBonus = linha.querySelector(".cel-bonus");
+    if (celBonus) {
+      linha.querySelector(".cel-total").remove();
+      celBonus.insertAdjacentHTML("afterend", celulasBonus(u.uid, resultado));
+      celBonus.remove();
+    }
   }
 }
 
@@ -618,7 +679,9 @@ async function abrirPerfil(uidAlvo) {
   renderizarPerfilDetalhado(document.getElementById("perfil-detalhado"), {
     usuario, dados, resultado, saldoFundo: state.fundo.saldoDisponivel, anoExercicio: ANO_EXERCICIO,
     tiposExcluiveis: TIPOS_EXCLUIVEIS_POR_ROLE[perfil.role] || [],
-    aoExcluir: excluirRegistro
+    aoExcluir: excluirRegistro,
+    // Admin e Presidente veem o bônus completo (também o previsto); DP e RH, nada de bônus.
+    ...(EH_ADMIN_OU_PRESIDENTE() ? { bonus: state.subfundo ? (state.bonusPorUid[uidAlvo]?.itens || []) : null } : {})
   });
   abrirModal("modal-perfil");
 }
@@ -1012,3 +1075,33 @@ document.addEventListener("click", (e) => {
   }
 });
 
+
+/* Relatório para a contabilidade (Admin e Presidente). */
+document.getElementById("btn-relatorio-contabil").addEventListener("click", async (e) => {
+  const botao = e.currentTarget;
+  botao.disabled = true;
+  try {
+    await carregarTudo(); // o PDF sai sempre com os dados de agora
+    renderTudo();
+    if (!VE_BONUS()) throw new Error("Subfundo indisponível");
+    const fundo = {
+      ...calcularFundo(state.contratosEmpresariais, ANO_EXERCICIO),
+      totalContratosAtivos: state.contratosEmpresariais.filter((c) => c.status === "ativo").length,
+      totalContratosEncerrados: state.contratosEmpresariais.filter((c) => c.status === "encerrado").length
+    };
+    const relatorio = montarRelatorioContabil({ usuarios: state.usuarios, distribuicao: state.distribuicao, fundo, subfundo: state.subfundo });
+    const { gerarPdfContabil } = await import("./relatorio-contabil-pdf.js");
+    const blob = await gerarPdfContabil(relatorio, { ano: ANO_EXERCICIO, geradoPor: perfil.nome || perfil.email });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `shinatal-${ANO_EXERCICIO}-contabilidade-${hojeISOLocal()}.pdf`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    mostrarToast("Relatório gerado.", "sucesso");
+  } catch (erro) {
+    console.error("[Shinatal] Falha ao gerar o relatório:", erro);
+    mostrarToast("Não foi possível gerar o relatório. Tente novamente.", "erro");
+  } finally {
+    botao.disabled = false;
+  }
+});

@@ -31,7 +31,28 @@ function botaoExcluir(tipo, id, tiposExcluiveis) {
  */
 const formatarPercentual = (fracao) => `${(fracao * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
-function renderizarPerfilDetalhado(container, { usuario, dados, resultado, saldoFundo = 0, anoExercicio, tiposExcluiveis = [], aoExcluir = null }) {
+const ROTULOS_TIPO_BONUS = { excelencia: "Bônus de boa conduta (sem punição)", avaliacao: "Bônus da avaliação de desempenho" };
+const ROTULOS_STATUS_BONUS = { previsto: "previsto", confirmado: "confirmado", pago: "pago" };
+
+/** Linhas dos bônus do subfundo e o total. `bonus` null = não foi possível ler (mostra aviso). */
+function blocoBonus(resultado, bonus) {
+  if (bonus === undefined) return "";
+  if (bonus === null) return `<p class="font-body text-label-sm text-on-surface-variant mt-2">Não foi possível carregar os bônus agora: o total abaixo mostra só a cota.</p>`;
+  const itens = resultado.elegivel ? bonus : [];
+  const soma = itens.reduce((s, b) => s + b.valorCentavos, 0) / 100;
+  const linhas = itens.map((b) => {
+    const conceito = b.conceito ? ` (${ROTULOS_CONCEITO[b.conceito] || b.conceito})` : "";
+    return `<div class="flex justify-between gap-3 text-secondary"><span>${ROTULOS_TIPO_BONUS[b.tipo] || "Bônus"}${conceito}: ${String(b.percentual).replace(".", ",")}% da cota base, ${ROTULOS_STATUS_BONUS[b.status] || b.status}</span><span class="shrink-0">+${formatarMoeda(b.valorCentavos / 100)}</span></div>`;
+  }).join("");
+  return `${linhas}
+          <div class="flex justify-between font-bold text-on-surface pt-1 border-t border-outline-variant/20"><span>Total com bônus</span><span>${resultado.elegivel ? formatarMoeda(resultado.cotaFinal + soma) : "Inelegível"}</span></div>`;
+}
+
+/**
+ * `bonus`: lista de bônus do subfundo que entram no total (o chamador já filtra: o colaborador
+ * recebe só confirmados e pagos; a gestão, também os previstos). Ausente = bloco não aparece.
+ */
+function renderizarPerfilDetalhado(container, { usuario, dados, resultado, saldoFundo = 0, anoExercicio, tiposExcluiveis = [], aoExcluir = null, bonus = undefined }) {
   const participacaoPct = saldoFundo > 0 ? (resultado.cotaFinal / saldoFundo) * 100 : 0;
   const demo = montarDemonstrativo(resultado);
   const descontoFaltas = demo?.punicoes.find((p) => p.tipo === "faltas")?.valor || 0;
@@ -132,6 +153,7 @@ function renderizarPerfilDetalhado(container, { usuario, dados, resultado, saldo
           ${demo?.bonusPerdido ? `<div class="flex justify-between gap-3 text-on-surface-variant"><span>Bônus de boa conduta</span><span class="shrink-0">sem direito desde ${formatarData(resultado.primeiraPunicao)}</span></div>` : ""}
           ${demo?.recebido ? `<div class="flex justify-between gap-3 text-secondary"><span>Valor recebido</span><span class="shrink-0">+${formatarMoeda(demo.recebido)}</span></div>` : ""}
           <div class="flex justify-between font-bold text-on-surface pt-1 border-t border-outline-variant/20"><span>Cota final estimada</span><span>${resultado.elegivel ? formatarMoeda(resultado.cotaFinal) : "Inelegível"}</span></div>
+          ${blocoBonus(resultado, bonus)}
         </div>
         ${!resultado.elegivel ? `<p class="font-body text-label-sm text-christmas-red mt-2">${resultado.motivoInelegibilidade}</p>` : ""}
       </div>

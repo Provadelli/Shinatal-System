@@ -25,7 +25,7 @@
     "icones:checar": "node scripts/fonte-icones.mjs --checar",
     "config:firebase": "node scripts/codificar-config-firebase.mjs",
     "layout": "node scripts/layout.mjs",
-    "test:calculo": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test backend/tests/calculo/regua.test.mjs backend/tests/calculo/contratos.test.mjs backend/tests/calculo/migracao.test.mjs backend/tests/calculo/planilha.test.mjs backend/tests/calculo/avaliacao.test.mjs backend/tests/calculo/rateio.test.mjs backend/tests/calculo/subfundo.test.mjs backend/tests/calculo/regressao.test.mjs"
+    "test:calculo": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test backend/tests/calculo/regua.test.mjs backend/tests/calculo/contratos.test.mjs backend/tests/calculo/migracao.test.mjs backend/tests/calculo/planilha.test.mjs backend/tests/calculo/avaliacao.test.mjs backend/tests/calculo/rateio.test.mjs backend/tests/calculo/subfundo.test.mjs backend/tests/calculo/regressao.test.mjs backend/tests/calculo/relatorio.test.mjs"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

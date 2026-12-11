@@ -1291,7 +1291,13 @@ service cloud.firestore {
     }
 
     match /subfundoBonus/{id} {
-      allow read: if emailVerificado() && gestaoSubfundo();
+      // Gestão do subfundo lê tudo. O próprio colaborador lê só o seu bônus já confirmado ou pago
+      // (decisão de 11/12/2026); previsto e cancelado ficam fora, e a consulta precisa filtrar por
+      // uid e status para ser aceita.
+      allow read: if emailVerificado() && (gestaoSubfundo() || (
+        operadorValido() && resource.data.uid == request.auth.uid
+        && resource.data.status in ['confirmado', 'pago']
+      ));
       allow create, update: if gestaoSubfundo() && bonusSubfundoValido(id)
         && existsAfter(/databases/$(database)/documents/subfundoBonus/$(id)/versoes/$(string(request.resource.data.versao)));
       allow delete: if false;

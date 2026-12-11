@@ -65,7 +65,7 @@ Todo valor é **recalculado a partir das datas**. Nada em reais fica gravado por
 
 **👤 Para o colaborador**
 
-- Painel com o Fundo Shinatal do ano e a cota estimada
+- Painel com o Fundo Shinatal do ano e a cota estimada, com os bônus já confirmados
 - Simulador do impacto de faltas, atrasos e advertências
 - Perfil com histórico e download dos próprios dados (LGPD)
 - Avaliação de desempenho: gestor fixo (70%), colega escolhido (20%) e autoavaliação (10%), com nota fechada automaticamente e devolutiva ao gestor
@@ -81,6 +81,7 @@ Todo valor é **recalculado a partir das datas**. Nada em reais fica gravado por
 - Visão global por semestre, igual à planilha de controle
 - Lançamento de faltas, atrasos e advertências
 - Fila de aprovação do Presidente e histórico auditável
+- Cota com bônus e total de cada pessoa (Admin e Presidente) e relatório em PDF timbrado para a contabilidade
 
 </td>
 </tr>
@@ -167,7 +168,7 @@ Publique as regras e o site juntos quando um depender do outro (por exemplo, o h
 
 | Área | Como é garantida |
 |---|---|
-| Cálculo | 136 testes: régua de meses, contratos, fundo, rateio, subfundo, avaliação, migração, cada linha da planilha de controle e regressão dos redutores |
+| Cálculo | 138 testes: régua de meses, contratos, fundo, rateio, subfundo, relatório para a contabilidade, avaliação, migração, cada linha da planilha de controle e regressão dos redutores |
 | Auditoria | Relatórios de 12/2026 em [docs/auditoria/](docs/auditoria/RELATORIO_FINAL_SHINATAL.md); design system em [docs/design/DESIGN_SYSTEM.md](docs/design/DESIGN_SYSTEM.md) |
 | Segurança | Testes das regras do Firestore no emulador e auditorias em [docs/seguranca/](docs/seguranca/) |
 | Acessibilidade | WCAG 2.2 AA, ABNT NBR 17225 e eMAG; axe-core sem violações e Lighthouse 100 ([detalhes](docs/qualidade/ACESSIBILIDADE.md)) |

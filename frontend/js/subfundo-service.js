@@ -30,6 +30,13 @@ export async function carregarSubfundo(ano) {
   return { punicoes, bonus, percentuais: normalizarPercentuais(config.exists() ? config.data() : null) };
 }
 
+/** Bônus do próprio colaborador já confirmados ou pagos (o que as rules deixam ele ler). */
+export async function carregarMeusBonus(uid, ano) {
+  const snap = await getDocs(query(collection(db, BONUS),
+    where("uid", "==", uid), where("ano", "==", ano), where("status", "in", ["confirmado", "pago"])));
+  return snap.docs.map((d) => d.data());
+}
+
 function gravarVersao(lote, colecao, id, versao, dados, uid) {
   const registro = { ...dados, versao, atualizadoPor: uid, atualizadoEm: serverTimestamp() };
   lote.set(doc(db, colecao, id), registro);

@@ -157,6 +157,7 @@
         <h2 id="diretorio-titulo" class="cartao-titulo">Diretório de colaboradores</h2>
         <p id="diretorio-contagem" role="status" class="registro-detalhe"></p>
       </div>
+      <button type="button" id="btn-relatorio-contabil" class="btn-pilula btn-pilula--solido" hidden><span class="material-symbols-outlined text-lg" aria-hidden="true">download</span>PDF para a contabilidade</button>
       <fieldset id="filtro-diretorio" class="filtro-segmentado">
         <legend class="sr-only">Filtrar colaboradores por ocorrências</legend>
         <label class="filtro-segmento"><input type="radio" name="filtro-diretorio" value="" checked /><span>Todos</span><span class="filtro-contagem" data-contagem-diretorio="todos" aria-hidden="true"></span></label>
@@ -180,6 +181,8 @@
             <th scope="col" class="centro" data-coluna="advertencias"><button type="button" class="ordenar" data-ordenar="advertencias">Advertências<span class="ordenar-seta" aria-hidden="true"></span></button></th>
             <th scope="col" class="centro" data-coluna="participacao"><button type="button" class="ordenar" data-ordenar="participacao">Participação<span class="ordenar-seta" aria-hidden="true"></span></button></th>
             <th scope="col" class="num" data-coluna="cota"><button type="button" class="ordenar" data-ordenar="cota">Cota estimada<span class="ordenar-seta" aria-hidden="true"></span></button></th>
+            <th scope="col" class="num" data-coluna="bonus" data-so-subfundo hidden><button type="button" class="ordenar" data-ordenar="bonus">Bônus<span class="ordenar-seta" aria-hidden="true"></span></button></th>
+            <th scope="col" class="num" data-coluna="total" data-so-subfundo hidden><button type="button" class="ordenar" data-ordenar="total">Total<span class="ordenar-seta" aria-hidden="true"></span></button></th>
             <th scope="col" class="num">Ações</th>
           </tr>
         </thead>

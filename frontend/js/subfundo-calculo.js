@@ -264,6 +264,24 @@ export function calcularTotaisSubfundo(punicoes = [], bonus = []) {
   };
 }
 
+/**
+ * Bônus de cada pessoa, somados. Só entram os status pedidos (cancelado nunca entra).
+ * Gestão (Admin/Presidente): previsto, confirmado e pago. Colaborador: só confirmado e pago
+ * (decisão de 11/12/2026: o colaborador vê o bônus depois de confirmado).
+ * @returns {Record<string, {totalCentavos:number, itens:object[]}>}
+ */
+export function somarBonusPorUid(bonus = [], status = ["previsto", "confirmado", "pago"]) {
+  const aceitos = new Set(status.filter((s) => s !== "cancelado"));
+  const saida = {};
+  for (const b of bonus) {
+    if (!b || !aceitos.has(b.status) || !Number.isInteger(b.valorCentavos)) continue;
+    const alvo = (saida[b.uid] ||= { totalCentavos: 0, itens: [] });
+    alvo.totalCentavos += b.valorCentavos;
+    alvo.itens.push(b);
+  }
+  return saida;
+}
+
 /* ------------------------------------------------------------------ */
 /* Permissões e ações manuais                                          */
 /* ------------------------------------------------------------------ */

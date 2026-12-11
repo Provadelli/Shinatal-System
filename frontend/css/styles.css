@@ -3390,6 +3390,18 @@ th[aria-sort="descending"] .ordenar-seta::before { content: "↓"; opacity: 1; }
 .tabela-diretorio :is(th, td) { padding-inline: 0.65rem; }
 .tabela-diretorio :is(th, td):first-child { padding-left: clamp(1.25rem, 3vw, 1.75rem); }
 .tabela-diretorio .cel-cota { font-weight: 600; white-space: nowrap; }
+.tabela-diretorio :is(.cel-bonus, .cel-total) { white-space: nowrap; }
+.tabela-diretorio .cel-bonus { color: var(--shinatal-verde-escuro); }
+@media (min-width: 768px) {
+  .tabela-diretorio--bonus :is(th:nth-child(2), td.cel-cargo) { display: none; }
+  .tabela-diretorio--bonus :is(th, td) { padding-inline: 0.4rem; }
+  .tabela-diretorio--bonus .ordenar { white-space: normal; }
+  .tabela-diretorio--bonus .acoes-linha { gap: 0; }
+}
+@media (min-width: 768px) and (max-width: 1279px) {
+  .tabela-diretorio--bonus :is(th[data-coluna="participacao"], td.cel-participacao) { display: none; }
+  .tabela-diretorio--bonus .acoes-linha { flex-wrap: wrap; justify-content: flex-end; max-width: 5.5rem; margin-left: auto; }
+}
 .ocorrencia { display: inline-grid; place-items: center; min-width: 2rem; height: 1.75rem; padding-inline: 0.5rem; border-radius: 9999px; color: var(--shinatal-ink-muted); font-variant-numeric: tabular-nums; }
 .ocorrencia--ha { color: #6E2430; background: #F7E6E8; font-weight: 600; }
 .acoes-linha { display: flex; justify-content: flex-end; }
@@ -3408,7 +3420,7 @@ th[aria-sort="descending"] .ordenar-seta::before { content: "↓"; opacity: 1; }
   .tabela-diretorio tbody tr[data-uid] > td { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 0.15rem; padding: 0; text-align: left; grid-column: span 2; }
   .tabela-diretorio tbody tr[data-uid] > td:is(.celula-principal, .celula-acoes) { grid-column: 1 / -1; }
   .tabela-diretorio tbody tr[data-uid] > td[data-rotulo="Cargo"] { display: none; }
-  .tabela-diretorio tbody tr[data-uid] > td:is(.cel-participacao, .cel-cota) { grid-column: span 3; font-weight: 600; }
+  .tabela-diretorio tbody tr[data-uid] > td:is(.cel-participacao, .cel-cota, .cel-bonus, .cel-total) { grid-column: span 3; font-weight: 600; }
   .tabela-diretorio tbody tr[data-uid] > td::before { font-weight: 500; font-size: 0.75rem; }
   .tabela-diretorio tbody tr[data-uid] > td.celula-acoes { align-items: flex-end; }
 }

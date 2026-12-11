@@ -12,6 +12,8 @@ import { calcularCotaColaborador } from "./calculo-shinatal.js?v=v2-2026-12c";
 import { renderizarPerfilDetalhado } from "./perfil-view.js";
 import { ENCARREGADO, CONTROLADORA, linkEncarregado } from "./lgpd-config.js";
 import { gerarPdfMeusDados } from "./meus-dados-pdf.js";
+import { carregarMeusBonus } from "./subfundo-service.js";
+import { somarBonusPorUid } from "./subfundo-calculo.js?v=2026-12-09a";
 import { buscarRespostas, avaliacoesConcluidas } from "./avaliacao-service.js";
 
 /** Respostas sobre a própria pessoa num ciclo — só existem para ela depois das três avaliações. */
@@ -33,6 +35,11 @@ sincronizarAlturaHeader();
 renderizarPerfilBasico(perfil);
 
 const dados = await carregarRegistrosDoColaborador(perfil.uid);
+// Bônus do subfundo: o próprio colaborador vê os confirmados e pagos (decisão de 11/12/2026).
+const meusBonus = await carregarMeusBonus(perfil.uid, ANO_EXERCICIO).catch((erro) => {
+  console.error("[Shinatal] Falha ao ler os próprios bônus:", erro);
+  return null;
+});
 
 // Mesmo padrão do dashboard.js: fundo/{ano} atualiza o bloco "Perfil detalhado" ao vivo.
 let fundoAtual = { saldoDisponivel: 0, somaPesos: 0 };
@@ -43,7 +50,8 @@ function atualizarPerfilDetalhado() {
   if (!resultadoAtual) return;
   renderizarPerfilDetalhado(document.getElementById("perfil-detalhado"), {
     usuario: perfil, dados, resultado: resultadoAtual,
-    saldoFundo: fundoAtual.saldoDisponivel || 0, anoExercicio: ANO_EXERCICIO
+    saldoFundo: fundoAtual.saldoDisponivel || 0, anoExercicio: ANO_EXERCICIO,
+    bonus: meusBonus && (somarBonusPorUid(meusBonus, ["confirmado", "pago"])[perfil.uid]?.itens || [])
     // Sem tiposExcluiveis/aoExcluir: página de autoatendimento não expõe exclusão de lançamentos,
     // nem para admin/dp/rh/presidente vendo o próprio perfil.
   });

@@ -11,6 +11,8 @@ import {
 } from "./ui-utils.js";
 import { calcularCotaColaborador, adicionarPontosSimulados, hojeISOLocal } from "./calculo-shinatal.js?v=v2-2026-12c";
 import { sincronizarDiretorio } from "./diretorio-service.js";
+import { carregarMeusBonus } from "./subfundo-service.js";
+import { somarBonusPorUid } from "./subfundo-calculo.js?v=2026-12-09a";
 
 // Sem onclick inline no HTML (a CSP proíbe) — os gatilhos são ligados aqui, antes de qualquer await.
 document.querySelectorAll("[data-rolar-para]").forEach((botao) => {
@@ -29,6 +31,12 @@ renderizarPerfil(perfil);
 sincronizarDiretorio(perfil);
 
 const dados = await carregarRegistrosDoColaborador(perfil.uid);
+// Bônus do subfundo já confirmados ou pagos entram no valor mostrado (o previsto, não).
+const meusBonus = await carregarMeusBonus(perfil.uid, ANO_EXERCICIO).catch((erro) => {
+  console.error("[Shinatal] Falha ao ler os próprios bônus:", erro);
+  return null;
+});
+const bonusCentavos = somarBonusPorUid(meusBonus || [], ["confirmado", "pago"])[perfil.uid]?.totalCentavos || 0;
 
 // Fundo compartilhado (somaPesos + saldoDisponível) mantido pelo painel de gestão.
 // Recalcula a cota ao vivo sempre que o fundo mudar (novo contrato, etc).
@@ -101,7 +109,13 @@ function aplicarBadge(idValor, idBadge, qtd, limiteAtencao) {
 function renderizarCota(resultado) {
   const valorEl = document.getElementById("valor-cota");
   valorEl.classList.remove("skeleton", "w-48", "h-12");
-  rolarValor(valorEl, formatarMoeda(resultado.cotaFinal));
+  const bonus = resultado.elegivel ? bonusCentavos / 100 : 0;
+  rolarValor(valorEl, formatarMoeda(resultado.cotaFinal + bonus));
+  const composicao = document.getElementById("cota-composicao");
+  composicao.hidden = meusBonus !== null && !(bonus > 0);
+  composicao.textContent = meusBonus === null
+    ? "Não foi possível carregar seus bônus agora: o valor mostra só a cota."
+    : `Cota ${formatarMoeda(resultado.cotaFinal)} + bônus ${formatarMoeda(bonus)}, confirmado pela direção`;
 
   const statusEl = document.getElementById("badge-status-cota");
   if (!resultado.elegivel) {
