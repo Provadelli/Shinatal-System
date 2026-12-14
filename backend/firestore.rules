@@ -1279,7 +1279,8 @@ service cloud.firestore {
     }
 
     match /subfundoPunicoes/{id} {
-      allow read: if emailVerificado() && gestaoSubfundo();
+      // DP e RH leem para o relatório da contabilidade (14/12/2026); gravar segue com Admin e Presidente.
+      allow read: if emailVerificado() && gestorAtivo();
       allow create, update: if gestaoSubfundo() && punicaoSubfundoValida(id)
         && existsAfter(/databases/$(database)/documents/subfundoPunicoes/$(id)/versoes/$(string(request.resource.data.versao)));
       allow delete: if false;
@@ -1291,10 +1292,10 @@ service cloud.firestore {
     }
 
     match /subfundoBonus/{id} {
-      // Gestão do subfundo lê tudo. O próprio colaborador lê só o seu bônus já confirmado ou pago
+      // A gestão (DP, RH, Admin e Presidente, para o relatório da contabilidade) lê tudo. O próprio colaborador lê só o seu bônus já confirmado ou pago
       // (decisão de 11/12/2026); previsto e cancelado ficam fora, e a consulta precisa filtrar por
       // uid e status para ser aceita.
-      allow read: if emailVerificado() && (gestaoSubfundo() || (
+      allow read: if emailVerificado() && (gestorAtivo() || (
         operadorValido() && resource.data.uid == request.auth.uid
         && resource.data.status in ['confirmado', 'pago']
       ));
@@ -1311,7 +1312,8 @@ service cloud.firestore {
     // Percentuais dos bônus: só o Presidente define (mudam o bônus do próprio Administrador).
     function percentualOuNulo(v) { return v == null || (v is number && v >= 0 && v <= 100); }
     match /configuracoes/bonusSubfundo {
-      allow read: if emailVerificado() && gestaoSubfundo();
+      // DP e RH leem para o relatório da contabilidade (14/12/2026); gravar segue com Admin e Presidente.
+      allow read: if emailVerificado() && gestorAtivo();
       allow create, update: if gestaoSubfundo() && ehPresidente()
         && request.resource.data.keys().hasOnly(['semPunicao', 'excelente', 'bom', 'regular', 'insatisfatorio', 'atualizadoPor', 'atualizadoEm'])
         && percentualOuNulo(request.resource.data.get('semPunicao', null))

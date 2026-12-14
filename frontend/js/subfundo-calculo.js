@@ -265,6 +265,23 @@ export function calcularTotaisSubfundo(punicoes = [], bonus = []) {
 }
 
 /**
+ * O subfundo como ficaria depois de sincronizado, sem gravar nada. É o que o relatório de DP e RH
+ * usa: eles leem o subfundo, mas só Admin e Presidente escrevem nele.
+ */
+export function projetarSubfundo(gravado, calcPunicoes, calcBonus) {
+  const aplicar = (atual, operacoes) => {
+    const saida = { ...atual };
+    for (const { id, versao, dados } of operacoes) saida[id] = { ...saida[id], ...dados, versao };
+    return saida;
+  };
+  return {
+    ...gravado,
+    punicoes: aplicar(gravado.punicoes, planejarPunicoes(gravado.punicoes, calcPunicoes)),
+    bonus: aplicar(gravado.bonus, planejarBonus(gravado.bonus, calcBonus))
+  };
+}
+
+/**
  * Bônus de cada pessoa, somados. Só entram os status pedidos (cancelado nunca entra).
  * Gestão (Admin/Presidente): previsto, confirmado e pago. Colaborador: só confirmado e pago
  * (decisão de 11/12/2026: o colaborador vê o bônus depois de confirmado).

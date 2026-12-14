@@ -10,7 +10,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 import {
   calcularPunicoesSubfundo, calcularBonusSubfundo, planejarPunicoes, planejarBonus,
-  normalizarPercentuais, aplicarAcaoBonus
+  normalizarPercentuais, aplicarAcaoBonus, projetarSubfundo
 } from "./subfundo-calculo.js?v=2026-12-09a";
 
 const PUNICOES = "subfundoPunicoes";
@@ -69,6 +69,14 @@ export async function sincronizarSubfundo({ distribuicao, mapaDados, ano, uid })
   if (operacoes.length) await gravarOperacoes(operacoes, uid);
   const depois = operacoes.length ? await carregarSubfundo(ano) : atual;
   return { ...depois, calculados: calcBonus, gravadas: operacoes.length };
+}
+
+/** Leitura sincronizada sem escrita (relatório de DP e RH). */
+export async function carregarSubfundoProjetado({ distribuicao, mapaDados, ano }) {
+  const atual = await carregarSubfundo(ano);
+  return projetarSubfundo(atual,
+    calcularPunicoesSubfundo(distribuicao, mapaDados, ano),
+    calcularBonusSubfundo(distribuicao, ano, atual.percentuais));
 }
 
 /** Ação manual num bônus (confirmar, pagar, corrigir, cancelar...). Lança Error com a mensagem. */
