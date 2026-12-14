@@ -1131,6 +1131,8 @@ function calcularCotaComContexto(uidAlvo, todosUsuarios, mapaDados, contratosEmp
 
 // Exportações ES Module (consumidas via <script type="module"> e pelos testes/scripts em Node).
 export {
+  TABELA_DISCIPLINAR,
+  TABELA_AVALIACAO,
   CREDITO_POR_CONTRATO,
   MESES_ANO,
   VALOR_MES_FUNCIONARIO,

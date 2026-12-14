@@ -1,5 +1,6 @@
 // Shinatal — PDF do relatório para a contabilidade, no papel timbrado da Shine Rio.
 import { carregarScript, carregarImagemDataUrl } from "./meus-dados-pdf.js";
+import { TABELA_DISCIPLINAR, TABELA_AVALIACAO } from "./calculo-shinatal.js?v=v2-2026-12c";
 
 const URL_JSPDF = "/js/vendor/jspdf-2.5.2.umd.min.js";
 const URL_TIMBRADO = "/assets/timbrado-shinerio.jpg";
@@ -124,9 +125,29 @@ export async function gerarPdfContabil(rel, { ano, geradoPor }) {
 
   titulo("4. Punições e bônus explicados");
   const percentuais = rel.percentuais || {};
-  const regras = [["Boa conduta (sem punição)", percentuais.semPunicao], ["Avaliação Excelente", percentuais.excelente], ["Avaliação Bom", percentuais.bom], ["Avaliação Regular", percentuais.regular], ["Avaliação Insatisfatório", percentuais.insatisfatorio]]
-    .map(([nome, v]) => `${nome}: ${v > 0 ? pct(v) : "sem bônus"}`).join("; ");
-  paragrafo(`Percentuais de bônus sobre a cota base: ${regras}. Todos os descontos incidem sobre a cota base, somados, sem juros sobre juros.`);
+  const menos = (fracao) => `-${pct(Math.abs(fracao) * 100)}`;
+  const colunasRegra = (titulo1) => [{ t: titulo1, w: 52 }, { t: "Quando se aplica", w: LARGURA - 76 }, { t: "Efeito", w: 24, dir: true }];
+  paragrafo("Todo percentual abaixo é calculado sobre a cota base. Os descontos são somados, sem juros sobre juros, e nunca passam do valor da cota base.");
+  tabela(colunasRegra("Desconto"), [
+    ["Avaliação Regular", "Nota final da avaliação de desempenho de 2,5 a 3,4", menos(TABELA_AVALIACAO.regular)],
+    ["Avaliação Insatisfatório", "Nota final da avaliação de desempenho abaixo de 2,5", menos(TABELA_AVALIACAO.insatisfatorio)],
+    ["Advertência verbal", "Advertência verbal formalizada", menos(TABELA_DISCIPLINAR.verbal)],
+    ["Advertência escrita", "Advertência escrita", menos(TABELA_DISCIPLINAR.escrita)],
+    ["1ª suspensão", "Suspensão disciplinar", menos(TABELA_DISCIPLINAR.suspensao1)],
+    ["2ª suspensão", "Segunda suspensão no ano", menos(TABELA_DISCIPLINAR.suspensao2)],
+    ["3ª suspensão", "Terceira suspensão no ano", "-100%"],
+    ["Atraso", "Cada mês com 6 atrasos ou mais vale 1 ponto de -1%; no máximo 12 pontos", "-1% por ponto"],
+    ["Falta injustificada", "Cada falta desconta 1/30 da cota base", "-3,33% por falta"],
+    ["Desligamento ou perda do direito", "Demissão, aviso prévio, abandono ou fraude antes do pagamento", "-100%"]
+  ]);
+  paragrafo("Acúmulo: entre advertências e suspensões vale só a mais grave. Entre atraso, medida disciplinar e avaliação entram no máximo dois descontos, o maior e o menor; o do meio aparece como \"não aplicada\". As faltas são sempre somadas, fora desse limite.");
+  const bonusDe = (v) => (v > 0 ? `+${pct(v)}` : "0%");
+  tabela(colunasRegra("Bônus"), [
+    ["Boa conduta", "Ano sem falta, atraso com ponto, advertência, suspensão ou avaliação Regular ou Insatisfatório", bonusDe(percentuais.semPunicao)],
+    ["Avaliação Excelente", "Nota final de 4,5 a 5,0", bonusDe(percentuais.excelente)],
+    ["Avaliação Bom", "Nota final de 3,5 a 4,4", bonusDe(percentuais.bom)]
+  ]);
+  paragrafo("Valores de cada pessoa:", { estilo: "bold", cor: COR.titulo });
   const comDetalhe = rel.participantes.filter((p) => p.punicoes.length || p.bonus.length || !p.elegivel);
   if (!comDetalhe.length) paragrafo("Nenhuma punição ou bônus no período.", { cor: COR.suave });
   for (const p of comDetalhe) {
