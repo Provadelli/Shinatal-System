@@ -74,7 +74,23 @@ O motor de cálculo (`frontend/js/calculo-shinatal.js`) segue o regulamento seç
 2. **Descontos.** Faltas injustificadas, pontos de atraso, advertências e suspensões, e avaliação Regular ou Insatisfatória. Todos incidem sobre a cota base e são somados, nunca aplicados um sobre o outro. Entre os percentuais entram no máximo dois (o maior e o menor); o desconto das faltas fica fora desse limite.
 3. **Subfundo.** O valor descontado não volta para os colegas. Vai para o subfundo, que paga os bônus. Quando o saldo não cobre os bônus, a empresa completa a diferença; a sobra fica para o exercício seguinte.
 4. **Bônus.** Boa conduta (ano sem ocorrências) e avaliação Excelente ou Bom, nos percentuais que o Presidente define. O colaborador vê no painel só o bônus confirmado ou pago.
-5. **Fechamento.** Descontos e bônus valem até 15 de dezembro, data do fechamento geral. Nenhum lançamento do subfundo é apagado: o cancelamento é sempre uma nova entrada.
+5. **Fechamento.** Descontos e bônus valem até a data do fechamento geral, definida pela diretoria. Nenhum lançamento do subfundo é apagado: o cancelamento é sempre uma nova entrada.
+
+### Exemplo ilustrativo
+
+> Todos os valores e percentuais desta tabela são **fictícios**, inventados só para mostrar a mecânica. Não correspondem ao fundo, às cotas nem às regras reais do programa, que ficam no regulamento.
+
+Suponha um fundo de R$ 10.000,00 dividido entre 4 colaboradores com o mesmo tempo e a mesma jornada, um desconto de 10% para quem tem uma ocorrência e um bônus de 4% de boa conduta, também fictícios. Todos os percentuais incidem sobre a cota base.
+
+| Colaborador | Cota base | Desconto | Cota final | Bônus | Total |
+|---|---|---|---|---|---|
+| A, sem ocorrências | R$ 2.500,00 | R$ 0,00 | R$ 2.500,00 | R$ 100,00 | R$ 2.600,00 |
+| B, com uma ocorrência | R$ 2.500,00 | R$ 250,00 | R$ 2.250,00 | R$ 0,00 | R$ 2.250,00 |
+| C, sem ocorrências | R$ 2.500,00 | R$ 0,00 | R$ 2.500,00 | R$ 100,00 | R$ 2.600,00 |
+| D, sem ocorrências | R$ 2.500,00 | R$ 0,00 | R$ 2.500,00 | R$ 100,00 | R$ 2.600,00 |
+| Soma | R$ 10.000,00 | R$ 250,00 | R$ 9.750,00 | R$ 300,00 | R$ 10.050,00 |
+
+Os R$ 250,00 descontados de B vão para o subfundo, que tem de pagar R$ 300,00 em bônus. A empresa completa os R$ 50,00 que faltam. B perde o direito ao bônus de boa conduta por ter tido uma ocorrência.
 
 ## Funcionalidades
 
@@ -212,7 +228,7 @@ Para ver o portal com dados fictícios, sem tocar produção, suba a demonstraç
 DEMO=1 npx firebase emulators:exec --project demo-shinatal --only auth,firestore "node backend/tests/a11y/auditar.mjs"
 ```
 
-Ela cria contas de teste para cada papel (`presidente@`, `admin@`, `dp@`, `rh@`, `ana@`, `bruno@` e `carla@shinerio.com`) e serve o portal em `http://127.0.0.1:5055`. A senha de teste está em `backend/tests/a11y/auditar.mjs` e só vale nos emuladores.
+Ela cria contas fictícias para cada papel e serve o portal em `http://127.0.0.1:5055`. Os e-mails e a senha de teste estão em `backend/tests/a11y/auditar.mjs` e só valem nos emuladores.
 
 ## Scripts
 
@@ -244,12 +260,10 @@ cd backend/tests/a11y && npm test       # axe, Lighthouse e responsividade na de
 O site é publicado pela Vercel a partir do `main`. As regras do Firestore não vão junto: depois de mudar `backend/firestore.rules` e passar nos testes, publique à parte.
 
 ```bash
-npx firebase deploy --only firestore:rules --project shinetal-cda20
+npx firebase deploy --only firestore:rules --project <id-do-projeto-firebase>
 ```
 
 Publique as regras e o site juntos quando um depender do outro. O histórico de versões do fundo e a leitura do subfundo pelos colaboradores, por exemplo, exigem os dois.
-
-Ainda não há backup agendado do Firestore. Ver [docs/auditoria/SEGURANCA_E_INTEGRIDADE.md](docs/auditoria/SEGURANCA_E_INTEGRIDADE.md#backup).
 
 ## Qualidade
 

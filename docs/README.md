@@ -43,7 +43,7 @@ docs/
 |---|---|
 | [auditoria/RELATORIO_FINAL_SHINATAL.md](auditoria/RELATORIO_FINAL_SHINATAL.md) | Resultado da auditoria pré-produção e o que foi corrigido |
 | [auditoria/REGRAS_DE_NEGOCIO.md](auditoria/REGRAS_DE_NEGOCIO.md) | Conferência das regras de negócio contra o código |
-| [auditoria/SEGURANCA_E_INTEGRIDADE.md](auditoria/SEGURANCA_E_INTEGRIDADE.md) | Segurança, integridade dos dados e a situação do backup |
+| [auditoria/SEGURANCA_E_INTEGRIDADE.md](auditoria/SEGURANCA_E_INTEGRIDADE.md) | Segurança e integridade dos dados |
 | [auditoria/CHECKLIST_PRODUCAO.md](auditoria/CHECKLIST_PRODUCAO.md) | Itens para conferir antes de publicar |
 | [design/DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) | Cores, tipografia e componentes do portal |
 | [planos/avaliacao-desempenho/PLANO.md](planos/avaliacao-desempenho/PLANO.md) | Plano da avaliação de desempenho |
