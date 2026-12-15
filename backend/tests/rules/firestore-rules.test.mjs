@@ -2425,18 +2425,13 @@ describe("subfundo: só Admin e Presidente, com histórico imutável", () => {
     await assertFails(setDoc(doc(db, "subfundoBonus", idB("col")), { ...bonus("col"), atualizadoPor: "adm", atualizadoEm: serverTimestamp() }));
   });
 
-  it("DP e RH leem bônus e percentuais (relatório), mas não gravam; colaborador não lê previsto", async () => {
+  it("colaborador, DP e RH não leem bônus previsto nem gravam o subfundo", async () => {
     await semRegras((db) => setDoc(doc(db, "subfundoBonus", idB("col")), bonus("col")));
-    await assertFails(getDoc(doc(ctx("col").firestore(), "subfundoBonus", idB("col"))));
-    await assertFails(getDocs(query(collection(ctx("col").firestore(), "subfundoPunicoes"), where("ano", "==", ANO))));
-    for (const uid of ["dp1", "rh1"]) {
+    for (const uid of ["col", "dp1", "rh1"]) {
       const db = ctx(uid).firestore();
-      await assertSucceeds(getDocs(query(collection(db, "subfundoBonus"), where("ano", "==", ANO))));
-      await assertSucceeds(getDocs(query(collection(db, "subfundoPunicoes"), where("ano", "==", ANO))));
-      await assertSucceeds(getDoc(doc(db, "configuracoes", "bonusSubfundo")));
+      await assertFails(getDoc(doc(db, "subfundoBonus", idB("col"))));
       await assertFails(gravar(db, "subfundoBonus", idB("rh1"), bonus("rh1"), uid));
     }
-    await assertFails(gravar(ctx("col").firestore(), "subfundoBonus", idB("col"), bonus("col", { versao: 2 }), "col"));
   });
 
   it("colaborador lê o PRÓPRIO bônus confirmado ou pago, e nada além disso", async () => {
@@ -2456,8 +2451,8 @@ describe("subfundo: só Admin e Presidente, com histórico imutável", () => {
     await assertFails(consulta([where("uid", "==", "col"), where("ano", "==", ANO)])); // sem filtrar status
     await assertFails(consulta([where("status", "in", ["confirmado", "pago"])])); // sem filtrar uid
     await assertFails(getDoc(doc(db, "subfundoBonus", idB("col"), "versoes", "1")));
-    // DP e RH leem o de qualquer pessoa, para o relatório.
-    await assertSucceeds(getDoc(doc(ctx("dp1").firestore(), "subfundoBonus", idB("rh1"))));
+    // DP e RH continuam sem ver o bônus de outra pessoa, mesmo pago.
+    await assertFails(getDoc(doc(ctx("dp1").firestore(), "subfundoBonus", idB("rh1"))));
   });
 
   it("versão pulada, apagar e editar o histórico são recusados", async () => {

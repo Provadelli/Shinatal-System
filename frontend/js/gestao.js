@@ -18,7 +18,7 @@ import { renderizarPerfilDetalhado, ROTULOS_CONCEITO } from "./perfil-view.js";
 import { excluirAvaliacoesDaPessoaNoLote } from "./avaliacao-service.js";
 import { registrarLog as registrarLogCompartilhado } from "./log-service.js";
 import { sincronizarDiretorio } from "./diretorio-service.js";
-import { carregarSubfundo, sincronizarSubfundo, carregarSubfundoProjetado } from "./subfundo-service.js";
+import { carregarSubfundo, sincronizarSubfundo } from "./subfundo-service.js";
 import { montarRelatorioContabil } from "./relatorio-contabil.js";
 import { somarBonusPorUid, calcularTotaisSubfundo } from "./subfundo-calculo.js?v=2026-12-09a";
 
@@ -242,8 +242,7 @@ function renderDiretorio() {
   document.querySelectorAll("[data-so-subfundo]").forEach((el) => { el.hidden = !VE_BONUS(); });
   // Com as colunas de bônus, o cargo vai para baixo do nome para a tabela caber sem cortar o total.
   document.querySelector(".tabela-diretorio").classList.toggle("tabela-diretorio--bonus", VE_BONUS());
-  // O relatório é de toda a gestão (DP, RH, Admin e Presidente); as colunas de bônus, não.
-  document.getElementById("btn-relatorio-contabil")?.toggleAttribute("hidden", !PODE_VER_PERFIL());
+  document.getElementById("btn-relatorio-contabil")?.toggleAttribute("hidden", !VE_BONUS());
   const { filtro, coluna, decrescente } = visaoDiretorio;
   const termo = visaoDiretorio.termo.trim().toLowerCase();
   const linhas = state.usuarios.map((u) => ({ u, resultado: computarResultado(u), oc: ocorrencias(u.uid) }));
@@ -1079,27 +1078,21 @@ document.addEventListener("click", (e) => {
 });
 
 
-/* Relatório para a contabilidade (DP, RH, Admin e Presidente). */
+/* Relatório para a contabilidade (Admin e Presidente). */
 document.getElementById("btn-relatorio-contabil").addEventListener("click", async (e) => {
   const botao = e.currentTarget;
   botao.disabled = true;
   try {
     await carregarTudo(); // o PDF sai sempre com os dados de agora
     renderTudo();
-    // Nunca gera relatório com bônus antigos: sem sincronizar, não há PDF. DP e RH não escrevem no
-    // subfundo, então a sincronização deles é calculada só em memória.
-    let subfundo = state.subfundo;
-    if (!EH_ADMIN_OU_PRESIDENTE()) {
-      subfundo = await carregarSubfundoProjetado({ distribuicao: state.distribuicao, mapaDados: state.mapaDados, ano: ANO_EXERCICIO });
-    } else if (!VE_BONUS() || state.bonusDesatualizados) {
-      throw new Error("Subfundo não sincronizado");
-    }
+    // Nunca gera relatório com bônus antigos: sem sincronizar, não há PDF.
+    if (!VE_BONUS() || state.bonusDesatualizados) throw new Error("Subfundo não sincronizado");
     const fundo = {
       ...calcularFundo(state.contratosEmpresariais, ANO_EXERCICIO),
       totalContratosAtivos: state.contratosEmpresariais.filter((c) => c.status === "ativo").length,
       totalContratosEncerrados: state.contratosEmpresariais.filter((c) => c.status === "encerrado").length
     };
-    const relatorio = montarRelatorioContabil({ usuarios: state.usuarios, distribuicao: state.distribuicao, fundo, subfundo });
+    const relatorio = montarRelatorioContabil({ usuarios: state.usuarios, distribuicao: state.distribuicao, fundo, subfundo: state.subfundo });
     const { gerarPdfContabil } = await import("./relatorio-contabil-pdf.js");
     const blob = await gerarPdfContabil(relatorio, { ano: ANO_EXERCICIO, geradoPor: perfil.nome || perfil.email });
     const link = document.createElement("a");

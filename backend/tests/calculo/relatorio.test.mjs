@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { calcularDistribuicaoFundo } from "../../../frontend/js/calculo-shinatal.js";
-import { somarBonusPorUid, calcularBonusSubfundo, projetarSubfundo } from "../../../frontend/js/subfundo-calculo.js";
+import { somarBonusPorUid, calcularBonusSubfundo } from "../../../frontend/js/subfundo-calculo.js";
 import { montarRelatorioContabil } from "../../../frontend/js/relatorio-contabil.js";
 
 const ANO = 2026;
@@ -35,14 +35,4 @@ test("relatório fecha as contas: base - descontos = final, final + bônus = tot
   assert.equal(bia.totalBonus, 0);
   assert.ok(bia.descontos > 0);
   assert.equal(rel.totais.total, ana.total + bia.total);
-});
-
-test("projetarSubfundo calcula o que a sincronização gravaria, sem mexer no que foi confirmado", () => {
-  const calc = { uid: "a", tipo: "excelencia", baseCentavos: 2000, percentual: 3, valorCentavos: 60, ano: ANO, conceito: null };
-  const confirmado = { ...calc, uid: "b", valorCentavos: 10, status: "confirmado", versao: 2 };
-  const gravado = { punicoes: {}, bonus: { b: confirmado }, percentuais: {} };
-  const saida = projetarSubfundo(gravado, {}, { a: calc, b: { ...confirmado, valorCentavos: 99 } });
-  assert.equal(saida.bonus.a.status, "previsto");
-  assert.equal(saida.bonus.b.valorCentavos, 10);
-  assert.deepEqual(Object.keys(gravado.bonus), ["b"]);
 });
