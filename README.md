@@ -12,14 +12,15 @@ Portal onde cada colaborador acompanha o Fundo Shinatal e a própria cota, e ond
 ![React](https://img.shields.io/badge/React-TypeScript-3178C6?style=flat-square&logo=react&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind-CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![WCAG](https://img.shields.io/badge/WCAG-2.2%20AA-2E7D32?style=flat-square)
-![Testes](https://img.shields.io/badge/testes%20do%20cálculo-79%20passando-2E7D32?style=flat-square)
+![Testes do cálculo](https://img.shields.io/badge/testes%20do%20cálculo-138%20passando-2E7D32?style=flat-square)
+![Testes das regras](https://img.shields.io/badge/testes%20das%20regras-312%20passando-2E7D32?style=flat-square)
 ![Uso interno](https://img.shields.io/badge/licença-uso%20interno-555555?style=flat-square)
 
-[Produção](https://shinatal.shinerio.com) · [Arquitetura](docs/ARQUITETURA.md) · [Regras de cálculo](docs/regras/Regras_de_Calculo_Shinatal.pdf) · [Setup](docs/guias/SETUP.md) · [Documentação](docs/README.md)
+[Produção](https://shinatal.shinerio.com) · [Arquitetura](docs/ARQUITETURA.md) · [Regulamento](docs/regras/Regulamento_Interno_Shinatal.pdf) · [Regras de cálculo](docs/regras/Regras_de_Calculo_Shinatal.pdf) · [Setup](docs/guias/SETUP.md) · [Documentação](docs/README.md)
 
 <br/>
 
-<img src="docs/imagens/home.webp" alt="Página inicial do Shinatal com o Fundo Shinatal 2026" width="860" />
+<img src="docs/imagens/home.webp" alt="Página inicial do Shinatal: foto aérea do Rio de Janeiro com a mensagem de boas-vindas e os botões de login e cadastro" width="860" />
 
 </div>
 
@@ -28,13 +29,17 @@ Portal onde cada colaborador acompanha o Fundo Shinatal e a própria cota, e ond
 ## Sumário
 
 - [Visão geral](#visão-geral)
+- [Como a cota é calculada](#como-a-cota-é-calculada)
 - [Funcionalidades](#funcionalidades)
+- [Telas do portal](#telas-do-portal)
+- [Papéis de usuário](#papéis-de-usuário)
 - [Arquitetura em 1 minuto](#arquitetura-em-1-minuto)
+- [Estrutura do repositório](#estrutura-do-repositório)
 - [Stack](#stack)
 - [Começando](#começando)
 - [Scripts](#scripts)
+- [Publicação](#publicação)
 - [Qualidade](#qualidade)
-- [Papéis de usuário](#papéis-de-usuário)
 - [Segurança](#segurança)
 - [Autor](#autor)
 - [Documentação](#documentação)
@@ -43,19 +48,33 @@ Portal onde cada colaborador acompanha o Fundo Shinatal e a própria cota, e ond
 
 ## Visão geral
 
-Todo contrato que a Shine Rio fecha com uma empresa cliente alimenta o **Fundo Shinatal**: cada funcionário alocado vale R$ 150,00 por ano (R$ 12,50 por mês). No fim do exercício, o fundo é dividido entre os colaboradores elegíveis, de forma proporcional ao tempo e à jornada de cada um, com redutores e bônus previstos no [Regulamento Interno](docs/regras/Regulamento_Interno_Shinatal.pdf).
+Todo contrato que a Shine Rio fecha com uma empresa cliente alimenta o Fundo Shinatal: cada funcionário alocado gera um crédito anual, lançado na ativação. No fim do exercício, o fundo é dividido entre os colaboradores elegíveis, na proporção do tempo trabalhado e da jornada de cada um. Faltas, atrasos, advertências e a avaliação de desempenho reduzem a cota, e o que sai dela abastece o subfundo, que paga os bônus. As regras completas estão no [Regulamento Interno](docs/regras/Regulamento_Interno_Shinatal.pdf).
 
 ```mermaid
 flowchart LR
-  contrato["Contrato com<br/>empresa cliente"] --> funcionario["R$ 150 por<br/>funcionário alocado"]
+  contrato["Contrato com<br/>empresa cliente"] --> funcionario["Crédito por<br/>funcionário alocado"]
   funcionario --> fundo[("Fundo Shinatal<br/>do exercício")]
-  saida["Saídas e encerramentos<br/>(régua de meses)"] -. "descontos" .-> fundo
-  fundo --> cota["Cota de cada colaborador<br/>tempo × jornada"]
-  cota --> ajustes["Faltas, atrasos, advertências,<br/>avaliação e bônus"]
-  ajustes --> premio(["Premiação de Natal"])
+  saida["Saídas e encerramentos<br/>(régua de meses)"] -. "estornos" .-> fundo
+  fundo --> cota["Cota base de cada colaborador<br/>tempo × jornada"]
+  cota --> descontos["Descontos sobre a cota base:<br/>faltas, atrasos, advertências, avaliação"]
+  descontos --> final["Cota final"]
+  descontos -- "o que foi descontado" --> subfundo[("Subfundo<br/>dos bônus")]
+  subfundo --> bonus["Bônus de boa conduta<br/>e de avaliação"]
+  final --> premio(["Premiação de Natal"])
+  bonus --> premio
 ```
 
-Todo valor é **recalculado a partir das datas**. Nada em reais fica gravado por contrato, então a tela, o banco e os relatórios mostram sempre o mesmo número.
+Todo valor é recalculado a partir das datas. Nada em reais fica gravado por contrato, então a tela, o banco e os relatórios mostram sempre o mesmo número.
+
+## Como a cota é calculada
+
+O motor de cálculo (`frontend/js/calculo-shinatal.js`) segue o regulamento seção por seção, e cada função cita a seção que implementa. Trabalha com centavos inteiros na divisão, para que a soma das cotas feche exatamente com o saldo do fundo.
+
+1. **Cota base.** O saldo do fundo é dividido entre os elegíveis, proporcionalmente aos avos trabalhados e à jornada contratual.
+2. **Descontos.** Faltas injustificadas, pontos de atraso, advertências e suspensões, e avaliação Regular ou Insatisfatória. Todos incidem sobre a cota base e são somados, nunca aplicados um sobre o outro. Entre os percentuais entram no máximo dois (o maior e o menor); o desconto das faltas fica fora desse limite.
+3. **Subfundo.** O valor descontado não volta para os colegas. Vai para o subfundo, que paga os bônus. Quando o saldo não cobre os bônus, a empresa completa a diferença; a sobra fica para o exercício seguinte.
+4. **Bônus.** Boa conduta (ano sem ocorrências) e avaliação Excelente ou Bom, nos percentuais que o Presidente define. O colaborador vê no painel só o bônus confirmado ou pago.
+5. **Fechamento.** Descontos e bônus valem até 15 de dezembro, data do fechamento geral. Nenhum lançamento do subfundo é apagado: o cancelamento é sempre uma nova entrada.
 
 ## Funcionalidades
 
@@ -63,29 +82,58 @@ Todo valor é **recalculado a partir das datas**. Nada em reais fica gravado por
 <tr>
 <td width="50%" valign="top">
 
-**👤 Para o colaborador**
+**Para o colaborador**
 
-- Painel com o Fundo Shinatal do ano e a cota estimada, com os bônus já confirmados
+- Painel com o Fundo Shinatal do ano e a cota estimada, somada aos bônus já confirmados
 - Simulador do impacto de faltas, atrasos e advertências
-- Perfil com histórico e download dos próprios dados (LGPD)
-- Avaliação de desempenho: gestor fixo (70%), colega escolhido (20%) e autoavaliação (10%), com nota fechada automaticamente e devolutiva ao gestor
+- Perfil com histórico, cota com bônus e download dos próprios dados (LGPD)
+- Avaliação de desempenho com três avaliadores (gestor fixo, colega escolhido e autoavaliação), nota fechada automaticamente e devolutiva ao gestor
 - Regulamento sempre à mão
 
 </td>
 <td width="50%" valign="top">
 
-**🗂️ Para a gestão**
+**Para a gestão**
 
 - Contratos empresariais com CNPJ validado na Receita
 - Entradas, saídas e pausas por funcionário, com a régua de meses v2
 - Visão global por semestre, igual à planilha de controle
 - Lançamento de faltas, atrasos e advertências
-- Fila de aprovação do Presidente e histórico auditável
-- Cota com bônus e total de cada pessoa (Admin e Presidente) e relatório em PDF timbrado para a contabilidade
+- Subfundo dos bônus, com confirmação e pagamento de cada bônus e histórico de versões
+- Fila de aprovação do Presidente e log de atividade que ninguém apaga
+- Cota com bônus e total de cada pessoa (Admin e Presidente)
+- Relatório em PDF timbrado para a contabilidade (Admin e Presidente), com fundo, subfundo, descontos e bônus de cada colaborador explicados
 
 </td>
 </tr>
 </table>
+
+## Telas do portal
+
+| Página | Para quem | O que faz |
+|---|---|---|
+| `/` | Público | Página inicial em React, com o fundo do ano e como o programa funciona |
+| `/login`, `/cadastro`, `/recuperar-senha` | Público | Acesso. O cadastro passa pelo Turnstile e valida o e-mail |
+| `/dashboard` | Colaborador | Painel com a cota estimada, o desempenho e o simulador |
+| `/faltas`, `/advertencias` | Colaborador | Histórico das próprias ocorrências |
+| `/gestao` | DP, RH, Admin, Presidente | Painel de gestão, diretório de colaboradores e lançamentos |
+| `/contratos` | Admin, Presidente | Contratos empresariais, funcionários alocados e régua de meses |
+| `/subfundo` | Admin, Presidente | Recolhimento, bônus a pagar e ações de cada bônus |
+| `/atividade` | Admin, Presidente | Log de ações, somente leitura |
+| `/solicitacoes` | Presidente | Fila de aprovação dos pedidos dos demais gestores |
+| `/avaliacao` | Todos | Avaliação de desempenho e devolutiva |
+| `/perfil` | Todos | Dados, histórico e cota com bônus |
+| `/regulamento` | Todos | Resumo das regras do programa |
+
+## Papéis de usuário
+
+| Papel | Acesso |
+|---|---|
+| Presidente | Acesso total. Único que grava contratos direto, aprova as solicitações dos demais gestores, define os percentuais de bônus e edita as perguntas e o ciclo da avaliação. Não participa da divisão do fundo. |
+| Admin | Gestão completa; contratos passam pela aprovação do Presidente. Edita as perguntas da avaliação, abre ou fecha o ciclo, exclui colaborador, vê o subfundo e baixa o PDF da contabilidade. Lê o log de atividade. |
+| DP | Lança falta, atraso e advertência. Vê a gestão sem as colunas de bônus. |
+| RH | Ativa e encerra contrato (vai para aprovação). Vê a gestão sem as colunas de bônus. |
+| Colaborador | Vê o próprio perfil, a cota estimada com os bônus confirmados, o fundo, os contratos e o simulador. |
 
 ## Arquitetura em 1 minuto
 
@@ -104,7 +152,34 @@ flowchart LR
   motor --- scripts
 ```
 
-A arquitetura completa, com o modelo de dados, os fluxos, a segurança e as decisões técnicas, está em **[docs/ARQUITETURA.md](docs/ARQUITETURA.md)**.
+A arquitetura completa, com o modelo de dados, os fluxos, a segurança e as decisões técnicas, está em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+
+## Estrutura do repositório
+
+```text
+shinatal/
+├── app/                    Página inicial (React, TypeScript e Vite)
+│   └── src/                Seções, componentes de interface e animações
+├── frontend/               Portal (HTML, Tailwind e módulos ES, sem framework)
+│   ├── *.html              Uma página por tela
+│   ├── js/                 Motor de cálculo, serviços do Firestore e telas
+│   │   └── paginas/        Scripts das páginas menores
+│   ├── css/                Tailwind compilado e estilos do sistema
+│   └── assets/             Logo, fotos, vídeo do topo, fontes e papel timbrado
+├── backend/
+│   ├── firestore.rules     Regras de segurança (publicadas à parte do site)
+│   ├── cloudflare-worker/  Verificação do Turnstile no cadastro
+│   ├── scripts/            Manutenção de dados com Admin SDK (simular, aplicar, reverter)
+│   └── tests/
+│       ├── calculo/        Testes do motor de cálculo
+│       ├── rules/          Testes das regras no emulador
+│       └── a11y/           Auditoria de acessibilidade e a demonstração local
+├── scripts/                Ferramentas de build: layout, ícones, imagens e o gerador do regulamento
+├── design/                 Referências visuais da identidade
+├── docs/                   Documentação, regulamento e relatórios de auditoria
+├── firebase.json           Firestore e emuladores
+└── vercel.json             Cabeçalhos de segurança, cache e redirecionamentos
+```
 
 ## Stack
 
@@ -114,12 +189,13 @@ A arquitetura completa, com o modelo de dados, os fluxos, a segurança e as deci
 | Portal | HTML, Tailwind CSS, módulos ES (sem framework) |
 | Autenticação e dados | Firebase Authentication e Cloud Firestore (plano Spark) |
 | Proteção | Firestore Security Rules, App Check (reCAPTCHA Enterprise), Cloudflare Turnstile, CSP estrita |
+| Relatórios em PDF | jsPDF, carregado só quando a pessoa pede o arquivo |
 | Hospedagem | Vercel (deploy a cada push na `main`) |
 | Testes | `node:test`, emuladores do Firebase, axe-core, Lighthouse |
 
 ## Começando
 
-**Pré-requisitos:** Node.js 20.11 ou superior (o `test:calculo` usa `--disable-warning`) e um projeto Firebase configurado ([guia de setup](docs/guias/SETUP.md) e [requisitos](docs/guias/REQUIREMENTS.md)).
+Pré-requisitos: Node.js 20.11 ou superior (o `test:calculo` usa `--disable-warning`) e um projeto Firebase configurado. O [guia de setup](docs/guias/SETUP.md) e os [requisitos](docs/guias/REQUIREMENTS.md) explicam o passo a passo.
 
 ```bash
 npm ci              # instala as dependências e compila o Tailwind
@@ -130,47 +206,59 @@ npm run preview     # serve o dist/ localmente
 
 A configuração real do Firebase fica em `firebase-config.local.json`, fora do Git, e é embutida no build por `npm run config:firebase`.
 
+Para ver o portal com dados fictícios, sem tocar produção, suba a demonstração local (compile antes com `npm run build`):
+
+```bash
+DEMO=1 npx firebase emulators:exec --project demo-shinatal --only auth,firestore "node backend/tests/a11y/auditar.mjs"
+```
+
+Ela cria contas de teste para cada papel (`presidente@`, `admin@`, `dp@`, `rh@`, `ana@`, `bruno@` e `carla@shinerio.com`) e serve o portal em `http://127.0.0.1:5055`. A senha de teste está em `backend/tests/a11y/auditar.mjs` e só vale nos emuladores.
+
 ## Scripts
 
 | Comando | O que faz |
 |---|---|
-| `npm run build` | Cabeçalho e rodapé, Tailwind, checagem de tipos e build do Vite |
-| `npm run test:calculo` | Testes do motor de cálculo e da planilha de controle |
+| `npm run build` | Cabeçalho e rodapé, checagem de ícones, Tailwind, checagem de tipos e build do Vite |
+| `npm run test:calculo` | Testes do motor de cálculo, do subfundo, do relatório e da planilha de controle |
 | `npm run layout` | Aplica `scripts/partials/` (cabeçalho e rodapé) em todas as páginas |
 | `npm run build:css` | Compila `frontend/css/tailwind.css` |
 | `npm run icones` | Regera a fonte de ícones; rode ao usar um ícone novo |
 | `npm run optimize:images` | Gera as versões WebP responsivas das fotos |
 | `npm run optimize:video` | Gera os vídeos do topo |
 | `npm run config:firebase` | Embute a configuração do Firebase em `firebase-init.js` |
+| `node scripts/gerar-regulamento-pdf.mjs` | Gera `docs/regras/Regulamento_Interno_Shinatal.pdf` no papel timbrado |
 
-**Manutenção de dados** (em `backend/scripts`, com a conta de serviço local): `recalcular-regra-v2.mjs` e `importar-planilha-controle.mjs`, sempre no ciclo `--simular`, `--aplicar` e, se preciso, `--reverter`. Veja a [seção 8 da arquitetura](docs/ARQUITETURA.md#8-manutenção-de-dados).
+O texto do regulamento fica no próprio `scripts/gerar-regulamento-pdf.mjs`. Para mudar uma regra, edite lá, rode o comando e mantenha o resumo de `frontend/regulamento.html` coerente.
 
-**Testes que usam o emulador** (nunca tocam produção):
+Manutenção de dados (em `backend/scripts`, com a conta de serviço local): `recalcular-regra-v2.mjs` e `importar-planilha-controle.mjs`, sempre no ciclo `--simular`, `--aplicar` e, se preciso, `--reverter`. Veja a [seção 8 da arquitetura](docs/ARQUITETURA.md#8-manutenção-de-dados).
+
+Testes que usam o emulador (nunca tocam produção):
 
 ```bash
 npm --prefix backend/tests/rules test   # regras do Firestore
 cd backend/tests/a11y && npm test       # axe, Lighthouse e responsividade na demo local
 ```
 
-### Publicação
+## Publicação
 
-O site é publicado pela Vercel a partir do `main`. As regras do Firestore **não** vão junto: depois de mudar `backend/firestore.rules` e passar nos testes, publique à parte:
+O site é publicado pela Vercel a partir do `main`. As regras do Firestore não vão junto: depois de mudar `backend/firestore.rules` e passar nos testes, publique à parte.
 
 ```bash
 npx firebase deploy --only firestore:rules --project shinetal-cda20
 ```
 
-Publique as regras e o site juntos quando um depender do outro (por exemplo, o histórico de versões do fundo, de 12/2026, exige os dois).
+Publique as regras e o site juntos quando um depender do outro. O histórico de versões do fundo e a leitura do subfundo pelos colaboradores, por exemplo, exigem os dois.
 
-**Backup:** ainda não há backup agendado do Firestore. Ver [docs/auditoria/SEGURANCA_E_INTEGRIDADE.md](docs/auditoria/SEGURANCA_E_INTEGRIDADE.md#backup).
+Ainda não há backup agendado do Firestore. Ver [docs/auditoria/SEGURANCA_E_INTEGRIDADE.md](docs/auditoria/SEGURANCA_E_INTEGRIDADE.md#backup).
 
 ## Qualidade
 
 | Área | Como é garantida |
 |---|---|
 | Cálculo | 138 testes: régua de meses, contratos, fundo, rateio, subfundo, relatório para a contabilidade, avaliação, migração, cada linha da planilha de controle e regressão dos redutores |
+| Regras do Firestore | 312 testes no emulador, incluindo quem lê e quem grava cada coleção |
 | Auditoria | Relatórios de 12/2026 em [docs/auditoria/](docs/auditoria/RELATORIO_FINAL_SHINATAL.md); design system em [docs/design/DESIGN_SYSTEM.md](docs/design/DESIGN_SYSTEM.md) |
-| Segurança | Testes das regras do Firestore no emulador e auditorias em [docs/seguranca/](docs/seguranca/) |
+| Segurança | Testes das regras no emulador e auditorias em [docs/seguranca/](docs/seguranca/) |
 | Acessibilidade | WCAG 2.2 AA, ABNT NBR 17225 e eMAG; axe-core sem violações e Lighthouse 100 ([detalhes](docs/qualidade/ACESSIBILIDADE.md)) |
 | Responsividade | Testada de 320 a 1920 px, sem rolagem horizontal |
 | Desempenho | Fontes locais, ícones sob medida, JavaScript dividido, vídeo adiado e assets com cache de 1 ano |
@@ -193,19 +281,9 @@ Instaladas globalmente (`npx skills add <repositório> --skill <nome> -g -a clau
 | `performance-optimization` | addyosmani/agent-skills | Desempenho e Core Web Vitals | Só instruções. Cita `npx bundlesize` sem versão fixa e `@lhci/cli`; fixar a versão antes de usar. |
 | `webapp-testing` | anthropics/skills | Testes de interface com Playwright | Scripts em Python (`with_server.py` sobe servidores com `shell=True`). Precisa de Python e Playwright, que não estão instalados nesta máquina. O projeto já testa a interface com Puppeteer em `backend/tests/a11y`. |
 
-## Papéis de usuário
-
-| Papel | Acesso |
-|---|---|
-| **Presidente** | Acesso total. Único que grava contratos direto, aprova as solicitações dos demais gestores e edita as perguntas e o ciclo da avaliação. Não participa da divisão do fundo. |
-| **Admin** | Gestão completa; contratos passam pela aprovação do Presidente. Edita as perguntas da avaliação, abre ou fecha o ciclo e exclui colaborador. Lê o log de atividade, que ninguém apaga. |
-| **DP** | Lança falta, atraso e advertência. |
-| **RH** | Ativa e encerra contrato (vai para aprovação). |
-| **Colaborador** | Vê o próprio perfil, a cota estimada, o fundo, os contratos e o simulador. |
-
 ## Segurança
 
-Nenhuma credencial, senha ou dado pessoal real fica no repositório. Leia a **[política de segurança](SECURITY.md)** antes de contribuir: ela lista o que nunca versionar e como reportar uma vulnerabilidade.
+Nenhuma credencial, senha ou dado pessoal real fica no repositório. Leia a [política de segurança](SECURITY.md) antes de contribuir: ela lista o que nunca versionar e como reportar uma vulnerabilidade.
 
 ## Autor
 

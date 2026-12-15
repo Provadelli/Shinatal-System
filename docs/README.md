@@ -11,6 +11,9 @@ docs/
 ├── qualidade/             Acessibilidade e auditoria de qualidade
 ├── conformidade/          LGPD e tratamento de dados pessoais
 ├── seguranca/             Auditorias de segurança
+├── auditoria/             Relatórios da auditoria pré-produção de 12/2026
+├── design/                Design system do portal
+├── planos/                Planos de funcionalidades (avaliação de desempenho)
 └── imagens/               Imagens usadas na documentação
 ```
 
@@ -31,8 +34,19 @@ docs/
 
 | Documento | Conteúdo |
 |---|---|
-| [regras/Regulamento_Interno_Shinatal.pdf](regras/Regulamento_Interno_Shinatal.pdf) | Regulamento interno do programa: a fonte de verdade das regras de premiação |
+| [regras/Regulamento_Interno_Shinatal.pdf](regras/Regulamento_Interno_Shinatal.pdf) | Regulamento interno do programa: a fonte de verdade das regras de premiação. Gerado por `scripts/gerar-regulamento-pdf.mjs`, onde o texto é editado |
 | [regras/Regras_de_Calculo_Shinatal.pdf](regras/Regras_de_Calculo_Shinatal.pdf) | Régua de meses v2 e cálculo dos contratos, com exemplos |
+
+## Auditoria e design
+
+| Documento | Conteúdo |
+|---|---|
+| [auditoria/RELATORIO_FINAL_SHINATAL.md](auditoria/RELATORIO_FINAL_SHINATAL.md) | Resultado da auditoria pré-produção e o que foi corrigido |
+| [auditoria/REGRAS_DE_NEGOCIO.md](auditoria/REGRAS_DE_NEGOCIO.md) | Conferência das regras de negócio contra o código |
+| [auditoria/SEGURANCA_E_INTEGRIDADE.md](auditoria/SEGURANCA_E_INTEGRIDADE.md) | Segurança, integridade dos dados e a situação do backup |
+| [auditoria/CHECKLIST_PRODUCAO.md](auditoria/CHECKLIST_PRODUCAO.md) | Itens para conferir antes de publicar |
+| [design/DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md) | Cores, tipografia e componentes do portal |
+| [planos/avaliacao-desempenho/PLANO.md](planos/avaliacao-desempenho/PLANO.md) | Plano da avaliação de desempenho |
 
 ## Qualidade
 
