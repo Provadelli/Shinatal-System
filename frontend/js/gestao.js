@@ -188,11 +188,15 @@ function renderFundoCard() {
   rolarValor(el, formatarMoeda(state.fundo.saldoDisponivel));
   const ativos = state.contratosEmpresariais.filter((c) => c.status === "ativo").length;
   const { totalPerdido } = state.distribuicao;
+  // Quadro atual de todos os contratos (o mesmo total que a página inicial publica). O exercício
+  // já aparece no título do cartão.
+  const funcionarios = state.contratosEmpresariais
+    .reduce((soma, c) => soma + calcularResumoContratoEmpresarial(c).qtdAtual, 0);
   const numeros = [
     [ativos === 1 ? "Contrato ativo" : "Contratos ativos", String(ativos)],
+    ["Funcionários nos contratos", funcionarios.toLocaleString("pt-BR")],
     ["Soma das cotas", formatarMoeda(state.distribuicao.totalDistribuido)],
-    ...(totalPerdido > 0 ? [["Recolhido ao subfundo", formatarMoeda(totalPerdido)]] : []),
-    ["Exercício", String(ANO_EXERCICIO)]
+    ...(totalPerdido > 0 ? [["Recolhido ao subfundo", formatarMoeda(totalPerdido)]] : [])
   ];
   document.getElementById("fundo-detalhe").innerHTML = numeros
     .map(([rotulo, valor]) => `<div><dt>${rotulo}</dt><dd>${escaparHTML(valor)}</dd></div>`).join("");
