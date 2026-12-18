@@ -192,9 +192,13 @@ function renderFundoCard() {
   // já aparece no título do cartão.
   const funcionarios = state.contratosEmpresariais
     .reduce((soma, c) => soma + calcularResumoContratoEmpresarial(c).qtdAtual, 0);
+  // Total de todos os anos: o quadro atual mais os de anos anteriores (informado pela gestão no
+  // botão do cartão, em estatisticas/publico).
+  const totalGeral = funcionarios + (Number(state.estatisticasPublico.colaboradoresAnosAnteriores) || 0);
   const numeros = [
-    [ativos === 1 ? "Contrato ativo" : "Contratos ativos", String(ativos)],
     ["Funcionários nos contratos", funcionarios.toLocaleString("pt-BR")],
+    ["Funcionários no total", totalGeral.toLocaleString("pt-BR")],
+    [ativos === 1 ? "Contrato ativo" : "Contratos ativos", String(ativos)],
     ["Soma das cotas", formatarMoeda(state.distribuicao.totalDistribuido)],
     ...(totalPerdido > 0 ? [["Recolhido ao subfundo", formatarMoeda(totalPerdido)]] : [])
   ];
@@ -1008,6 +1012,7 @@ document.getElementById("form-colaboradores-anteriores").addEventListener("submi
   try {
     await setDoc(doc(db, "estatisticas", "publico"), { colaboradoresAnosAnteriores: valor, atualizadoEm: serverTimestamp() }, { merge: true });
     state.estatisticasPublico.colaboradoresAnosAnteriores = valor;
+    renderFundoCard();
     await registrarLog("colaboradores_anos_anteriores", `Colaboradores de anos anteriores atualizado para ${valor}`);
     mostrarToast("Atualizado com sucesso!", "sucesso");
     fecharModal("modal-colaboradores-anteriores");
